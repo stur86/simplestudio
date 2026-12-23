@@ -17,7 +17,8 @@ export interface NoteHandle {
    * Start the release stage. Only the first call has an effect. It is safe
    * after the note has ended and after the engine is closed.
    *
-   * @param when - Engine time in seconds; default now, never before the start.
+   * @param when - Engine time in seconds; default now, never before
+   * the start. A past time means now.
    */
   release(when?: number): void;
 }
