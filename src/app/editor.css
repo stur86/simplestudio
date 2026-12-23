@@ -73,9 +73,9 @@
 }
 .ss-transport-play {
   min-width: 5.5rem;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: light-dark(#fff, #10131a);
+  border-color: #2f6db5;
+  background: #2f6db5;
+  color: #fff;
   font-weight: 600;
 }
 .ss-song-editor-toolbar {

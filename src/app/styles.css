@@ -79,7 +79,6 @@ button:disabled {
 .ss-tab[aria-current] {
   background: var(--sunken);
   color: var(--text);
-  font-weight: 600;
 }
 .ss-app-main {
   max-width: 1200px;
@@ -137,8 +136,8 @@ button:disabled {
 }
 .ss-button[aria-pressed="true"] {
   border-color: var(--accent);
+  /* No bold text: it is wider, so the buttons beside this one would move. */
   background: color-mix(in srgb, var(--accent) 22%, var(--surface));
-  font-weight: 600;
 }
 
 /* ---- Applet -------------------------------------------------------- */
