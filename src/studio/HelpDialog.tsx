@@ -1,0 +1,88 @@
+// What the mouse and the keys do.
+
+import type { JSX } from "react";
+import type { ActionMenu } from "../session/actions.ts";
+import { Dialog } from "../ui/Dialog.tsx";
+
+/** Properties of `HelpDialog`. */
+export interface HelpDialogProps {
+  /** The shortcuts come from here, so they are always correct. */
+  menus: readonly ActionMenu[];
+  onClose: () => void;
+}
+
+/** One line of a table: a text for each column. */
+type Row = readonly string[];
+
+/** What the mouse does, by the place of the pointer. */
+const MOUSE_ROWS: readonly Row[] = [
+  ["Lane", "Drag an empty place", "Make a new section"],
+  ["Lane", "Click a section", "Select it"],
+  ["Lane", "Double click a section", "Show only its bars"],
+  ["Lane", "Drag a section", "Move it"],
+  ["Lane", "Ctrl+drag a section", "Make an independent copy"],
+  ["Lane", "Shift+drag a section", "Make a linked copy"],
+  ["Lane", "Right click a section", "Open the Section menu"],
+  ["Ruler", "Click", "Set where playback starts"],
+  ["Ruler", "Drag", "Set the loop"],
+  ["Notes", "Click or drag an empty place (Draw)", "Add a note"],
+  ["Notes", "Drag an empty place (Select)", "Select the notes in the area"],
+  ["Notes", "Click a note", "Select it"],
+  ["Notes", "Shift+click a note", "Add it to the selection or remove it"],
+  ["Notes", "Drag a note", "Move the selected notes"],
+  ["Notes", "Drag the right end of a note", "Change the length of the selected notes"],
+  ["Notes", "Right click a note", "Delete it"],
+  ["Map", "Click", "Show that bar"],
+  ["Map", "Drag", "Show those bars"],
+  ["Music", "Ctrl+wheel", "Zoom in or out"],
+  ["Music", "Shift+wheel", "Go to earlier or later bars"],
+];
+
+/** Make a row for each item of the menus that has a shortcut. */
+function shortcutRows(menus: readonly ActionMenu[]): Row[] {
+  return menus
+    .flatMap(({ items }) => items)
+    .flatMap((item) =>
+      item === "separator" || item.shortcut === undefined ? [] : [[item.shortcut, item.label]],
+    );
+}
+
+/** A table with its name above it. */
+function HelpTable(props: { name: string; columns: Row; rows: readonly Row[] }): JSX.Element {
+  const { name, columns, rows } = props;
+  return (
+    <table className="ss-help-table">
+      <caption className="ss-help-table-name">{name}</caption>
+      <thead>
+        <tr>
+          {columns.map((column) => (
+            <th key={column} scope="col" className="ss-help-table-column">
+              {column}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.join("|")} className="ss-help-table-row">
+            {row.map((text, index) => (
+              <td key={columns[index]} className="ss-help-table-cell">
+                {text}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Show all mouse actions and shortcuts. */
+export function HelpDialog(props: HelpDialogProps): JSX.Element {
+  return (
+    <Dialog title="Mouse and keys" onClose={props.onClose}>
+      <HelpTable name="Mouse" columns={["Place", "Action", "Result"]} rows={MOUSE_ROWS} />
+      <HelpTable name="Keys" columns={["Key", "Action"]} rows={shortcutRows(props.menus)} />
+    </Dialog>
+  );
+}

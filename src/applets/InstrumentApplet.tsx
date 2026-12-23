@@ -3,16 +3,14 @@
 
 import { useRef, useState } from "react";
 import type { FocusEvent, JSX, KeyboardEvent } from "react";
-import type { Engine, NoteHandle } from "../engine/engine.ts";
-import { getPreset } from "../instruments/catalogue.ts";
 import {
   changeControls,
   changePreset,
   isCustomised,
   resetControls,
-  resolvePatch,
 } from "../instruments/instrument.ts";
 import type { Controls, Instrument } from "../instruments/model.ts";
+import { audition, startNote } from "./audition.ts";
 import { useEngine } from "./EngineContext.tsx";
 import { InstrumentControls } from "./InstrumentControls.tsx";
 import type { ControlGroup } from "./InstrumentControls.tsx";
@@ -45,12 +43,6 @@ export interface InstrumentAppletProps {
   showKeyboard?: boolean;
 }
 
-/** Velocity of every note that the applet plays, 0..1. */
-const VELOCITY = 0.8;
-
-/** Time in seconds that the example note is held after a preset is selected. */
-const AUDITION_TIME = 0.5;
-
 const OCTAVE = 12;
 
 /** Pitches on the keyboard above its first key: two octaves. */
@@ -62,21 +54,6 @@ const INITIAL_FIRST_PITCH = 48;
 /** Limits of the first key. */
 const LOWEST_FIRST_PITCH = 24;
 const HIGHEST_FIRST_PITCH = 84;
-
-/** Permit sound, then start a note of the instrument. */
-function startNote(engine: Engine, instrument: Instrument, pitch: number): NoteHandle {
-  // Not awaited: `play` is legal before `resume` finishes, and a wait adds delay.
-  engine.resume().catch((error: unknown) => {
-    console.error("The sound engine did not start.", error);
-  });
-  return engine.play(resolvePatch(instrument), { pitch, velocity: VELOCITY });
-}
-
-/** Play a short example of the instrument. */
-function audition(engine: Engine, instrument: Instrument): void {
-  const { auditionPitch } = getPreset(instrument.presetId);
-  startNote(engine, instrument, auditionPitch).release(engine.now() + AUDITION_TIME);
-}
 
 /** Tell if the element uses letter keys itself: a search field or a select. */
 function takesLetterKeys(target: EventTarget): boolean {

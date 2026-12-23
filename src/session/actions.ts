@@ -7,14 +7,21 @@ import type { MenuItem } from "../ui/Menu.tsx";
 import { isTyping, matchesShortcut, type KeyEventLike } from "../ui/shortcuts.ts";
 import type { Session } from "./session.ts";
 
+/** Where a new instrument goes: only into the song, to a track, or to a new track. */
+export type InstrumentTarget =
+  | { kind: "song" }
+  | { kind: "track"; trackId: string }
+  | { kind: "new-track" };
+
 /** Actions that need more than the session: dialogs, files and other pages. */
 export interface ActionHost {
   newSong(): void;
   openSong(): void;
   saveSong(): void;
   importInstruments(): void;
-  newInstrument(): void;
-  addTrack(): void;
+  newInstrument(target: InstrumentTarget): void;
+  /** Let the user add a track, with a menu at a place in pixels of the window. */
+  addTrack(position?: { x: number; y: number }): void;
   /** Rename the selected section. */
   renameSection(): void;
   showHelp(): void;
