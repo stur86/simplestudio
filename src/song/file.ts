@@ -1,0 +1,251 @@
+// Songs as text, for files and for the automatic save. Text can come from anywhere,
+// so the parser checks every rule of a song.
+//
+// The parser makes each object again, field by field. Thus nothing that the text
+// adds to an object can get into the song.
+
+import { parseInstrument, serialiseInstrument } from "../instruments/instrument.ts";
+import { InstrumentError } from "../instruments/model.ts";
+import type { Instrument } from "../instruments/model.ts";
+import {
+  checkFilledText,
+  checkFlag,
+  checkInteger,
+  checkNumber,
+  checkText,
+  invalidData,
+} from "./checks.ts";
+import { SECTION_COLOR_COUNT, SONG_LIMITS } from "./model.ts";
+import type { Placement, Section, SectionPart, Song, SongNote, Track } from "./model.ts";
+import { sortNotes } from "./noteLists.ts";
+import { barTicks, checkPlacement } from "./query.ts";
+
+/** Version of the saved format. */
+const FORMAT_VERSION = 1;
+
+/** An object from the text. Its fields can have any value. */
+type Data = Record<string, unknown>;
+
+/** Write a song as JSON text. */
+export function serialiseSong(song: Song): string {
+  return JSON.stringify(song);
+}
+
+/**
+ * Read a song from text. Lists in a wrong order are sorted; extra fields are dropped.
+ *
+ * @throws SongError "invalid-data", with a message that a user can read, if the text
+ *   is not a valid song.
+ */
+export function parseSong(text: string): Song {
+  const song = readSong(parseJson(text));
+  checkUniqueIds(song.tracks, "track");
+  checkUniqueIds(song.sections, "section");
+  checkUniqueIds(song.placements, "placement");
+  checkUniqueIds(allNotes(song), "note");
+  checkSectionUse(song);
+  checkPlacements(song);
+  return song;
+}
+
+/** Read JSON text, with our own error type for text that is not JSON. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw invalidData("The song data is not valid JSON.");
+  }
+}
+
+/** Read the whole song. The rules between its parts are not checked here. */
+function readSong(value: unknown): Song {
+  const { version, title, tempo, beatsPerBar, bars, ...lists } = readObject(value, "song");
+  if (version !== FORMAT_VERSION) throw invalidData("The song data has an unknown version.");
+  checkText(title, "title");
+  checkNumber(tempo, SONG_LIMITS.tempo.min, SONG_LIMITS.tempo.max, "tempo");
+  if (beatsPerBar !== 2 && beatsPerBar !== 3 && beatsPerBar !== 4) {
+    throw invalidData("A bar must have 2, 3 or 4 beats.");
+  }
+  checkInteger(bars, SONG_LIMITS.bars.min, SONG_LIMITS.bars.max, "number of bars");
+
+  const ticksPerBar = barTicks({ beatsPerBar });
+  const songEnd = (bars as number) * ticksPerBar;
+  const tracks = readList(lists.tracks, "tracks", (track) => readTrack(track, songEnd));
+  const { max } = SONG_LIMITS.tracks;
+  if (tracks.length > max) throw invalidData(`A song can have at most ${max} tracks.`);
+
+  return {
+    version: FORMAT_VERSION,
+    title: title as string,
+    tempo: tempo as number,
+    beatsPerBar,
+    bars: bars as number,
+    tracks,
+    sections: readList(lists.sections, "sections", (section) =>
+      readSection(section, tracks, ticksPerBar),
+    ),
+    placements: sortPlacements(readList(lists.placements, "placements", readPlacement)),
+  };
+}
+
+/** Read a track with its free notes, which must end at or before `songEnd`. */
+function readTrack(value: unknown, songEnd: number): Track {
+  const { id, instrument, volume, muted, solo, notes } = readObject(value, "track");
+  checkFilledText(id, "id of the track");
+  checkNumber(volume, 0, 1, "volume");
+  checkFlag(muted, "mute setting");
+  checkFlag(solo, "solo setting");
+  return {
+    id: id as string,
+    instrument: readInstrument(instrument, id as string),
+    volume: volume as number,
+    muted: muted as boolean,
+    solo: solo as boolean,
+    notes: readNotes(notes, songEnd),
+  };
+}
+
+/** Read the instrument of a track. */
+function readInstrument(value: unknown, trackId: string): Instrument {
+  const data = readObject(value, "instrument");
+  if (data.id !== trackId) throw invalidData("The id of an instrument must be the id of its track.");
+  // The preset lookup puts the id in its message, which fails for some objects.
+  checkText(data.presetId, "preset of the instrument");
+  try {
+    // The text format has the only complete check of an instrument.
+    return parseInstrument(serialiseInstrument(data as unknown as Instrument));
+  } catch (error) {
+    if (error instanceof InstrumentError) throw invalidData(error.message);
+    // Data with very deep nesting is too much for the JSON writer.
+    throw invalidData("The instrument data is not valid.");
+  }
+}
+
+/** Read a section with its parts in track order. */
+function readSection(value: unknown, tracks: Track[], ticksPerBar: number): Section {
+  const { id, name, color, bars, parts } = readObject(value, "section");
+  checkFilledText(id, "id of the section");
+  checkFilledText(name, "name of the section");
+  checkInteger(color, 0, SECTION_COLOR_COUNT - 1, "colour of the section");
+  checkInteger(bars, 1, SONG_LIMITS.bars.max, "number of bars in the section");
+  const sectionEnd = (bars as number) * ticksPerBar;
+  return {
+    id: id as string,
+    name: name as string,
+    color: color as number,
+    bars: bars as number,
+    parts: orderParts(
+      readList(parts, "parts of the section", (part) => readPart(part, sectionEnd)),
+      tracks,
+    ),
+  };
+}
+
+/** Read the notes of a section on one track. They must end at or before `sectionEnd`. */
+function readPart(value: unknown, sectionEnd: number): SectionPart {
+  const { trackId, notes } = readObject(value, "part of the section");
+  checkFilledText(trackId, "track id of the section part");
+  return { trackId: trackId as string, notes: readNotes(notes, sectionEnd) };
+}
+
+/** Put parts in track order. Each must have its own track, and there must be one. */
+function orderParts(parts: SectionPart[], tracks: Track[]): SectionPart[] {
+  if (parts.length === 0) throw invalidData("A section needs at least one track.");
+  const trackOrder = new Map(tracks.map(({ id }, index) => [id, index]));
+  const usedTrackIds = new Set<string>();
+  for (const { trackId } of parts) {
+    if (!trackOrder.has(trackId)) throw invalidData("A section uses a track that is not in the song.");
+    if (usedTrackIds.has(trackId)) throw invalidData("A section can use each track only once.");
+    usedTrackIds.add(trackId);
+  }
+  const orderOf = ({ trackId }: SectionPart) => trackOrder.get(trackId) ?? 0;
+  return parts.sort((a, b) => orderOf(a) - orderOf(b));
+}
+
+/** Read one copy of a section. */
+function readPlacement(value: unknown): Placement {
+  const { id, sectionId, bar } = readObject(value, "placement");
+  checkFilledText(id, "id of the placement");
+  checkFilledText(sectionId, "section id of the placement");
+  checkInteger(bar, 0, SONG_LIMITS.bars.max - 1, "bar of the placement");
+  return { id: id as string, sectionId: sectionId as string, bar: bar as number };
+}
+
+/** Sort placements in place by bar and id. */
+function sortPlacements(placements: Placement[]): Placement[] {
+  // Ids are compared by character code, so the order is the same in every locale.
+  return placements.sort((a, b) => a.bar - b.bar || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** Read a list of notes that must end at or before `end`, and sort it. */
+function readNotes(value: unknown, end: number): SongNote[] {
+  return sortNotes(readList(value, "notes", (note) => readNote(note, end)));
+}
+
+/** Read one note that must end at or before `end`. */
+function readNote(value: unknown, end: number): SongNote {
+  const { id, pitch, start, length, velocity } = readObject(value, "note");
+  checkFilledText(id, "id of the note");
+  checkInteger(pitch, 0, 127, "pitch");
+  checkInteger(start, 0, end - 1, "start of the note");
+  checkInteger(length, 1, end - (start as number), "length of the note");
+  checkNumber(velocity, 0, 1, "velocity");
+  return {
+    id: id as string,
+    pitch: pitch as number,
+    start: start as number,
+    length: length as number,
+    velocity: velocity as number,
+  };
+}
+
+/** Make sure that a value is an object with named fields. */
+function readObject(value: unknown, name: string): Data {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw invalidData(`The ${name} must be an object.`);
+  }
+  return value as Data;
+}
+
+/** Read each item of a list into a new list. */
+function readList<T>(value: unknown, name: string, readItem: (item: unknown) => T): T[] {
+  if (!Array.isArray(value)) throw invalidData(`The ${name} must be a list.`);
+  return value.map((item) => readItem(item));
+}
+
+/** List the stored notes of a song: free notes and section notes. */
+function allNotes(song: Song): SongNote[] {
+  const parts = song.sections.flatMap((section) => section.parts);
+  return [...song.tracks, ...parts].flatMap(({ notes }) => notes);
+}
+
+/** Make sure that no two items have the same id. */
+function checkUniqueIds(items: { id: string }[], kind: string): void {
+  const usedIds = new Set<string>();
+  for (const { id } of items) {
+    if (usedIds.has(id)) throw invalidData(`The song has more than one ${kind} with the id "${id}".`);
+    usedIds.add(id);
+  }
+}
+
+/** Make sure that each placement has a section, and each section a placement. */
+function checkSectionUse(song: Song): void {
+  const sectionIds = new Set(song.sections.map(({ id }) => id));
+  const placedIds = new Set(song.placements.map(({ sectionId }) => sectionId));
+  if (song.placements.some(({ sectionId }) => !sectionIds.has(sectionId))) {
+    throw invalidData("A placement uses a section that is not in the song.");
+  }
+  if (song.sections.some(({ id }) => !placedIds.has(id))) {
+    throw invalidData("Each section must have at least one placement.");
+  }
+}
+
+/** Make sure that each placement is in the song and meets no other one and no free note. */
+function checkPlacements(song: Song): void {
+  for (const { id, sectionId, bar } of song.placements) {
+    const { problem, covered } = checkPlacement(song, sectionId, bar, id);
+    if (problem === "outside-song") throw invalidData("A section is not fully inside the song.");
+    if (problem === "overlap") throw invalidData("Two sections overlap on the same track.");
+    if (covered.length > 0) throw invalidData("A free note starts inside a section on its track.");
+  }
+}

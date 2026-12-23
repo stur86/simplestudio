@@ -104,7 +104,7 @@ function editNoteLists(
 }
 
 /** Sort notes in place by start, pitch and id. */
-function sortNotes(notes: SongNote[]): SongNote[] {
+export function sortNotes(notes: SongNote[]): SongNote[] {
   // Ids are compared by character code, so the order is the same in every locale.
   return notes.sort(
     (a, b) => a.start - b.start || a.pitch - b.pitch || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
