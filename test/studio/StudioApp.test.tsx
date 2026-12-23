@@ -1,0 +1,648 @@
+// Tests the whole program with a real session: tabs, keys, files and the flows through dialogs.
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { EngineProvider } from "../../src/applets/EngineContext.tsx";
+import { createFakeEngine } from "../../src/engine/fake.ts";
+import { createInstrument } from "../../src/instruments/instrument.ts";
+import type { Instrument } from "../../src/instruments/model.ts";
+import { createPlayer } from "../../src/player/player.ts";
+import { createSession, type Session } from "../../src/session/session.ts";
+import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
+import { parseSong, serialiseSong } from "../../src/song/file.ts";
+import type { Song } from "../../src/song/model.ts";
+import { createSongStore } from "../../src/song/store.ts";
+import { StudioApp } from "../../src/studio/StudioApp.tsx";
+import { trackWith } from "../song/build.ts";
+import { expectValidSong } from "../song/songRules.ts";
+
+const DRAW_HELP = /^Draw: click or drag/;
+const NOT_OPENED = "This file was not opened";
+const REPLACE_QUESTION = 'This replaces "Demo". Changes that are not in a file are lost.';
+
+const openSessions: Session[] = [];
+const originalConfirm = window.confirm;
+let confirmMock = mock((_text?: string) => true);
+
+/** Set the answer of the user to the next questions. */
+function answer(isYes: boolean): void {
+  confirmMock = mock((_text?: string) => isYes);
+  window.confirm = confirmMock;
+}
+
+beforeEach(() => answer(true));
+
+afterEach(() => {
+  cleanup();
+  window.confirm = originalConfirm;
+  for (const session of openSessions.splice(0)) session.dispose();
+});
+
+/** A song from commands, with the title "Demo". */
+function songOf(...commands: SongCommand[]): Song {
+  return commands.reduce(applyCommand, createSong({ title: "Demo" }));
+}
+
+/** The command that adds an instrument without a track. */
+function instrument(id: string, presetId: string, name?: string): SongCommand {
+  const made = createInstrument(id, presetId);
+  return { type: "addInstrument", instrument: name === undefined ? made : { ...made, name } };
+}
+
+/** Two tracks, "lead" with the instrument "Kick" and "back" with "Snare". */
+const TWO_TRACKS = songOf(...trackWith("lead", "kick"), ...trackWith("back", "snare"));
+const NO_TRACKS = songOf(instrument("i1", "kick"), instrument("i2", "snare"));
+const EMPTY = songOf();
+const WITH_SECTION = applyCommand(TWO_TRACKS, {
+  type: "createSection",
+  sectionId: "sec",
+  placementId: "p1",
+  trackIds: ["lead"],
+  bar: 0,
+  bars: 2,
+  name: "Verse",
+});
+const OTHER_SONG = applyCommand(createSong({ title: "Other", tempo: 90 }), instrument("o", "tom"));
+
+/** Show the program for a song. */
+function setUp(song: Song = TWO_TRACKS) {
+  const engine = createFakeEngine();
+  const store = createSongStore(song);
+  const player = createPlayer({ engine, store, every: () => () => {} });
+  let count = 0;
+  const session = createSession({ store, player, engine, newId: () => `new${++count}` });
+  openSessions.push(session);
+  const newSong = mock(() => OTHER_SONG);
+  const saveFile = mock((_fileName: string, _text: string) => {});
+  const goHome = mock(() => {});
+  const { unmount } = render(
+    <EngineProvider engine={engine}>
+      <StudioApp {...{ session, player, newSong, saveFile, goHome }} />
+    </EngineProvider>,
+  );
+  return { session, saveFile, goHome, unmount };
+}
+
+/** Choose an item of the menu bar. */
+function chooseMenu(menu: string, item: string): void {
+  const bar = screen.getByRole("menubar");
+  fireEvent.click(within(bar).getByRole("menuitem", { name: menu }));
+  chooseItem(menu, item);
+}
+
+/** Choose an item of the open menu with this name. */
+function chooseItem(menu: string, item: string): void {
+  fireEvent.click(within(screen.getByRole("menu", { name: menu })).getByRole("menuitem", { name: item }));
+}
+
+/** The texts of the open menu, with "-" for a separator. */
+function menuTexts(name: string): (string | null)[] {
+  const items = screen
+    .getByRole("menu", { name })
+    .querySelectorAll('[role="menuitem"], [role="separator"]');
+  return [...items].map((item) => (item.getAttribute("role") === "separator" ? "-" : item.textContent));
+}
+
+function dialog(name: string): HTMLDialogElement {
+  return screen.getByRole<HTMLDialogElement>("dialog", { name });
+}
+
+function dialogButton(title: string, name: string): HTMLButtonElement {
+  return within(dialog(title)).getByRole<HTMLButtonElement>("button", { name });
+}
+
+function expectNoDialog(): void {
+  expect(screen.queryAllByRole("dialog")).toEqual([]);
+}
+
+function openTab(name: string): void {
+  fireEvent.click(screen.getByRole("tab", { name }));
+}
+
+/** Find a sound in the open sound dialog and use it. */
+function useSound(title: string, presetName: string): void {
+  const search = within(dialog(title)).getByRole("searchbox");
+  fireEvent.change(search, { target: { value: presetName } });
+  fireEvent.click(dialogButton(title, presetName));
+  fireEvent.click(dialogButton(title, "Use this sound"));
+}
+
+/** Give a file to one of the hidden file fields. */
+function giveFile(label: string, text: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { files: [new File([text], "x.json")] } });
+}
+
+/** Let the reading of a file and all that follows it finish. */
+async function settle(): Promise<void> {
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+}
+
+/** Press a key as the browser does. Returns true if the program prevented the default. */
+function pressKey(key: string, options: KeyboardEventInit = {}, target: Element = document.body): boolean {
+  return !fireEvent.keyDown(target, { key, ...options });
+}
+
+/** Press Enter in a text field. A browser then also submits the form of the field. */
+function pressEnter(field: HTMLInputElement): void {
+  const { form } = field;
+  if (pressKey("Enter", {}, field) || !form?.isConnected) return;
+  const submit = form.querySelector<HTMLButtonElement>('button:not([type="button"])');
+  if (!submit?.disabled) fireEvent.submit(form);
+}
+
+function names(session: Session): string[] {
+  return session.getSong().instruments.map(({ name }) => name);
+}
+
+/** Check that one undo gives the song from before, and that no more steps are there. */
+function expectOneUndoStep(session: Session, before: Song): void {
+  expectValidSong(session.getSong());
+  act(() => session.undo());
+  expect(session.getSong()).toEqual(before);
+  expect(session.getState().canUndo).toBe(false);
+}
+
+/** The message that a user gets for a text that is not a song. */
+function parseMessage(text: string): string {
+  try {
+    parseSong(text);
+  } catch (error) {
+    return (error as Error).message;
+  }
+  throw new Error("The text is a song.");
+}
+
+describe("the parts of the window", () => {
+  test("the Song tab has the menus, the toolbar, the tracks and the status line", () => {
+    setUp();
+    const menus = within(screen.getByRole("menubar")).getAllByRole("menuitem");
+    expect(menus.map((menu) => menu.textContent)).toEqual([
+      "File", "Edit", "View", "Track", "Section", "Play", "Help",
+    ]);
+    expect(screen.getByRole("toolbar", { name: "Tools" })).toBeDefined();
+    expect(document.querySelectorAll("[data-track-row]")).toHaveLength(2);
+    expect(screen.queryByRole("list", { name: "Instruments" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toMatch(DRAW_HELP);
+  });
+
+  test("the tabs show which view is open, and change it", () => {
+    const { session } = setUp();
+    const tabs = within(screen.getByRole("tablist", { name: "Views" })).getAllByRole("tab");
+    const selected = () => tabs.map((tab) => tab.getAttribute("aria-selected"));
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Song", "Instruments"]);
+    expect(selected()).toEqual(["true", "false"]);
+
+    openTab("Instruments");
+    expect(session.getState().tab).toBe("instruments");
+    expect(selected()).toEqual(["false", "true"]);
+    expect(screen.getByRole("list", { name: "Instruments" })).toBeDefined();
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(document.querySelector("[data-track-row]")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Computer keys Z to M and Q to I play notes.");
+
+    openTab("Song");
+    expect(selected()).toEqual(["true", "false"]);
+    expect(screen.getByRole("toolbar")).toBeDefined();
+  });
+
+  test("the Title field shows and changes the title", () => {
+    const { session } = setUp();
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+    expect(field.value).toBe("Demo");
+    fireEvent.change(field, { target: { value: "My tune" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(session.getSong().title).toBe("My tune");
+    expect(field.value).toBe("My tune");
+  });
+
+  test("the status line shows the hint of the Song tab during the drag of a section", () => {
+    setUp(WITH_SECTION);
+    fireEvent.pointerDown(document.querySelector('[data-placement-id="p1"]')!, {
+      pointerId: 1, button: 0, clientX: 0, clientY: 0,
+    });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 20, clientY: 0 });
+    expect(screen.getByRole("status").textContent).toBe(
+      "Ctrl: independent copy. Shift: linked copy. Escape: cancel.",
+    );
+    pressKey("Escape");
+    expect(screen.getByRole("status").textContent).toMatch(DRAW_HELP);
+  });
+});
+
+describe("keys", () => {
+  test("a shortcut runs its action, and its default is prevented", () => {
+    const { session } = setUp();
+    expect(pressKey(" ")).toBe(true);
+    expect(session.getState().isPlaying).toBe(true);
+    expect(pressKey(" ")).toBe(true);
+    expect(session.getState().isPlaying).toBe(false);
+  });
+
+  test("a key without an action keeps its default", () => {
+    setUp();
+    expect(pressKey("F9")).toBe(false);
+  });
+
+  test("the keys follow the present state", () => {
+    const { session } = setUp();
+    expect(pressKey("z", { ctrlKey: true })).toBe(false);
+    act(() => void session.send({ type: "setTempo", tempo: 80 }));
+    expect(pressKey("z", { ctrlKey: true })).toBe(true);
+    expect(session.getSong().tempo).toBe(TWO_TRACKS.tempo);
+    expect(pressKey("z", { ctrlKey: true })).toBe(false);
+  });
+
+  test("a held Space is prevented but does nothing", () => {
+    const { session } = setUp();
+    pressKey(" ");
+    expect(pressKey(" ", { repeat: true })).toBe(true);
+    expect(session.getState().isPlaying).toBe(true);
+  });
+
+  test("an event that is already prevented does nothing", () => {
+    const { session } = setUp();
+    const prevent = (event: Event) => event.preventDefault();
+    document.body.addEventListener("keydown", prevent);
+    try {
+      pressKey(" ");
+    } finally {
+      document.body.removeEventListener("keydown", prevent);
+    }
+    expect(session.getState().isPlaying).toBe(false);
+  });
+
+  test("Space in the Title field is text", () => {
+    const { session } = setUp();
+    expect(pressKey(" ", {}, screen.getByRole("textbox", { name: "Title" }))).toBe(false);
+    expect(session.getState().isPlaying).toBe(false);
+  });
+
+  test("the keys stop when the program goes away", () => {
+    const { session, unmount } = setUp();
+    unmount();
+    expect(pressKey(" ")).toBe(false);
+    expect(session.getState().isPlaying).toBe(false);
+  });
+});
+
+describe("New song", () => {
+  test("asks if the song has a track, and then replaces it", () => {
+    const { session } = setUp();
+    chooseMenu("File", "New song");
+    expect(confirmMock.mock.calls).toEqual([[REPLACE_QUESTION]]);
+    expect(session.getSong()).toEqual(OTHER_SONG);
+  });
+
+  test("changes nothing if the user says no", () => {
+    answer(false);
+    const { session } = setUp();
+    chooseMenu("File", "New song");
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    expect(session.getSong()).toBe(TWO_TRACKS);
+  });
+
+  test("does not ask if the song has no track", () => {
+    const { session } = setUp(NO_TRACKS);
+    chooseMenu("File", "New song");
+    expect(confirmMock).not.toHaveBeenCalled();
+    expect(session.getSong()).toEqual(OTHER_SONG);
+  });
+});
+
+describe("Open", () => {
+  test.each([
+    ["Open...", "Song file"],
+    ["Import instruments...", "File with instruments"],
+  ])("%s opens the file field %s, also again after a file", async (item, label) => {
+    setUp(NO_TRACKS);
+    const field = screen.getByLabelText<HTMLInputElement>(label);
+    expect(field.type).toBe("file");
+    const onClick = mock(() => {});
+    field.addEventListener("click", onClick);
+    chooseMenu("File", item);
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    // A browser reports no change if the field still has the same file.
+    let value = "C:\\fakepath\\x.json";
+    Object.defineProperty(field, "value", {
+      configurable: true,
+      get: () => value,
+      set: (next: string) => void (value = next),
+    });
+    giveFile(label, "not a song");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Close" }));
+    chooseMenu("File", item);
+    expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe("");
+  });
+
+  test("the file field takes .json files", () => {
+    setUp();
+    expect(screen.getByLabelText<HTMLInputElement>("Song file").accept).toContain(".json");
+  });
+
+  test("a file replaces the song after a question", async () => {
+    const { session } = setUp();
+    giveFile("Song file", serialiseSong(OTHER_SONG));
+    await waitFor(() => expect(session.getSong()).toEqual(OTHER_SONG));
+    expect(confirmMock.mock.calls).toEqual([[REPLACE_QUESTION]]);
+    expectNoDialog();
+  });
+
+  test("a file changes nothing if the user says no", async () => {
+    answer(false);
+    const { session } = setUp();
+    giveFile("Song file", serialiseSong(OTHER_SONG));
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(session.getSong()).toBe(TWO_TRACKS);
+  });
+
+  test("a file replaces a song without tracks without a question", async () => {
+    const { session } = setUp(NO_TRACKS);
+    giveFile("Song file", serialiseSong(OTHER_SONG));
+    await waitFor(() => expect(session.getSong()).toEqual(OTHER_SONG));
+    expect(confirmMock).not.toHaveBeenCalled();
+  });
+
+  test.each(["Song file", "File with instruments"])(
+    "%s: a file that is not a song gives a dialog with the reason",
+    async (label) => {
+      const { session } = setUp();
+      const text = JSON.stringify({ ...TWO_TRACKS, tempo: -1 });
+      giveFile(label, text);
+      const shown = await screen.findByRole("dialog", { name: NOT_OPENED });
+      expect(shown.textContent).toContain(parseMessage(text));
+      expect(session.getSong()).toBe(TWO_TRACKS);
+      fireEvent.click(dialogButton(NOT_OPENED, "Close"));
+      expectNoDialog();
+    },
+  );
+});
+
+describe("Save", () => {
+  test.each([
+    ["My song_1-b", "My song_1-b.json"],
+    ['A/B: "C"?.', "AB C.json"],
+    ["Été", "Été.json"],
+    ["?!", "song.json"],
+    ["", "song.json"],
+  ])("the title %p gives the file %p with the song", (title, fileName) => {
+    const song = applyCommand(TWO_TRACKS, { type: "setTitle", title });
+    const { saveFile } = setUp(song);
+    chooseMenu("File", "Save");
+    expect(saveFile.mock.calls).toEqual([[fileName, serialiseSong(song)]]);
+  });
+});
+
+describe("Import instruments", () => {
+  // The first has the id of an instrument that is already in the song.
+  const FILE_SONG = songOf(
+    instrument("lead", "kick"),
+    instrument("x2", "tom"),
+    instrument("x3", "snare", "Kick"),
+  );
+
+  test("adds the chosen ones with new ids and free names in one step, and selects the first", async () => {
+    const { session } = setUp();
+    giveFile("File with instruments", serialiseSong(FILE_SONG));
+    await screen.findByRole("dialog", { name: "Import instruments" });
+    expect(session.getSong()).toBe(TWO_TRACKS);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tom (Tom)" }));
+    fireEvent.click(dialogButton("Import instruments", "Import"));
+    expectNoDialog();
+
+    const { instruments, tracks } = session.getSong();
+    const [first, , last] = FILE_SONG.instruments as [Instrument, Instrument, Instrument];
+    const added = instruments.slice(2);
+    expect(instruments.slice(0, 2)).toEqual(TWO_TRACKS.instruments);
+    expect(added).toEqual([
+      { ...first, id: expect.any(String), name: "Kick 2" },
+      { ...last, id: expect.any(String), name: "Kick 3" },
+    ]);
+    expect(added.map(({ id }) => id)).not.toContain("x3");
+    expect(tracks).toEqual(TWO_TRACKS.tracks);
+    expect(session.getState().instrumentId).toBe(added[0]!.id);
+    expectOneUndoStep(session, TWO_TRACKS);
+  });
+
+  test("tells if the song in the file has no instruments", async () => {
+    const { session } = setUp();
+    giveFile("File with instruments", serialiseSong(EMPTY));
+    expect((await screen.findByRole("dialog")).textContent).toContain("This song has no instruments.");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(session.getSong()).toBe(TWO_TRACKS);
+  });
+});
+
+describe("Rename section", () => {
+  const TITLE = "Rename section";
+
+  /** Open the dialog for the section and give its text field. */
+  function openRename() {
+    const { session } = setUp(WITH_SECTION);
+    act(() => session.selectPlacement("p1"));
+    chooseMenu("Section", "Rename...");
+    const field = within(dialog(TITLE)).getByRole<HTMLInputElement>("textbox", { name: "Name" });
+    return { session, field };
+  }
+
+  test("starts with the present name, selected", () => {
+    const { field } = openRename();
+    expect(field.value).toBe("Verse");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 5]);
+  });
+
+  test.each([
+    ["the button Rename", () => fireEvent.click(dialogButton(TITLE, "Rename"))],
+    ["Enter", (field: HTMLInputElement) => pressEnter(field)],
+  ])("%s gives the new name and closes the dialog", (_name, finish) => {
+    const { session, field } = openRename();
+    fireEvent.change(field, { target: { value: "Chorus" } });
+    finish(field);
+    expect(session.getSong().sections[0]!.name).toBe("Chorus");
+    expectNoDialog();
+    expectOneUndoStep(session, WITH_SECTION);
+  });
+
+  test("an empty name is not possible", () => {
+    const { session, field } = openRename();
+    fireEvent.change(field, { target: { value: "" } });
+    expect(dialogButton(TITLE, "Rename").disabled).toBe(true);
+    pressEnter(field);
+    expect(session.getSong()).toBe(WITH_SECTION);
+    expect(session.getState().message).toBeNull();
+    expect(dialog(TITLE).open).toBe(true);
+  });
+});
+
+describe("Add track", () => {
+  test("the menu has the instruments, a separator and a new instrument", () => {
+    setUp();
+    chooseMenu("Track", "Add track...");
+    expect(menuTexts("Add track")).toEqual(["Kick", "Snare", "-", "New instrument..."]);
+  });
+
+  test("a choice adds a track with that instrument and selects it", () => {
+    const { session } = setUp();
+    chooseMenu("Track", "Add track...");
+    chooseItem("Add track", "Snare");
+    const { tracks, instruments } = session.getSong();
+    expect(tracks.map(({ instrumentId }) => instrumentId)).toEqual(["lead", "back", "back"]);
+    expect(instruments).toEqual(TWO_TRACKS.instruments);
+    expect(session.getState().trackId).toBe(tracks[2]!.id);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expectOneUndoStep(session, TWO_TRACKS);
+  });
+
+  test("the menu opens at the given position", () => {
+    setUp();
+    const button = screen.getByRole("button", { name: "Add track" });
+    button.getBoundingClientRect = () => new DOMRect(40, 200, 80, 20);
+    fireEvent.click(button);
+    const { style } = screen.getByRole("menu", { name: "Add track" });
+    expect([style.getPropertyValue("--ss-x"), style.getPropertyValue("--ss-y")]).toEqual(["40px", "220px"]);
+  });
+
+  test("without a position the menu opens below the menu bar", () => {
+    setUp();
+    // happy-dom has no layout, so each element gets the place of the menu bar.
+    const layout = spyOn(Element.prototype, "getBoundingClientRect");
+    layout.mockImplementation(() => new DOMRect(0, 0, 100, 30));
+    try {
+      chooseMenu("Track", "Add track...");
+      const { style } = screen.getByRole("menu", { name: "Add track" });
+      expect(parseFloat(style.getPropertyValue("--ss-y"))).toBeGreaterThanOrEqual(30);
+    } finally {
+      layout.mockRestore();
+    }
+  });
+
+  test("in a song without instruments the sound dialog opens at once", () => {
+    const { session } = setUp(EMPTY);
+    chooseMenu("Track", "Add track...");
+    expect(screen.queryByRole("menu")).toBeNull();
+    useSound("New instrument", "Tom");
+    const { tracks, instruments } = session.getSong();
+    expect(names(session)).toEqual(["Tom"]);
+    expect(tracks.map(({ instrumentId }) => instrumentId)).toEqual([instruments[0]!.id]);
+    expectOneUndoStep(session, EMPTY);
+  });
+});
+
+describe("New instrument", () => {
+  const TITLE = "New instrument";
+
+  test("from the Instruments tab it goes only into the song, with a free name, and is selected", () => {
+    const { session } = setUp();
+    openTab("Instruments");
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    expect(within(dialog(TITLE)).queryAllByRole("button", { pressed: true })).toEqual([]);
+    useSound(TITLE, "Kick");
+    expectNoDialog();
+    const added = session.getSong().instruments[2]!;
+    expect(added).toEqual({ ...createInstrument(added.id, "kick"), name: "Kick 2" });
+    expect(session.getSong().tracks).toEqual(TWO_TRACKS.tracks);
+    expect(session.getState().instrumentId).toBe(added.id);
+    expectOneUndoStep(session, TWO_TRACKS);
+  });
+
+  test("from a track it is given to that track", () => {
+    const { session } = setUp();
+    fireEvent.change(screen.getByRole("combobox", { name: "Instrument of track 2" }), {
+      target: { value: "new-instrument" },
+    });
+    useSound(TITLE, "Tom");
+    const { tracks, instruments } = session.getSong();
+    expect(names(session)).toEqual(["Kick", "Snare", "Tom"]);
+    expect(tracks.map(({ instrumentId }) => instrumentId)).toEqual(["lead", instruments[2]!.id]);
+    expect(session.getState().instrumentId).toBe(instruments[2]!.id);
+    expectOneUndoStep(session, TWO_TRACKS);
+  });
+
+  test("from the Add track menu it gets a new track, and both are selected", () => {
+    const { session } = setUp();
+    chooseMenu("Track", "Add track...");
+    chooseItem("Add track", "New instrument...");
+    useSound(TITLE, "Tom");
+    const { tracks, instruments } = session.getSong();
+    expect(names(session)).toEqual(["Kick", "Snare", "Tom"]);
+    expect(tracks).toHaveLength(3);
+    expect(tracks[2]!.instrumentId).toBe(instruments[2]!.id);
+    expect(session.getState().trackId).toBe(tracks[2]!.id);
+    expect(session.getState().instrumentId).toBe(instruments[2]!.id);
+    expectOneUndoStep(session, TWO_TRACKS);
+  });
+
+  test("Cancel adds nothing", () => {
+    const { session } = setUp();
+    chooseMenu("Track", "Add track...");
+    chooseItem("Add track", "New instrument...");
+    fireEvent.click(dialogButton(TITLE, "Cancel"));
+    expectNoDialog();
+    expect(session.getSong()).toBe(TWO_TRACKS);
+  });
+});
+
+describe("Change the base sound", () => {
+  const TITLE = "Change the base sound";
+
+  /** Open the dialog for the first instrument of a song. */
+  function openChange(song: Song): Session {
+    const { session } = setUp(song);
+    openTab("Instruments");
+    fireEvent.click(screen.getByRole("button", { name: "Change..." }));
+    return session;
+  }
+
+  test("marks the present preset", () => {
+    openChange(TWO_TRACKS);
+    const marked = within(dialog(TITLE)).getAllByRole("button", { pressed: true });
+    expect(marked.map((button) => button.textContent)).toEqual(["Kick"]);
+  });
+
+  test("changes the preset, and an automatic name becomes a free one", () => {
+    const session = openChange(TWO_TRACKS);
+    useSound(TITLE, "Snare");
+    expectNoDialog();
+    const [first, second] = session.getSong().instruments;
+    expect(first).toEqual({ ...createInstrument("lead", "snare"), name: "Snare 2" });
+    expect(second).toEqual(TWO_TRACKS.instruments[1]!);
+    expectOneUndoStep(session, TWO_TRACKS);
+  });
+
+  test("keeps a name of the user, also if another instrument has it", () => {
+    const session = openChange(songOf(instrument("a", "kick", "Boom"), instrument("b", "tom", "Boom")));
+    useSound(TITLE, "Snare");
+    expect(session.getSong().instruments[0]).toEqual({ ...createInstrument("a", "snare"), name: "Boom" });
+  });
+
+  test("the same preset again keeps the name, because its own name is not in the way", () => {
+    const session = openChange(TWO_TRACKS);
+    useSound(TITLE, "Kick");
+    expect(names(session)).toEqual(["Kick", "Snare"]);
+  });
+});
+
+describe("Help and Homepage", () => {
+  test("Mouse and keys opens the help with the shortcuts of the menus, and Close closes it", () => {
+    setUp();
+    chooseMenu("Help", "Mouse and keys");
+    const keys = within(dialog("Mouse and keys")).getByRole("table", { name: "Keys" });
+    expect(within(keys).getByRole("cell", { name: "Ctrl+Shift+D" })).toBeDefined();
+    fireEvent.click(dialogButton("Mouse and keys", "Close"));
+    expectNoDialog();
+  });
+
+  test("Homepage leaves the program", () => {
+    const { goHome } = setUp();
+    chooseMenu("File", "Homepage");
+    expect(goHome).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("only one dialog is open at a time", () => {
+  const { session } = setUp(WITH_SECTION);
+  act(() => session.selectPlacement("p1"));
+  chooseMenu("Help", "Mouse and keys");
+  pressKey("F2");
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+});

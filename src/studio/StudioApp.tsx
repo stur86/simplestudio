@@ -1,0 +1,165 @@
+// The program: menus, tabs, dialogs and files around one open song.
+
+import { useRef, useState } from "react";
+import type { JSX } from "react";
+import { SongTab } from "../editor/SongTab.tsx";
+import type { Player } from "../player/player.ts";
+import { createActions } from "../session/actions.ts";
+import type { ActionHost, InstrumentTarget } from "../session/actions.ts";
+import type { Session, Tab } from "../session/session.ts";
+import { useSession } from "../session/useSession.ts";
+import type { Song } from "../song/model.ts";
+import { CommitField } from "../ui/CommitField.tsx";
+import { MenuBar } from "../ui/MenuBar.tsx";
+import { InstrumentsTab } from "./InstrumentsTab.tsx";
+import { StatusLine } from "./StatusLine.tsx";
+import { StudioDialogs } from "./StudioDialogs.tsx";
+import type { OpenDialog } from "./StudioDialogs.tsx";
+import { Toolbar } from "./Toolbar.tsx";
+import { useSongFiles } from "./useSongFiles.tsx";
+import { useStudioKeys } from "./useStudioKeys.ts";
+
+/** The tabs in order, with their names on the screen. */
+const TABS: readonly { id: Tab; label: string }[] = [
+  { id: "song", label: "Song" },
+  { id: "instruments", label: "Instruments" },
+];
+
+/** Properties of `StudioApp`. */
+export interface StudioAppProps {
+  session: Session;
+  /** Plays the song of the session. */
+  player: Player;
+  /** Makes the song for "New song". */
+  newSong: () => Song;
+  /** Gives a file to the user. */
+  saveFile: (fileName: string, text: string) => void;
+  /** Leaves the program for the homepage. */
+  goHome: () => void;
+}
+
+/** Show the whole program. It needs an `EngineProvider` above it. */
+export function StudioApp(props: StudioAppProps): JSX.Element {
+  const { session, player, newSong, saveFile, goHome } = props;
+  const { song, state } = useSession(session);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const { fields, ...fileActions } = useSongFiles({
+    session,
+    newSong,
+    saveFile,
+    onDialog: setDialog,
+  });
+
+  /** Let the user choose an instrument for a new track. */
+  function addTrack(position = positionBelow(barRef.current)): void {
+    // Without instruments, the menu would have only one useful item.
+    if (session.getSong().instruments.length === 0) newInstrument({ kind: "new-track" });
+    else setDialog({ kind: "add-track", position });
+  }
+
+  /** Let the user choose the sound of a new instrument. */
+  function newInstrument(target: InstrumentTarget): void {
+    setDialog({ kind: "new-instrument", target });
+  }
+
+  /** Let the user choose another sound for an instrument. */
+  function openChangeSound(instrumentId: string): void {
+    const instrument = session.getSong().instruments.find(({ id }) => id === instrumentId);
+    if (instrument) setDialog({ kind: "change-sound", instrument });
+  }
+
+  /** Let the user rename the section of the selected copy. */
+  function renameSection(): void {
+    const { placements, sections } = session.getSong();
+    const { placementId } = session.getState();
+    const placement = placements.find(({ id }) => id === placementId);
+    const section = sections.find(({ id }) => id === placement?.sectionId);
+    if (section) setDialog({ kind: "rename-section", section });
+  }
+
+  const host: ActionHost = {
+    ...fileActions,
+    addTrack,
+    newInstrument,
+    renameSection,
+    showHelp: () => setDialog({ kind: "help" }),
+    goHome,
+  };
+  const { menus, trackMenu, sectionMenu } = createActions(session, host);
+  useStudioKeys(session, host, dialog !== null);
+
+  return (
+    <div className="ss-studio-app">
+      <div ref={barRef} className="ss-studio-bar">
+        <MenuBar menus={menus} />
+        <div className="ss-studio-title">
+          <CommitField
+            label="Title"
+            value={song.title}
+            onCommit={(title) => session.send({ type: "setTitle", title })}
+          />
+        </div>
+        <TabButtons openTab={state.tab} onOpen={session.setTab} />
+      </div>
+      {state.tab === "song" && <Toolbar session={session} />}
+      <div className="ss-studio-main">
+        {state.tab === "song" ? (
+          <SongTab
+            session={session}
+            player={player}
+            host={host}
+            trackMenu={trackMenu}
+            sectionMenu={sectionMenu}
+            onHint={setHint}
+          />
+        ) : (
+          <InstrumentsTab
+            session={session}
+            onNew={() => newInstrument({ kind: "song" })}
+            onChangeSound={openChangeSound}
+          />
+        )}
+      </div>
+      <StatusLine session={session} hint={hint} />
+      {fields}
+      {dialog && (
+        <StudioDialogs
+          session={session}
+          dialog={dialog}
+          menus={menus}
+          onOpen={setDialog}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Show the buttons that change the tab. */
+function TabButtons(props: { openTab: Tab; onOpen: (tab: Tab) => void }): JSX.Element {
+  const { openTab, onOpen } = props;
+  return (
+    <div className="ss-studio-tabs" role="tablist" aria-label="Views">
+      {TABS.map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          className="ss-studio-tab"
+          role="tab"
+          aria-selected={id === openTab}
+          onClick={() => onOpen(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Give the lower left corner of an element, in pixels of the window. */
+function positionBelow(element: Element | null): { x: number; y: number } {
+  const box = element?.getBoundingClientRect();
+  return { x: box?.left ?? 0, y: box?.bottom ?? 0 };
+}

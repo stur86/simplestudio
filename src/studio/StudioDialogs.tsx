@@ -1,0 +1,123 @@
+// All that can open over the program: the dialogs, and the menu that adds a track.
+// One value tells which is open, so there can never be two.
+
+import type { JSX } from "react";
+import type { Instrument } from "../instruments/model.ts";
+import type { ActionMenu, InstrumentTarget } from "../session/actions.ts";
+import type { Session } from "../session/session.ts";
+import type { Section } from "../song/model.ts";
+import { Menu } from "../ui/Menu.tsx";
+import type { MenuItem } from "../ui/Menu.tsx";
+import { HelpDialog } from "./HelpDialog.tsx";
+import { ImportDialog } from "./ImportDialog.tsx";
+import { addImported, addNewInstrument, addTrackWith, changeSound } from "./instrumentEdits.ts";
+import { MessageDialog } from "./MessageDialog.tsx";
+import { RenameDialog } from "./RenameDialog.tsx";
+import { SoundDialog } from "./SoundDialog.tsx";
+
+/** The dialog that is open, with what it needs. */
+export type OpenDialog =
+  | { kind: "message"; title: string; text: string }
+  | { kind: "import"; instruments: readonly Instrument[] }
+  | { kind: "rename-section"; section: Section }
+  /** The position is in pixels of the window. */
+  | { kind: "add-track"; position: { x: number; y: number } }
+  | { kind: "new-instrument"; target: InstrumentTarget }
+  | { kind: "change-sound"; instrument: Instrument }
+  | { kind: "help" };
+
+/** Properties of `StudioDialogs`. */
+export interface StudioDialogsProps {
+  session: Session;
+  dialog: OpenDialog;
+  /** For the list of shortcuts. */
+  menus: readonly ActionMenu[];
+  /** Open another dialog in place of this one. */
+  onOpen: (dialog: OpenDialog) => void;
+  onClose: () => void;
+}
+
+/** Show the open dialog, and do what the user chooses in it. */
+export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
+  const { session, dialog, menus, onOpen, onClose } = props;
+
+  switch (dialog.kind) {
+    case "message":
+      return <MessageDialog title={dialog.title} text={dialog.text} onClose={onClose} />;
+    case "import":
+      return (
+        <ImportDialog
+          instruments={dialog.instruments}
+          onImport={(chosen) => {
+            onClose();
+            addImported(session, chosen);
+          }}
+          onClose={onClose}
+        />
+      );
+    case "rename-section": {
+      const { id: sectionId, name: oldName } = dialog.section;
+      return (
+        <RenameDialog
+          name={oldName}
+          onRename={(name) => {
+            onClose();
+            // The same name must not make an undo step.
+            if (name !== oldName) session.send({ type: "renameSection", sectionId, name });
+          }}
+          onClose={onClose}
+        />
+      );
+    }
+    case "add-track":
+      return (
+        <Menu
+          label="Add track"
+          position={dialog.position}
+          items={addTrackItems(session, onOpen)}
+          onClose={onClose}
+        />
+      );
+    case "new-instrument":
+      return (
+        <SoundDialog
+          title="New instrument"
+          presetId={null}
+          onUse={(presetId) => {
+            onClose();
+            addNewInstrument(session, dialog.target, presetId);
+          }}
+          onClose={onClose}
+        />
+      );
+    case "change-sound":
+      return (
+        <SoundDialog
+          title="Change the base sound"
+          presetId={dialog.instrument.presetId}
+          onUse={(presetId) => {
+            onClose();
+            changeSound(session, dialog.instrument, presetId);
+          }}
+          onClose={onClose}
+        />
+      );
+    case "help":
+      return <HelpDialog menus={menus} onClose={onClose} />;
+  }
+}
+
+/** Make an item for each instrument that a new track can use, and one for a new instrument. */
+function addTrackItems(session: Session, onOpen: (dialog: OpenDialog) => void): MenuItem[] {
+  return [
+    ...session.getSong().instruments.map(({ id, name }) => ({
+      label: name,
+      run: () => addTrackWith(session, id),
+    })),
+    "separator",
+    {
+      label: "New instrument...",
+      run: () => onOpen({ kind: "new-instrument", target: { kind: "new-track" } }),
+    },
+  ];
+}
