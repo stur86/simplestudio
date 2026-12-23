@@ -93,7 +93,6 @@ function makeSmallSong(notes: ReturnType<typeof note>[], beatsPerBar: 3 | 4 = 4)
 }
 
 let highestPitch = 108;
-const originalGetRect = HTMLElement.prototype.getBoundingClientRect;
 
 // happy-dom has no layout, so the surface gets a fixed place.
 beforeEach(() => {
@@ -107,7 +106,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  HTMLElement.prototype.getBoundingClientRect = originalGetRect;
+  // The original is on Element.prototype. An own copy here would hide it from other tests.
+  Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
 });
 
 interface Edit {

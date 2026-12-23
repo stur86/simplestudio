@@ -87,7 +87,6 @@ const BASS = trackName(SONG, SONG.tracks[1]!);
 
 /** The callbacks that wait for the next frame of the screen. */
 let frames = new Map<number, FrameRequestCallback>();
-const originalGetRect = HTMLElement.prototype.getBoundingClientRect;
 const originalRequest = globalThis.requestAnimationFrame;
 const originalCancel = globalThis.cancelAnimationFrame;
 
@@ -113,7 +112,8 @@ const openPlayers: Player[] = [];
 afterEach(() => {
   cleanup();
   for (const player of openPlayers.splice(0)) player.dispose();
-  HTMLElement.prototype.getBoundingClientRect = originalGetRect;
+  // The original is on Element.prototype. An own copy here would hide it from other tests.
+  Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
   globalThis.requestAnimationFrame = originalRequest;
   globalThis.cancelAnimationFrame = originalCancel;
 });
