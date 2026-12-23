@@ -72,6 +72,26 @@ export function pageRange(range: BarRange, bars: number, direction: -1 | 1): Bar
   return clampRange({ from: range.from + shift, to: range.to + shift }, bars);
 }
 
+/**
+ * Move a range only as far as necessary to show some bars. It becomes longer only if
+ * they do not fit in it.
+ *
+ * @param bars - The part of these bars that is outside the song is ignored.
+ * @param songBars - Length of the song in bars.
+ * @returns The same object if there is nothing to do.
+ */
+export function revealRange(range: BarRange, bars: BarRange, songBars: number): BarRange {
+  const from = Math.max(0, bars.from);
+  const to = Math.min(songBars, bars.to);
+  const isEmpty = from >= to;
+  const isVisible = range.from <= from && to <= range.to;
+  if (isEmpty || isVisible) return range;
+
+  const length = Math.max(rangeLength(range), to - from);
+  const newFrom = from < range.from ? from : to - length;
+  return clampRange({ from: newFrom, to: newFrom + length }, songBars);
+}
+
 /** Give the lowest and highest pitch that a roll must show for these notes. */
 export function rollPitches(notes: { pitch: number }[]): { low: number; high: number } {
   let { low, high } = DEFAULT_ROLL;

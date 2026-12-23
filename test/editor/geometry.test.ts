@@ -7,6 +7,7 @@ import {
   fractionToTick,
   GRIDS,
   pageRange,
+  revealRange,
   rollPitches,
   snapTick,
   tickToFraction,
@@ -148,6 +149,32 @@ describe("pageRange", () => {
     ["keeps the full song", bars(0, 16), 1, bars(0, 16)],
   ] as [string, BarRange, -1 | 1, BarRange][])("%s", (_name, range, direction, expected) => {
     expect(pageRange(range, 16, direction)).toEqual(expected);
+  });
+});
+
+describe("revealRange", () => {
+  test.each([
+    ["the bars are in the range", bars(2, 6), bars(3, 5)],
+    ["the bars are exactly the range", bars(2, 6), bars(2, 6)],
+    ["the part of the bars that is in the song is visible", bars(12, 16), bars(15, 20)],
+    ["the bars are fully after the song", bars(2, 6), bars(16, 18)],
+    ["the bars are fully before the song", bars(2, 6), bars(-3, 0)],
+    ["there are no bars", bars(4, 8), bars(2, 2)],
+  ])("gives the same object if %s", (_name, range, shown) => {
+    expect(revealRange(range, shown, 16)).toBe(range);
+  });
+
+  test.each([
+    ["begins with bars that are before it", bars(8, 12), bars(3, 5), bars(3, 7)],
+    ["begins with bars that are partly before it", bars(4, 8), bars(3, 6), bars(3, 7)],
+    ["ends with bars that are after it", bars(0, 4), bars(9, 11), bars(7, 11)],
+    ["ends with bars that are partly after it", bars(4, 8), bars(6, 9), bars(5, 9)],
+    ["becomes as long as bars that do not fit", bars(4, 6), bars(3, 9), bars(3, 9)],
+    ["cuts off bars after the song", bars(0, 4), bars(14, 20), bars(12, 16)],
+    ["cuts off bars before the song", bars(8, 12), bars(-4, 1), bars(0, 4)],
+    ["becomes longer only for the bars in the song", bars(0, 2), bars(13, 30), bars(13, 16)],
+  ])("%s", (_name, range, shown, expected) => {
+    expect(revealRange(range, shown, 16)).toEqual(expected);
   });
 });
 
