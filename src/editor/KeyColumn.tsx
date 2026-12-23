@@ -13,7 +13,10 @@ export interface KeyColumnProps extends PitchWindow {
   onPress: (pitch: number) => void;
 }
 
-/** Show one key for each row, the highest at the top. Only the C keys show a name. */
+/**
+ * Show one key for each row, the highest at the top. The white keys show their names;
+ * the style sheet makes the C keys strong, as a landmark.
+ */
 export const KeyColumn = memo(function KeyColumn(props: KeyColumnProps): JSX.Element {
   const { low, high, onPress } = props;
   const pitches = Array.from({ length: high - low + 1 }, (_, row) => high - row);
@@ -24,7 +27,7 @@ export const KeyColumn = memo(function KeyColumn(props: KeyColumnProps): JSX.Ele
         <button
           key={pitch}
           type="button"
-          className={BLACK_KEY_STEPS.has(pitch % 12) ? "ss-roll-key is-black" : "ss-roll-key"}
+          className={keyClassName(pitch)}
           // The keys are not tab stops: there are too many of them.
           tabIndex={-1}
           aria-label={noteName(pitch)}
@@ -32,9 +35,20 @@ export const KeyColumn = memo(function KeyColumn(props: KeyColumnProps): JSX.Ele
             if (event.button === 0) onPress(pitch);
           }}
         >
-          {pitch % 12 === 0 && <span className="ss-roll-key-name">{noteName(pitch)}</span>}
+          {!isBlackKey(pitch) && <span className="ss-roll-key-name">{noteName(pitch)}</span>}
         </button>
       ))}
     </div>
   );
 });
+
+/** Tell if a pitch is a black key. */
+function isBlackKey(pitch: number): boolean {
+  return BLACK_KEY_STEPS.has(pitch % 12);
+}
+
+/** Give the CSS classes of one key. */
+function keyClassName(pitch: number): string {
+  if (isBlackKey(pitch)) return "ss-roll-key is-black";
+  return pitch % 12 === 0 ? "ss-roll-key is-c" : "ss-roll-key";
+}

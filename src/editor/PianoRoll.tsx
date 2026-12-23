@@ -11,7 +11,7 @@ import type { BarRange, GridId } from "./geometry.ts";
 import { KeyColumn } from "./KeyColumn.tsx";
 import { GhostNotes, NoteBlocks } from "./NoteBlocks.tsx";
 import { SectionFrames } from "./SectionFrames.tsx";
-import { cssVariables, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
+import { cssVariables, examplePitch, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
 import { useLatest } from "./useLatest.ts";
 import { useRollDrag } from "./useRollDrag.ts";
 import { useRollKeys } from "./useRollKeys.ts";
@@ -77,7 +77,13 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
   const drag = useRollDrag(props, surface, neededPitches);
   const handleKeyDown = useRollKeys(props, drag.isDragging);
   const { low, high } = drag.pitches;
-  const scroller = useRollScroll({ trackId, notes, topPitch: high, rowHeight });
+  const scroller = useRollScroll({
+    trackId,
+    notes,
+    emptyMiddle: examplePitch(song, trackId),
+    topPitch: high,
+    rowHeight,
+  });
 
   const latestOnPreviewNote = useLatest(onPreviewNote);
   const previewKey = useCallback(
