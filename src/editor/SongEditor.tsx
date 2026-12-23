@@ -108,6 +108,11 @@ export function SongEditor(props: SongEditorProps): JSX.Element {
     selectTrack(trackId);
   }
 
+  /** Remove the selected notes. The selection then becomes empty by itself. */
+  function deleteNotes(): void {
+    send({ type: "removeNotes", noteIds: selection.map(({ noteId }) => noteId) });
+  }
+
   const TrackView = view.value === "stacked" ? StackedView : SharedView;
   return (
     <section className="ss-song-editor" aria-label="Song editor" onKeyDown={handleKeyDown}>
@@ -122,7 +127,15 @@ export function SongEditor(props: SongEditorProps): JSX.Element {
       />
       {/* The map draws all notes of the song, so during a drag it can come a moment later. */}
       <MapOfSong song={useDeferredValue(song)} player={player} range={range} onRange={setRange} />
-      <EditorToolbar store={store} view={view} tool={tool} grid={grid} onGrid={setGrid} />
+      <EditorToolbar
+        store={store}
+        view={view}
+        tool={tool}
+        grid={grid}
+        onGrid={setGrid}
+        onDeleteNotes={selection.length > 0 ? deleteNotes : null}
+        isLocked={activeTrackId !== null && lockedTrackIds.includes(activeTrackId)}
+      />
       {error !== null && (
         <p className="ss-message is-error ss-song-editor-error" role="alert">
           {error}

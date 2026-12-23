@@ -364,6 +364,33 @@ describe("joining the parts", () => {
     expect(store.getSong()).toBe(SONG);
   });
 
+  test("Delete notes removes the selected notes as one step, and is disabled without any", () => {
+    const { store } = setup();
+    expect(button("Delete notes").disabled).toBe(true);
+    const block = document.querySelector('[data-note-key="f1"]')!;
+    fireEvent.pointerDown(block, { button: 0, pointerId: 1, clientX: 130, clientY: 535 });
+    fireEvent.pointerUp(block, { button: 0, pointerId: 1, clientX: 130, clientY: 535 });
+    expect(button("Delete notes").disabled).toBe(false);
+    click("Delete notes");
+    expect(flattenSong(store.getSong()).some(({ noteId }) => noteId === "f1")).toBe(false);
+    expect(button("Delete notes").disabled).toBe(true);
+    click("Undo");
+    expect(store.getSong()).toBe(SONG);
+  });
+
+  test("Delete notes is not shown if the notes of the track are locked", () => {
+    setup({ lockedTrackIds: ["lead"] });
+    expect(hasButton("Delete notes")).toBe(false);
+  });
+
+  test("shows the numbers of the visible bars in both views", () => {
+    setup();
+    const numbers = () => document.querySelector(".ss-bar-ruler")?.textContent;
+    expect(numbers()).toBe("1234");
+    click("Shared roll");
+    expect(numbers()).toBe("1234");
+  });
+
   test("enables Undo and Redo only when there is a step", () => {
     const { store } = setup();
     expect([button("Undo").disabled, button("Redo").disabled]).toEqual([true, true]);

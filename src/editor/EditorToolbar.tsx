@@ -25,17 +25,32 @@ export interface EditorToolbarProps {
   tool: Choice<Tool>;
   grid: GridId;
   onGrid: (grid: GridId) => void;
+  /** Removes the selected notes; null if none are selected. */
+  onDeleteNotes: (() => void) | null;
+  /** The notes of the active track cannot change. */
+  isLocked: boolean;
 }
 
 /** Let the user choose how to see and edit the notes, and take changes back. */
 export function EditorToolbar(props: EditorToolbarProps): JSX.Element {
-  const { store, view, tool, grid, onGrid } = props;
+  const { store, view, tool, grid, onGrid, onDeleteNotes, isLocked } = props;
   return (
     <div className="ss-song-editor-toolbar">
       <ChoiceButtons label="View" names={VIEW_NAMES} choice={view} />
       <ChoiceButtons label="Tool" names={TOOL_NAMES} choice={tool} />
       <GridSelect grid={grid} onGrid={onGrid} />
       <HistoryButtons store={store} />
+      {/* A touch screen has no Delete key. */}
+      {!isLocked && (
+        <button
+          type="button"
+          className="ss-button"
+          disabled={onDeleteNotes === null}
+          onClick={onDeleteNotes ?? undefined}
+        >
+          Delete notes
+        </button>
+      )}
     </div>
   );
 }

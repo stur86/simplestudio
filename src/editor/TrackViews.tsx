@@ -9,6 +9,7 @@ import type { Player } from "../player/player.ts";
 import type { SongCommand } from "../song/commands.ts";
 import type { Section, Song, Track } from "../song/model.ts";
 import type { NoteRef } from "./edits.ts";
+import { BarRuler } from "./BarRuler.tsx";
 import type { BarRange, GridId } from "./geometry.ts";
 import { PianoRoll } from "./PianoRoll.tsx";
 import type { FramePreview, Tool } from "./PianoRoll.tsx";
@@ -46,6 +47,7 @@ export function StackedView(props: TrackViewProps): JSX.Element {
   const { song, player, activeTrackId, range, preview, markedNoteKeys, onFrameClick } = props;
   return (
     <div className="ss-song-editor-stacked">
+      <BarRuler range={range} />
       {song.tracks.map((track) => {
         const isActive = track.id === activeTrackId;
         return (
@@ -80,6 +82,7 @@ export function SharedView(props: TrackViewProps): JSX.Element {
           <ViewHeader key={track.id} view={props} track={track} />
         ))}
       </div>
+      <BarRuler range={props.range} />
       <ActiveRoll {...props} showGhosts />
     </div>
   );
