@@ -1,0 +1,164 @@
+// The instrument and the mix of one track, at the left of its notes.
+
+import type { ChangeEvent, JSX, MouseEvent as ReactMouseEvent } from "react";
+import type { SongCommand } from "../song/commands.ts";
+import type { Song, Track } from "../song/model.ts";
+import { Slider } from "../ui/Slider.tsx";
+import { trackColor } from "./colors.ts";
+import { trackName } from "./labels.ts";
+import { cssVariables } from "./trackView.ts";
+
+/** Properties of `TrackControls`. */
+export interface TrackControlsProps {
+  song: Song;
+  /** A track of the song. */
+  track: Track;
+  selected: boolean;
+  onSelect: () => void;
+  onCommand: (command: SongCommand) => void;
+  /** Open the instrument of this track. */
+  onEditInstrument: () => void;
+  /** Make a new instrument for this track. */
+  onNewInstrument: () => void;
+  /** Open the menu of the track, at a place in pixels of the window. */
+  onMenu: (position: { x: number; y: number }) => void;
+}
+
+/** Let the user choose the instrument and the mix of one track. */
+export function TrackControls(props: TrackControlsProps): JSX.Element {
+  const { song, track, selected, onSelect, onMenu } = props;
+
+  /** Select the track, if it is not selected already. */
+  function selectTrack(): void {
+    if (!selected) onSelect();
+  }
+
+  /** Open the menu of the track in place of the menu of the browser. */
+  function handleContextMenu(event: ReactMouseEvent): void {
+    event.preventDefault();
+    onSelect();
+    onMenu({ x: event.clientX, y: event.clientY });
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={`Track ${trackNumber(song, track)}: ${trackName(song, track)}`}
+      className={selected ? "ss-track-controls is-selected" : "ss-track-controls"}
+      style={cssVariables({ "--ss-category": trackColor(song, track) })}
+      onPointerDown={selectTrack}
+      onFocus={selectTrack}
+      onContextMenu={handleContextMenu}
+    >
+      <InstrumentSelect {...props} />
+      <MixControls {...props} />
+    </div>
+  );
+}
+
+/** Show the instruments of the song, and the entries that edit and make one. */
+function InstrumentSelect(props: TrackControlsProps): JSX.Element {
+  const { song, track, onCommand, onEditInstrument, onNewInstrument } = props;
+  const { instruments } = song;
+
+  /** Do what the chosen entry says. React then shows the instrument of the track again. */
+  function handleChange(event: ChangeEvent<HTMLSelectElement>): void {
+    // The index, because an id from a file can be equal to the value of another entry.
+    const index = event.currentTarget.selectedIndex;
+    const chosen = instruments[index];
+    if (chosen) {
+      onCommand({ type: "setTrackInstrument", trackId: track.id, instrumentId: chosen.id });
+    } else if (index === instruments.length) {
+      onEditInstrument();
+    } else {
+      onNewInstrument();
+    }
+  }
+
+  return (
+    <select
+      className="ss-track-controls-instrument"
+      aria-label={`Instrument of track ${trackNumber(song, track)}`}
+      value={track.instrumentId}
+      onChange={handleChange}
+    >
+      {instruments.map(({ id, name }) => (
+        <option key={id} value={id}>
+          {name}
+        </option>
+      ))}
+      <option value="edit-instrument">Edit instrument...</option>
+      <option value="new-instrument">New instrument...</option>
+    </select>
+  );
+}
+
+/** Show the mute and solo toggles and the volume. */
+function MixControls({ song, track, onCommand }: TrackControlsProps): JSX.Element {
+  const { id: trackId, muted, solo, volume } = track;
+  const number = trackNumber(song, track);
+
+  return (
+    <div className="ss-track-controls-mix">
+      <ToggleButton
+        label={`Mute track ${number}`}
+        text="M"
+        className="ss-track-controls-mute"
+        pressed={muted}
+        onClick={() => onCommand({ type: "setMix", trackId, muted: !muted })}
+      />
+      <ToggleButton
+        label={`Solo track ${number}`}
+        text="S"
+        className="ss-track-controls-solo"
+        pressed={solo}
+        onClick={() => onCommand({ type: "setMix", trackId, solo: !solo })}
+      />
+      <Slider
+        label={`Volume of track ${number}`}
+        min={0}
+        max={1}
+        value={volume}
+        format={percent}
+        onChange={(next) => onCommand({ type: "setMix", trackId, volume: next })}
+      />
+    </div>
+  );
+}
+
+/** Properties of `ToggleButton`. */
+interface ToggleButtonProps {
+  /** The full accessible name, also shown as the title. */
+  label: string;
+  /** The short text on the button. */
+  text: string;
+  className: string;
+  pressed: boolean;
+  onClick: () => void;
+}
+
+/** Show a button that is on or off and has space only for a letter. */
+function ToggleButton({ label, text, className, pressed, onClick }: ToggleButtonProps): JSX.Element {
+  return (
+    <button
+      type="button"
+      className={`ss-button ${className}`}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      onClick={onClick}
+    >
+      {text}
+    </button>
+  );
+}
+
+/** Give the number of a track on the screen, from 1. */
+function trackNumber(song: Song, track: Track): number {
+  return song.tracks.findIndex(({ id }) => id === track.id) + 1;
+}
+
+/** Write a volume of 0..1 as a percentage. */
+function percent(volume: number): string {
+  return `${Math.round(volume * 100)}%`;
+}

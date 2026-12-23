@@ -66,6 +66,25 @@ export function zoomOut(range: BarRange, bars: number): BarRange {
   return clampRange({ from, to: from + 2 * length }, bars);
 }
 
+/**
+ * Zoom around a place in the view, which stays where it is.
+ *
+ * @param songBars - Length of the song in bars.
+ * @param fraction - The place: 0 is the left edge, 1 the right edge.
+ */
+export function zoomAt(
+  range: BarRange,
+  songBars: number,
+  fraction: number,
+  direction: "in" | "out",
+): BarRange {
+  const length = rangeLength(range);
+  const newLength = direction === "in" ? Math.ceil(length / 2) : length * 2;
+  const position = range.from + fraction * length;
+  const from = Math.round(position - fraction * newLength);
+  return clampRange({ from, to: from + newLength }, songBars);
+}
+
 /** Show the bars directly before or after the range. */
 export function pageRange(range: BarRange, bars: number, direction: -1 | 1): BarRange {
   const shift = direction * rangeLength(range);

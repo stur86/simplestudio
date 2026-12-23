@@ -11,6 +11,7 @@ import {
   rollPitches,
   snapTick,
   tickToFraction,
+  zoomAt,
   zoomIn,
   zoomOut,
 } from "../../src/editor/geometry.ts";
@@ -135,6 +136,35 @@ describe("zoomOut", () => {
   ])("%s", (_name, range, songBars, expected) => {
     expect(zoomOut(range, songBars)).toEqual(expected);
   });
+});
+
+describe("zoomAt", () => {
+  test.each([
+    ["in at the left edge keeps the first bar", bars(8, 16), 64, 0, "in", bars(8, 12)],
+    ["in at the right edge keeps the end", bars(8, 16), 64, 1, "in", bars(12, 16)],
+    ["in at the middle keeps the centre", bars(8, 16), 64, 0.5, "in", bars(10, 14)],
+    ["in rounds half of an odd length up", bars(2, 7), 64, 0.5, "in", bars(3, 6)],
+    ["in rounds the first bar down to the nearest bar", bars(8, 16), 64, 0.3, "in", bars(9, 13)],
+    ["in rounds the first bar up to the nearest bar", bars(8, 16), 64, 0.4, "in", bars(10, 14)],
+    ["out at the left edge keeps the first bar", bars(24, 32), 64, 0, "out", bars(24, 40)],
+    ["out at the right edge keeps the end", bars(24, 32), 64, 1, "out", bars(16, 32)],
+    ["out at the middle keeps the centre", bars(24, 32), 64, 0.5, "out", bars(20, 36)],
+    ["out stops at the start of the song", bars(2, 6), 64, 1, "out", bars(0, 8)],
+    ["out stops at the end of the song", bars(58, 62), 64, 0, "out", bars(56, 64)],
+    ["out shows at most the full song", bars(10, 50), 64, 0.5, "out", bars(0, 64)],
+    ["in keeps a range of 1 bar", bars(5, 6), 64, 0.5, "in", bars(5, 6)],
+    ["out doubles a range of 1 bar at its left edge", bars(5, 6), 64, 0, "out", bars(5, 7)],
+    ["out doubles a range of 1 bar at its right edge", bars(5, 6), 64, 1, "out", bars(4, 6)],
+    ["in halves the full song", bars(0, 64), 64, 0.5, "in", bars(16, 48)],
+    ["out keeps the full song", bars(0, 64), 64, 0.5, "out", bars(0, 64)],
+    ["in keeps the only bar of a song of 1 bar", bars(0, 1), 1, 1, "in", bars(0, 1)],
+    ["out keeps the only bar of a song of 1 bar", bars(0, 1), 1, 1, "out", bars(0, 1)],
+  ] as [string, BarRange, number, number, "in" | "out", BarRange][])(
+    "%s",
+    (_name, range, songBars, fraction, direction, expected) => {
+      expect(zoomAt(range, songBars, fraction, direction)).toEqual(expected);
+    },
+  );
 });
 
 describe("pageRange", () => {
