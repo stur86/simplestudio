@@ -76,5 +76,14 @@ export class EngineClosedError extends Error {
  * @throws RangeError if a value is outside its range.
  */
 export function checkNote(note: Note, when?: number): void {
-  throw new Error("Not implemented");
+  if (!Number.isInteger(note.pitch) || note.pitch < 0 || note.pitch > 127) {
+    throw new RangeError(`The pitch must be an integer from 0 to 127, but it is ${note.pitch}.`);
+  }
+  // The negated form also rejects NaN, because each comparison with NaN is false.
+  if (!(note.velocity >= 0 && note.velocity <= 1)) {
+    throw new RangeError(`The velocity must be from 0 to 1, but it is ${note.velocity}.`);
+  }
+  if (when !== undefined && !Number.isFinite(when)) {
+    throw new RangeError(`The start time must be a finite number, but it is ${when}.`);
+  }
 }

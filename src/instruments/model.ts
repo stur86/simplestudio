@@ -67,7 +67,7 @@ export interface AnalogSound {
   pitchDrop?: {
     /** Start offset above the note, in semitones. */
     semitones: number;
-    /** Seconds. */
+    /** Full duration of the fall in seconds, linear in pitch. */
     time: number;
   };
 }
