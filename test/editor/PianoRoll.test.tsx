@@ -754,18 +754,65 @@ describe("PianoRoll pointers", () => {
     ]);
   });
 
-  test.each([1, 2])("ignores mouse button %d", (button) => {
+  test.each([
+    ["the middle button on a note", 1, () => noteElement("f1")],
+    ["the middle button on an empty place", 1, surface],
+    ["the right button on an empty place", 2, surface],
+  ])("ignores %s", (_name, button, findTarget) => {
     const { at, edits, selects } = setup();
-    for (const [target, position] of [
-      [noteElement("f1"), at(30, 60)],
-      [surface(), at(212, 70)],
-    ] as const) {
+    for (const [target, position] of [[findTarget(), at(30, 60)]] as const) {
       down(target, position, { button });
       move(target, at(300, 75));
       up(target, at(300, 75), { button });
     }
     expect(edits).toEqual([]);
     expect(selects).toEqual([]);
+  });
+});
+
+describe("PianoRoll right click", () => {
+  const right = { button: 2 };
+
+  test("deletes only the note under the pointer, and takes it out of the selection", () => {
+    const { at, edits, selection, pitches } = setup({ selection: [F1, S1_COPY_2] });
+    click(noteElement("f1"), at(30, 60), right);
+    expect(edits.map(({ commands }) => commands)).toEqual([
+      [{ type: "removeNotes", noteIds: ["f1"] }],
+    ]);
+    expect(selection()).toEqual([S1_COPY_2]);
+    expect(pitches).toEqual([]);
+  });
+
+  test("deletes a section note in all copies", () => {
+    const { at } = setup();
+    click(noteElement("s1@verse-2"), at(312, 62), right);
+    expect(document.querySelectorAll('[data-note-key^="s1@"]')).toHaveLength(0);
+  });
+
+  test("works on the resize part, and each click has its own gesture key", () => {
+    const { at, edits } = setup();
+    click(resizePart("f1"), at(46, 60), right);
+    click(noteElement("f2"), at(76, 64), right);
+    expect(new Set(edits.map(({ gesture }) => gesture)).size).toBe(2);
+  });
+
+  test("shows no browser menu on the surface", () => {
+    setup();
+    expect(fireEvent.contextMenu(noteElement("f1"))).toBe(false);
+    expect(fireEvent.contextMenu(surface())).toBe(false);
+  });
+
+  test("does nothing in a read-only roll", () => {
+    const { at, edits } = setup({ readOnly: true });
+    click(noteElement("f1"), at(30, 60), right);
+    expect(edits).toEqual([]);
+  });
+
+  test("does nothing during a drag", () => {
+    const { at, changesMade } = setup();
+    down(noteElement("f2"), at(76, 64));
+    down(noteElement("f1"), at(30, 60), { ...right, pointerId: 2 });
+    expect(changesMade()).toEqual([]);
   });
 });
 

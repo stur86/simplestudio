@@ -73,7 +73,8 @@ export function MelodyLesson(): JSX.Element {
       </p>
       <p>
         <strong>Try it.</strong> Click in the grid to add a note. Drag a note to move it. Click a
-        note and press <em>Delete notes</em> to remove it.
+        note with the right mouse button to delete it, or select it and press{" "}
+        <em>Delete notes</em>.
       </p>
       <SongEditor
         store={store}

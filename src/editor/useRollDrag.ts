@@ -16,6 +16,8 @@ import { notesOfTrack } from "./trackView.ts";
 import type { PitchWindow } from "./trackView.ts";
 import { useLatest } from "./useLatest.ts";
 
+const RIGHT_BUTTON = 2;
+
 /** The drag state that the roll must show, and its press handler. */
 export interface RollDrag {
   /** The rows to show. */
@@ -108,12 +110,31 @@ export function useRollDrag(
     onPreviewNote?.(note.pitch);
   }
 
+  /** Find the note that an element of the surface belongs to. */
+  function noteOf(target: Element): FlatNote | undefined {
+    const noteKey = target.closest("[data-note-key]")?.getAttribute("data-note-key");
+    return flattenSong(latest.current.song).find(({ key }) => key === noteKey);
+  }
+
+  /** Delete one note, whether it is selected or not. The other selected notes stay. */
+  function deleteNote({ noteId }: FlatNote): void {
+    const { selection, onSelect, onEdit, newId } = latest.current;
+    onEdit([{ type: "removeNotes", noteIds: [noteId] }], newId());
+    const others = selection.filter((ref) => ref.noteId !== noteId);
+    if (others.length < selection.length) onSelect(others);
+  }
+
   /** Decide what a press on the surface or on a note does. */
   function handlePointerDown(event: ReactPointerEvent): void {
     const target = event.target as Element;
-    const { song, selection, tool, readOnly, onSelect, onPreviewNote } = latest.current;
+    const { selection, tool, readOnly, onSelect, onPreviewNote } = latest.current;
     // The buttons of the frames are in the surface, but they are not a part of it.
-    if (readOnly || event.button !== 0 || !surface.current || target.closest("button")) return;
+    if (readOnly || !surface.current || target.closest("button")) return;
+    if (event.button === RIGHT_BUTTON && !drag.current) {
+      const clicked = noteOf(target);
+      if (clicked) deleteNote(clicked);
+    }
+    if (event.button !== 0) return;
     if (drag.current) {
       if (drag.current.pointerId !== event.pointerId) return;
       // The same pointer goes down again, so its release was lost.
@@ -123,8 +144,7 @@ export function useRollDrag(
     const { pointerId } = event;
     const view = currentView(pitches);
     const point = pointAt(surface.current, event, view);
-    const noteKey = target.closest("[data-note-key]")?.getAttribute("data-note-key");
-    const note = flattenSong(song).find(({ key }) => key === noteKey);
+    const note = noteOf(target);
     if (note && event.shiftKey) {
       onSelect(toggleNote(selection, note));
       onPreviewNote?.(note.pitch);

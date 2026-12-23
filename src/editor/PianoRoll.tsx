@@ -122,6 +122,8 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
         data-testid="roll-surface"
         style={surfaceStyle}
         onPointerDown={drag.handlePointerDown}
+        // The right button deletes notes, so the menu of the browser would be in the way.
+        onContextMenu={(event) => event.preventDefault()}
       >
         <SectionFrames
           song={song}
