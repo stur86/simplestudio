@@ -364,6 +364,15 @@ describe("joining the parts", () => {
     expect(store.getSong()).toBe(SONG);
   });
 
+  test("one movement of a volume slider is one undo step", () => {
+    const { store } = setup();
+    const slider = field(`Volume ${LEAD}`);
+    for (const step of ["700", "600", "500"]) fireEvent.change(slider, { target: { value: step } });
+    expect(store.getSong().tracks[0]!.volume).toBe(0.5);
+    click("Undo");
+    expect(store.getSong()).toBe(SONG);
+  });
+
   test("Delete notes removes the selected notes as one step, and is disabled without any", () => {
     const { store } = setup();
     expect(button("Delete notes").disabled).toBe(true);
