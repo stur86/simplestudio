@@ -1,0 +1,363 @@
+/* Clean look, with category colours as the only strong colours.
+   Applets wrap by their own width, so they also fit in a narrow text column. */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f5f2, #17181c);
+  --surface: light-dark(#ffffff, #202227);
+  --sunken: light-dark(#efede8, #1a1c20);
+  --line: light-dark(#dcd9d1, #363941);
+  --text: light-dark(#23242a, #ecebe7);
+  --dim: light-dark(#63656e, #a3a5ae);
+  --accent: light-dark(#2f6db5, #7fb2ee);
+  --good: light-dark(#2c7a4b, #7fd0a0);
+  --bad: light-dark(#b23a3a, #f09a94);
+  --radius: 8px;
+  --target: 34px;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+@media (pointer: coarse) {
+  :root {
+    --target: 44px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- Application --------------------------------------------------- */
+.ss-app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.ss-app-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.ss-app-nav {
+  display: flex;
+  gap: 4px;
+}
+.ss-tab {
+  min-height: var(--target);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--dim);
+}
+.ss-tab:hover {
+  background: var(--sunken);
+}
+.ss-tab[aria-current] {
+  background: var(--sunken);
+  color: var(--text);
+  font-weight: 600;
+}
+.ss-app-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+.ss-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.ss-article {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.ss-article h2 {
+  margin: 32px 0 8px;
+}
+.ss-article > h2:first-child {
+  margin-top: 0;
+}
+.ss-article .ss-applet h2 {
+  margin: 0;
+}
+.ss-message {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.ss-toolbar .ss-message {
+  margin: 0;
+}
+.ss-message.is-success {
+  color: var(--good);
+  font-weight: 600;
+}
+.ss-message.is-error {
+  color: var(--bad);
+}
+.ss-button {
+  min-height: var(--target);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ss-button:hover:enabled {
+  border-color: var(--dim);
+}
+.ss-button:disabled {
+  opacity: 0.45;
+}
+
+/* ---- Applet -------------------------------------------------------- */
+.ss-applet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.ss-applet-header,
+.ss-applet-keyboard {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.ss-applet-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.ss-applet-picker {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.ss-applet-controls {
+  flex: 1.4 1 320px;
+  min-width: 0;
+}
+.ss-applet-hint {
+  margin: 8px 0 0;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+.ss-reset-button {
+  margin-top: 12px;
+}
+
+/* ---- Picker -------------------------------------------------------- */
+.ss-picker-search {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.ss-picker-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+.ss-picker-index-button {
+  min-height: calc(var(--target) - 8px);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ss-category);
+  border-radius: 6px;
+  background: none;
+  font-size: 0.8125rem;
+}
+.ss-picker-index-button:hover {
+  background: color-mix(in srgb, var(--ss-category) 18%, transparent);
+}
+.ss-picker-list {
+  position: relative; /* section offsets are measured from here */
+  max-height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ss-picker-section + .ss-picker-section {
+  border-top: 1px solid var(--line);
+}
+.ss-picker-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 12px;
+  border: 0;
+  border-left: 4px solid var(--ss-category);
+  background: var(--sunken);
+  font-weight: 600;
+  text-align: left;
+}
+button.ss-picker-header::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border: solid var(--dim);
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+}
+button.ss-picker-header.is-open::after {
+  rotate: 45deg;
+}
+.ss-picker-presets {
+  display: grid;
+  padding: 4px;
+}
+.ss-picker-preset {
+  min-height: var(--target);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+.ss-picker-preset:hover {
+  background: color-mix(in srgb, var(--ss-category) 14%, transparent);
+}
+.ss-picker-preset.is-selected {
+  background: color-mix(in srgb, var(--ss-category) 30%, transparent);
+  font-weight: 600;
+}
+.ss-picker-list :focus-visible {
+  outline-offset: -2px; /* the list cuts off anything outside it */
+}
+.ss-picker-empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--dim);
+}
+
+/* ---- Controls ------------------------------------------------------ */
+.ss-controls {
+  display: grid;
+  gap: 12px;
+}
+.ss-controls-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ss-controls-legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.ss-slider,
+.ss-select {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--target) - 6px);
+}
+.ss-slider-label,
+.ss-select-label,
+.ss-slider-value {
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.ss-slider.is-disabled {
+  opacity: 0.45;
+}
+.ss-slider-input {
+  width: 100%;
+  min-height: calc(var(--target) - 10px);
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ss-slider-value {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ss-select-input {
+  min-height: var(--target);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sunken);
+}
+
+/* ---- Keyboard ------------------------------------------------------ */
+.ss-octave {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ss-keyboard {
+  display: flex;
+  height: 140px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ss-key {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 0 6px;
+  border: 1px solid #a9a69e;
+  border-radius: 0 0 6px 6px;
+  background: #fdfcf9;
+  color: #63656e;
+  touch-action: none; /* otherwise a slide with a finger scrolls the page */
+}
+.ss-key.is-pressed {
+  background: #a9ccf3;
+}
+/* 15 white keys share the width; a black key covers a part of its neighbours. */
+.ss-key.is-black {
+  z-index: 1;
+  flex: 0 0 4%;
+  height: 62%;
+  margin: 0 -2%;
+  border-color: #17181c;
+  background: #2b2d34;
+}
+.ss-key.is-black.is-pressed {
+  background: #3f7ec4;
+}
+.ss-key-name {
+  font-size: 0.75rem;
+  pointer-events: none;
+}
