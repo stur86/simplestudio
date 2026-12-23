@@ -1,8 +1,9 @@
 // The browser part of check-sound.ts: renders notes offline and measures them.
 // To add checks, append them to `checks` at the end of this file.
 
+import { PRESETS } from "../src/instruments/catalogue.ts";
 import { ARPEGGIOS } from "../src/instruments/model.ts";
-import type { ArpeggioName, Controls, Patch, Sound } from "../src/instruments/model.ts";
+import type { ArpeggioName, Controls, Patch, Preset, Sound } from "../src/instruments/model.ts";
 import { EngineClosedError } from "../src/engine/engine.ts";
 import type { Engine } from "../src/engine/engine.ts";
 import { envelopeAt } from "../src/engine/voicePlan.ts";
@@ -340,7 +341,7 @@ function noteCheck(name: string, patch: Patch, pitch: number, velocity = VELOCIT
 }
 
 /** A steady note of one oscillator has no energy outside its harmonics. */
-function falseToneCheck(name: string, patch: Patch, pitch = 96): Check {
+function falseToneCheck(name: string, patch: Patch, pitch = 96, minPeak = 0.01): Check {
   return {
     name: `false tones: ${name} at pitch ${pitch}`,
     async run() {
@@ -358,7 +359,7 @@ function falseToneCheck(name: string, patch: Patch, pitch = 96): Check {
         else outside += value;
       });
       return [
-        atLeast("peak", peak(samples), 0.01),
+        atLeast("peak", peak(samples), minPeak),
         atMost("dB outside harmonics", 10 * Math.log10(outside / inside), -50),
       ];
     },
@@ -1058,6 +1059,129 @@ const lifeChecks: Check[] = [
   },
 ];
 
+// ---- Presets ----
+
+/** Largest permitted distance from the median loudness, in dB. */
+const LOUDNESS_TOLERANCE = 3;
+const DRUM_LOUDNESS_TOLERANCE = 6;
+
+const PRESET_START = 0.1;
+const PRESET_RELEASE = PRESET_START + 0.5;
+/** Time at which the voice of a preset must have ended. */
+const presetEnd = ({ controls }: Preset) => PRESET_RELEASE + 1.6 * controls.release;
+
+/** Render a preset at its audition pitch, held for 0.5 s, until it is silent. */
+function renderPreset(preset: Preset): Promise<Float32Array> {
+  return render(presetEnd(preset) + 0.15, (engine) => {
+    const note = { pitch: preset.auditionPitch, velocity: VELOCITY };
+    engine.play(preset, note, PRESET_START).release(PRESET_RELEASE);
+  });
+}
+
+/** Apply one second-order filter: `b` feeds forward, `a` feeds back (its first value is 1). */
+function biquad(
+  samples: Float64Array,
+  [b0, b1, b2]: readonly [number, number, number],
+  [a1, a2]: readonly [number, number],
+): Float64Array {
+  let [x1, x2, y1, y2] = [0, 0, 0, 0];
+  return samples.map((x) => {
+    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    [x2, x1, y2, y1] = [x1, x, y1, y];
+    return y;
+  });
+}
+
+/** Loudness in dB: K-weighted RMS (ITU-R BS.1770) of the loudest window of 0.1 s. */
+function loudness(samples: Float32Array): number {
+  const shelf = biquad(
+    Float64Array.from(samples),
+    [1.53512485958697, -2.69169618940638, 1.19839281085285],
+    [-1.69065929318241, 0.73248077421585],
+  );
+  const weighted = biquad(shelf, [1, -2, 1], [-1.99004745483398, 0.99007225036621]);
+  const length = frame(0.1);
+  let sum = 0;
+  let largest = 0;
+  weighted.forEach((value, i) => {
+    sum += value ** 2 - (weighted[i - length] ?? 0) ** 2;
+    largest = Math.max(largest, sum); // NaN stays NaN
+  });
+  return 10 * Math.log10(largest / length);
+}
+
+/** Median of the finite values. NaN if there are none. */
+function median(values: number[]): number {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return (sorted[Math.ceil(middle) - 1]! + sorted[Math.floor(middle)]!) / 2;
+}
+
+/** True for a sound of one saw or pulse only: all its energy must be in the harmonics. */
+function isOneSawOrPulse({ sound }: Preset): boolean {
+  if (sound.type !== "analog" || sound.oscillators.length !== 1 || sound.noise) return false;
+  return ["saw", "pulse"].includes(sound.oscillators[0]!.wave);
+}
+
+/**
+ * The preset as a steady wave exactly at the note. Changes in time also give
+ * energy outside the harmonics, and an offset moves the harmonics.
+ */
+function steady({ sound, trimDb, controls }: Preset): Patch {
+  const plain: Sound =
+    sound.type === "analog"
+      ? {
+          ...sound,
+          pitchDrop: undefined,
+          oscillators: sound.oscillators.map((oscillator) => ({ ...oscillator, semitones: 0, cents: 0 })),
+        }
+      : sound;
+  return {
+    sound: plain,
+    trimDb,
+    controls: { ...controls, attack: 0.005, sustain: 1, vibratoDepth: 0, arpeggio: "off" },
+  };
+}
+
+const presetChecks: Check[] = [
+  ...PRESETS.map((preset): Check => ({
+    name: `preset: ${preset.name} at pitch ${preset.auditionPitch}`,
+    async run() {
+      const samples = await renderPreset(preset);
+      const loudest = peak(samples);
+      return [
+        atLeast("peak", loudest, 0.01),
+        atMost("peak", loudest, 1),
+        atMost("after end", peak(samples, presetEnd(preset) + MAX_LATENCY + 0.005), SILENCE),
+      ];
+    },
+  })),
+  {
+    name: "presets: loudness in dB from the median without drums",
+    async run() {
+      const levels = await Promise.all(
+        PRESETS.map(async (preset) => ({
+          name: preset.name,
+          isDrum: preset.category === "drums",
+          // The check of the preset itself reports an error in the render.
+          level: await renderPreset(preset).then(loudness, () => NaN),
+        })),
+      );
+      const middle = median(levels.filter(({ isDrum }) => !isDrum).map(({ level }) => level));
+      return [
+        atLeast("presets", PRESETS.length, 1),
+        ...levels.map(({ name, isDrum, level }) =>
+          near(name, level - middle, 0, isDrum ? DRUM_LOUDNESS_TOLERANCE : LOUDNESS_TOLERANCE),
+        ),
+      ];
+    },
+  },
+  // A dark preset is correctly quiet at this pitch, so its peak only must not be silence.
+  ...PRESETS.filter(isOneSawOrPulse).map((preset) =>
+    falseToneCheck(`preset ${preset.name}`, steady(preset), 96, SILENCE),
+  ),
+];
+
 // ---- All checks ----
 
 const checks: Check[] = [
@@ -1070,6 +1194,7 @@ const checks: Check[] = [
   ...timbreChecks,
   ...levelChecks,
   ...lifeChecks,
+  ...presetChecks,
 ];
 
 /** Make Math.random repeatable, so that noise and plucks are the same in each run. */
