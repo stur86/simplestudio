@@ -82,7 +82,7 @@ button:disabled {
   font-weight: 600;
 }
 .ss-app-main {
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
@@ -134,6 +134,11 @@ button:disabled {
 }
 .ss-button:disabled {
   opacity: 0.45;
+}
+.ss-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  font-weight: 600;
 }
 
 /* ---- Applet -------------------------------------------------------- */

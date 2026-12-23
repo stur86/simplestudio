@@ -1,0 +1,582 @@
+/* The song editor. The ruler, strips and rolls have the same columns, so that their
+   bars line up: headers at the left, music at the right. */
+
+.ss-song-editor {
+  --header-width: 184px;
+  --keys-width: 40px;
+  --bar-line: light-dark(#b9b5ab, #565a66);
+  --black-row: light-dark(#f1eee8, #1a1c20);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  container-type: inline-size;
+}
+.ss-studio .ss-toolbar {
+  margin-top: 0;
+}
+.ss-song-editor-error,
+.ss-song-editor-empty {
+  margin: 0;
+}
+.ss-song-editor-empty {
+  padding: 32px;
+  color: var(--dim);
+  text-align: center;
+}
+.ss-song-editor-add-track {
+  justify-self: start;
+}
+
+/* ---- Fields and rows of buttons -------------------------------------- */
+.ss-field,
+.ss-transport .ss-select,
+.ss-song-editor-grid.ss-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ss-field-label {
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.ss-field-input {
+  width: 14rem;
+  max-width: 100%;
+  min-height: var(--target);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sunken);
+}
+.ss-field-input[type="number"] {
+  width: 5rem;
+}
+.ss-transport,
+.ss-transport-settings,
+.ss-song-map-controls,
+.ss-song-editor-toolbar,
+.ss-song-editor-history,
+.ss-section-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ss-transport-settings {
+  gap: 8px 16px;
+  margin-left: auto;
+}
+.ss-transport-play {
+  min-width: 5.5rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: light-dark(#fff, #10131a);
+  font-weight: 600;
+}
+.ss-song-editor-toolbar {
+  gap: 8px 16px;
+}
+.ss-song-editor-choice {
+  display: flex;
+}
+.ss-song-editor-choice .ss-button {
+  border-radius: 0;
+}
+.ss-song-editor-choice .ss-button + .ss-button {
+  margin-left: -1px;
+}
+.ss-song-editor-choice .ss-button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.ss-song-editor-choice .ss-button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.ss-song-editor-choice .ss-button[aria-pressed="true"] {
+  z-index: 1;
+}
+
+/* ---- Song map -------------------------------------------------------- */
+.ss-song-map-controls {
+  margin-bottom: 8px;
+}
+.ss-song-map-range {
+  margin-left: 4px;
+  font-weight: 600;
+}
+.ss-song-map-strip {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  outline: 1px solid var(--line);
+  background: var(--sunken);
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.ss-song-map-lanes {
+  min-height: 24px;
+  padding: 3px 0;
+}
+.ss-song-map-lane {
+  position: relative;
+  height: 14px;
+}
+.ss-song-map-section,
+.ss-song-map-note,
+.ss-song-map-marker {
+  position: absolute;
+  left: var(--ss-x);
+  width: var(--ss-w);
+}
+.ss-song-map-section {
+  inset-block: 0;
+  border: 1px solid var(--ss-section);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ss-section) 22%, transparent);
+}
+.ss-song-map-note {
+  top: calc(2px + (1 - var(--ss-pitch)) * 8px);
+  min-width: 1px;
+  height: 2px;
+  background: var(--ss-category);
+}
+/* The wide shadow makes the bars that are not visible darker. */
+.ss-song-map-marker {
+  inset-block: 0;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  box-shadow: 0 0 0 4000px color-mix(in srgb, var(--bg) 60%, transparent);
+  pointer-events: none;
+}
+.ss-song-map-marker.is-dragging {
+  border-style: dashed;
+}
+
+/* ---- Tracks ---------------------------------------------------------- */
+.ss-song-editor-stacked {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ss-track-row {
+  display: grid;
+  grid-template-columns: var(--header-width) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.ss-song-editor-headers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--header-width), 1fr));
+  gap: 8px;
+}
+.ss-song-editor-headers .ss-track-header {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ss-category);
+  border-radius: 6px;
+}
+.ss-track-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  border-left: 4px solid var(--ss-category);
+}
+.ss-track-header.is-selected {
+  background: color-mix(in srgb, var(--ss-category) 16%, transparent);
+}
+.ss-track-header .ss-button {
+  min-height: calc(var(--target) - 8px);
+  padding: 0 8px;
+  font-size: 0.875rem;
+}
+.ss-track-header .ss-track-header-name {
+  flex: 1 1 100%;
+  overflow: hidden;
+  border-color: transparent;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-track-header-locked {
+  padding: 0 8px;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+.ss-track-header-mix,
+.ss-track-header-order {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 4px;
+}
+/* Only the selected track shows its less used buttons, so the others stay low. */
+.ss-track-row:not(.is-selected) .ss-track-header-order {
+  display: none;
+}
+.ss-track-header .ss-slider {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 2.4rem;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+/* The input has the same accessible name. */
+.ss-track-header .ss-slider-label {
+  display: none;
+}
+.ss-track-header .ss-slider-value {
+  font-size: 0.75rem;
+}
+.ss-track-header-mute[aria-pressed="true"] {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 30%, transparent);
+}
+.ss-track-header-solo[aria-pressed="true"] {
+  border-color: var(--good);
+  background: color-mix(in srgb, var(--good) 30%, transparent);
+}
+
+/* ---- Music: ruler, strips and rolls ---------------------------------- */
+/* The three reserve the same width for a scroll bar, so that their bars line up. */
+.ss-bar-ruler,
+.ss-track-strip,
+.ss-roll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.ss-bar-ruler {
+  position: relative;
+  overflow: hidden;
+  height: 20px;
+  margin-left: var(--keys-width);
+  background: var(--sunken);
+  color: var(--dim);
+  font-size: 0.75rem;
+  line-height: 20px;
+}
+.ss-song-editor-stacked > .ss-bar-ruler {
+  margin-left: calc(var(--header-width) + var(--keys-width));
+}
+.ss-bar-ruler-number {
+  position: absolute;
+  left: var(--ss-x);
+  padding-left: 4px;
+}
+.ss-track-strip {
+  position: relative;
+  overflow: hidden;
+  min-height: 56px;
+  margin-left: var(--keys-width);
+}
+/* Not a background of the strip itself: that would also cover the scroll bar's place. */
+.ss-track-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to right, var(--bar-line) 1px, transparent 1px);
+  background-size: calc(100% / var(--ss-bars)) 100%;
+}
+.ss-roll {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--keys-width) minmax(0, 1fr);
+  height: 340px;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+}
+.ss-roll:focus-visible {
+  outline-offset: -2px;
+}
+.ss-song-editor-shared {
+  display: grid;
+  gap: 8px;
+}
+.ss-song-editor-shared .ss-roll {
+  height: 460px;
+  border-block: 1px solid var(--line);
+}
+.ss-roll-keys {
+  touch-action: pan-y;
+}
+.ss-roll-key {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--ss-row-height);
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1px solid #c9c6be;
+  background: #fdfcf9;
+  color: #63656e;
+  font-size: 0.6875rem;
+  line-height: 1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ss-roll-key.is-c {
+  border-color: #8d8a82;
+  color: #23242a;
+  font-weight: 700;
+}
+.ss-roll-key.is-black {
+  width: 65%;
+  border-color: #2b2d34;
+  border-radius: 0 3px 3px 0;
+  background: #2b2d34;
+}
+.ss-roll-keys {
+  background: #fdfcf9;
+}
+.ss-roll-surface {
+  position: relative;
+  overflow: clip;
+  height: calc(var(--ss-rows) * var(--ss-row-height));
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  /* From front to back: bars, beats, grid steps, octaves with their black rows.
+     The octave picture begins at B, so it moves up to begin at the top pitch. */
+  background-image:
+    linear-gradient(to right, var(--bar-line) 1px, transparent 1px),
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--line) 50%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      to bottom,
+      transparent calc(100% / 12), var(--black-row) 0 calc(200% / 12),
+      transparent 0 calc(300% / 12), var(--black-row) 0 calc(400% / 12),
+      transparent 0 calc(500% / 12), var(--black-row) 0 calc(600% / 12),
+      transparent 0 calc(800% / 12), var(--black-row) 0 calc(900% / 12),
+      transparent 0 calc(1000% / 12), var(--black-row) 0 calc(1100% / 12),
+      transparent 0 calc(100% - 1px), var(--line) 0
+    );
+  background-size:
+    calc(100% / var(--ss-bars)) 100%,
+    calc(100% / var(--ss-bars) / var(--ss-beats)) 100%,
+    calc(100% / var(--ss-bars) / var(--ss-steps)) 100%,
+    100% calc(12 * var(--ss-row-height));
+  background-position:
+    0 0,
+    0 0,
+    0 0,
+    0 calc((var(--ss-top-step) - 11) * var(--ss-row-height));
+}
+.ss-roll.is-draw .ss-roll-surface {
+  cursor: cell;
+}
+.ss-roll.is-select .ss-roll-surface {
+  cursor: crosshair;
+}
+.ss-roll.is-read-only .ss-roll-surface {
+  touch-action: pan-y;
+}
+
+.ss-note {
+  position: absolute;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  width: calc(var(--ss-w) - 1px);
+  min-width: 2px;
+  height: var(--ss-row-height);
+  border: 1px solid color-mix(in srgb, var(--ss-category) 70%, #000);
+  border-radius: 3px;
+  background: var(--ss-category);
+}
+.ss-track-strip .ss-note {
+  border: 0;
+  border-radius: 1px;
+}
+.ss-roll .ss-note:not(.is-ghost) {
+  cursor: grab;
+}
+.ss-roll.is-read-only .ss-note {
+  cursor: default;
+}
+.ss-note.is-selected {
+  z-index: 1;
+  border-color: var(--text);
+  outline: 2px solid var(--text);
+  outline-offset: -1px;
+}
+.ss-note.is-ghost {
+  border: 0;
+  opacity: 0.28;
+}
+.ss-note.is-marked {
+  background: repeating-linear-gradient(45deg, var(--bad) 0 3px, transparent 3px 6px);
+  outline: 1px solid var(--bad);
+}
+/* Never more than half of the note, so that a short note can still be moved. */
+.ss-note-resize {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: min(10px, 50%);
+  cursor: ew-resize;
+}
+.ss-ghost-notes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ss-selection-area {
+  position: absolute;
+  z-index: 2;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  width: var(--ss-w);
+  height: var(--ss-h);
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}
+
+.ss-section-frame {
+  position: absolute;
+  inset-block: 0;
+  left: var(--ss-x);
+  width: var(--ss-w);
+  border: 2px solid var(--ss-section);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ss-section) 9%, transparent);
+  pointer-events: none;
+}
+.ss-section-frame.is-preview {
+  z-index: 2;
+  border-style: dashed;
+  background: color-mix(in srgb, var(--ss-section) 25%, transparent);
+}
+.ss-section-frame.is-moving {
+  opacity: 0.35;
+}
+.ss-section-button {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: var(--ss-button-x);
+  max-width: 100%;
+  min-height: 20px;
+  overflow: hidden;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 0 0 5px 0;
+  background: var(--ss-section);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+/* In a roll the button stays at the top of the visible rows. */
+.ss-roll .ss-section-button {
+  position: sticky;
+  margin-left: var(--ss-button-x);
+}
+
+.ss-playhead {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  left: var(--ss-x);
+  width: 2px;
+  background: var(--text);
+  pointer-events: none;
+}
+.ss-playhead[hidden] {
+  display: none;
+}
+
+/* ---- Sections -------------------------------------------------------- */
+.ss-section-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ss-section-panel p {
+  margin: 0;
+}
+.ss-section-panel-title {
+  font-weight: 600;
+}
+.ss-section-panel-hint,
+.ss-section-panel-reason {
+  color: var(--dim);
+  font-size: 0.9375rem;
+}
+.ss-section-panel-warning {
+  color: var(--bad);
+  font-weight: 600;
+}
+.ss-section-panel-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.ss-section-panel-form .ss-field-input {
+  background: var(--surface);
+}
+.ss-section-panel-tracks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ss-section-panel-legend {
+  float: left;
+  padding: 0;
+}
+.ss-section-panel-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+}
+.ss-section-panel-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+/* ---- Narrow places: the header goes above its music ------------------ */
+@container (max-width: 620px) {
+  .ss-track-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ss-track-header .ss-track-header-name {
+    flex: 1 1 35%;
+  }
+  .ss-track-header-mix {
+    flex: 1 1 55%;
+  }
+  .ss-track-header-order {
+    flex: 0 0 auto;
+  }
+  .ss-song-editor-stacked > .ss-bar-ruler {
+    margin-left: var(--keys-width);
+  }
+  .ss-transport-settings {
+    margin-left: 0;
+  }
+}

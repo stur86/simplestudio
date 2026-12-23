@@ -6,6 +6,7 @@ import { EngineProvider } from "../applets/EngineContext.tsx";
 import { createWebAudioEngine } from "../engine/webAudio.ts";
 import { App } from "./App.tsx";
 import "./styles.css";
+import "./editor.css";
 
 // The engine lives as long as the page, so nothing closes it.
 const engine = createWebAudioEngine();

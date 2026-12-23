@@ -1,70 +1,47 @@
-// The studio view: one instrument without limits, saved to and loaded from files.
+// The studio view: the song editor without limits, and the instrument of one track.
 
-import { useRef, useState, type ChangeEvent, type JSX } from "react";
-import { InstrumentApplet } from "../applets/InstrumentApplet.tsx";
-import { createInstrument, parseInstrument, serialiseInstrument } from "../instruments/instrument.ts";
-import { InstrumentError } from "../instruments/model.ts";
+import { useState, useSyncExternalStore, type JSX } from "react";
+import { InstrumentApplet, type InstrumentChange } from "../applets/InstrumentApplet.tsx";
+import { createBurstKeys } from "../editor/burstKeys.ts";
+import { SongEditor } from "../editor/SongEditor.tsx";
+import type { Instrument } from "../instruments/model.ts";
+import type { Player } from "../player/player.ts";
+import type { SongStore } from "../song/store.ts";
+import { SongFileBar } from "./SongFileBar.tsx";
 
-/** Let the browser save text as a file. */
-function downloadText(fileName: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+/** Edit, play, save and load one song. */
+export function Studio({ store, player }: { store: SongStore; player: Player }): JSX.Element {
+  const song = useSyncExternalStore(store.subscribe, store.getSong);
+  const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  const [burstKeyFor] = useState(() => createBurstKeys());
+  // The editor also uses the first track if none is selected.
+  const track = song.tracks.find(({ id }) => id === selectedTrackId) ?? song.tracks[0];
 
-/** Edit, save and load one instrument. */
-export function Studio(): JSX.Element {
-  const [instrument, setInstrument] = useState(() => createInstrument("main", "electric-piano"));
-  const [error, setError] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  async function load(event: ChangeEvent<HTMLInputElement>): Promise<void> {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      setInstrument(parseInstrument(await file.text()));
-      setError(null);
-    } catch (reason) {
-      if (!(reason instanceof InstrumentError)) throw reason;
-      setError(`This file was not loaded. ${reason.message}`);
-    } finally {
-      // Otherwise the same file cannot be selected again.
-      input.value = "";
-    }
+  /** Put a changed instrument in the song. One movement of a slider is one undo step. */
+  function changeInstrument(trackId: string, next: Instrument, change: InstrumentChange): void {
+    const gesture =
+      change.type === "controls"
+        ? burstKeyFor(`${trackId} ${Object.keys(change.controls).join()}`)
+        : undefined;
+    store.dispatch({ type: "setInstrument", trackId, instrument: next }, { gesture });
   }
 
   return (
-    <>
-      <InstrumentApplet instrument={instrument} onChange={setInstrument} />
-      <div className="ss-toolbar">
-        <button
-          type="button"
-          className="ss-button"
-          onClick={() => downloadText(`${instrument.presetId}.json`, serialiseInstrument(instrument))}
-        >
-          Save to file
-        </button>
-        <button type="button" className="ss-button" onClick={() => fileInput.current?.click()}>
-          Load from file
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".json,application/json"
-          aria-label="Instrument file"
-          hidden
-          onChange={load}
+    <div className="ss-studio">
+      <SongFileBar store={store} player={player} />
+      <SongEditor
+        store={store}
+        player={player}
+        selectedTrackId={selectedTrackId}
+        onSelectTrack={setSelectedTrackId}
+      />
+      {track && (
+        <InstrumentApplet
+          key={track.id}
+          instrument={track.instrument}
+          onChange={(next, change) => changeInstrument(track.id, next, change)}
         />
-        {error && (
-          <p className="ss-message is-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    </>
+      )}
+    </div>
   );
 }

@@ -3,13 +3,14 @@
 import { useState, type JSX } from "react";
 import { InstrumentApplet } from "../applets/InstrumentApplet.tsx";
 import { createInstrument } from "../instruments/instrument.ts";
+import { MelodyLesson } from "./MelodyLesson.tsx";
 
 /** Attack in seconds from which the start of a note counts as soft. */
 const SOFT_ATTACK = 0.2;
 
 const LESSON_PRESETS = ["string-section", "flute", "brass-section", "8-bit-square"];
 
-/** A lesson with one exercise and one free part. */
+/** Two short lessons: one about an instrument, one about a melody. */
 export function TutorialDemo(): JSX.Element {
   const [lesson, setLesson] = useState(() => createInstrument("lesson", "8-bit-square"));
   const [free, setFree] = useState(() => createInstrument("free", "marimba"));
@@ -43,6 +44,7 @@ export function TutorialDemo(): JSX.Element {
         attack, and which do not?
       </p>
       <InstrumentApplet instrument={free} onChange={setFree} />
+      <MelodyLesson />
     </article>
   );
 }
