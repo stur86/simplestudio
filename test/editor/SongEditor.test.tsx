@@ -95,7 +95,7 @@ beforeEach(() => {
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     const testId = this.getAttribute("data-testid");
     const rect = testId === "roll-surface" ? ROLL_RECT : testId === "song-map" ? MAP_RECT : null;
-    if (!rect) return originalGetRect.call(this);
+    if (!rect) return Element.prototype.getBoundingClientRect.call(this);
     return new DOMRect(rect.left, rect.top, rect.width, rect.height);
   };
   frames = new Map();

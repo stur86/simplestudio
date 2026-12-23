@@ -98,7 +98,7 @@ let highestPitch = 108;
 beforeEach(() => {
   highestPitch = 108;
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    if (this.getAttribute("data-testid") !== "roll-surface") return originalGetRect.call(this);
+    if (this.getAttribute("data-testid") !== "roll-surface") return Element.prototype.getBoundingClientRect.call(this);
     const height = (highestPitch - LOWEST + 1) * ROW_HEIGHT;
     return new DOMRect(SURFACE.left, SURFACE.top, SURFACE.width, height);
   };
