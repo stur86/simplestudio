@@ -1,0 +1,164 @@
+// Tests of the editor geometry: grid snap, tick positions, bar ranges and roll pitches.
+
+import { describe, expect, test } from "bun:test";
+import {
+  type BarRange,
+  clampRange,
+  fractionToTick,
+  GRIDS,
+  pageRange,
+  rollPitches,
+  snapTick,
+  tickToFraction,
+  zoomIn,
+  zoomOut,
+} from "../../src/editor/geometry.ts";
+
+/** Ticks in a bar of 4 beats. */
+const BAR = 96;
+
+/** Make a frozen range, so that a function that changes its argument fails. */
+function bars(from: number, to: number): BarRange {
+  return Object.freeze({ from, to });
+}
+
+/** Make notes from their pitches. */
+function notes(...pitches: number[]): { pitch: number }[] {
+  return pitches.map((pitch) => ({ pitch }));
+}
+
+describe("snapTick", () => {
+  test.each(Object.entries(GRIDS))("floor goes to the grid step at or before the tick: %s", (_id, grid) => {
+    expect(snapTick(0, grid, "floor")).toBe(0);
+    expect(snapTick(grid - 1, grid, "floor")).toBe(0);
+    expect(snapTick(5 * grid, grid, "floor")).toBe(5 * grid);
+    expect(snapTick(6 * grid - 1, grid, "floor")).toBe(5 * grid);
+  });
+
+  test.each(Object.entries(GRIDS))("round goes to the nearest grid step, halves up: %s", (_id, grid) => {
+    const half = grid / 2;
+    expect(snapTick(0, grid, "round")).toBe(0);
+    expect(snapTick(5 * grid, grid, "round")).toBe(5 * grid);
+    expect(snapTick(5 * grid + half - 1, grid, "round")).toBe(5 * grid);
+    expect(snapTick(5 * grid + half, grid, "round")).toBe(6 * grid);
+    expect(snapTick(5 * grid + half + 1, grid, "round")).toBe(6 * grid);
+  });
+});
+
+describe("tickToFraction", () => {
+  test("gives 0 at the start of the range, 1 at its end, and is linear between them", () => {
+    const range = bars(2, 6);
+    expect(tickToFraction(2 * BAR, range, BAR)).toBe(0);
+    expect(tickToFraction(3 * BAR, range, BAR)).toBeCloseTo(0.25, 10);
+    expect(tickToFraction(6 * BAR, range, BAR)).toBe(1);
+  });
+
+  test("does not clamp ticks outside the range", () => {
+    const range = bars(2, 4);
+    expect(tickToFraction(0, range, BAR)).toBeCloseTo(-1, 10);
+    expect(tickToFraction(5 * BAR, range, BAR)).toBeCloseTo(1.5, 10);
+  });
+
+  test("uses the given bar length, for a range of 1 bar", () => {
+    expect(tickToFraction(3 * 48 + 12, bars(3, 4), 48)).toBeCloseTo(0.25, 10);
+  });
+});
+
+describe("fractionToTick", () => {
+  test("gives the first tick of the range at 0 and its end at 1", () => {
+    expect(fractionToTick(0, bars(2, 6), BAR)).toBe(2 * BAR);
+    expect(fractionToTick(1, bars(2, 6), BAR)).toBe(6 * BAR);
+  });
+
+  test("does not round the tick", () => {
+    expect(fractionToTick(0.255, bars(1, 2), 50)).toBeCloseTo(62.75, 10);
+  });
+
+  test("does not clamp fractions outside 0..1", () => {
+    expect(fractionToTick(-0.5, bars(2, 4), BAR)).toBeCloseTo(BAR, 10);
+    expect(fractionToTick(1.5, bars(2, 4), BAR)).toBeCloseTo(5 * BAR, 10);
+  });
+
+  test("is the inverse of tickToFraction", () => {
+    const range = bars(5, 8);
+    for (const tick of [0, 5 * 72, 401, 8 * 72, 1000]) {
+      expect(fractionToTick(tickToFraction(tick, range, 72), range, 72)).toBeCloseTo(tick, 8);
+    }
+  });
+});
+
+describe("clampRange", () => {
+  test.each([
+    ["keeps a range that is inside the song", bars(2, 5), 8, bars(2, 5)],
+    ["keeps a range that is the full song", bars(0, 8), 8, bars(0, 8)],
+    ["moves a range that starts before the song", bars(-2, 1), 8, bars(0, 3)],
+    ["moves a range that ends after the song", bars(6, 10), 8, bars(4, 8)],
+    ["moves a range that is fully after the song", bars(20, 22), 8, bars(6, 8)],
+    ["makes a range that is too long as long as the song", bars(3, 20), 8, bars(0, 8)],
+    ["gives the only bar of a song of 1 bar", bars(4, 8), 1, bars(0, 1)],
+  ])("%s", (_name, range, songBars, expected) => {
+    expect(clampRange(range, songBars)).toEqual(expected);
+  });
+
+  test("gives integers inside the song for a range that is not on whole bars", () => {
+    const { from, to } = clampRange(bars(2.5, 5.5), 8);
+    expect(Number.isInteger(from)).toBe(true);
+    expect(Number.isInteger(to)).toBe(true);
+    expect(to - from).toBe(3);
+    expect(from).toBeGreaterThanOrEqual(2);
+    expect(from).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("zoomIn", () => {
+  test.each([
+    ["halves an even length and keeps the first bar", bars(2, 6), 8, bars(2, 4)],
+    ["rounds half of an odd length up", bars(2, 7), 8, bars(2, 5)],
+    ["halves the full song", bars(0, 64), 64, bars(0, 32)],
+    ["keeps a range of 1 bar", bars(7, 8), 8, bars(7, 8)],
+  ])("%s", (_name, range, songBars, expected) => {
+    expect(zoomIn(range, songBars)).toEqual(expected);
+  });
+});
+
+describe("zoomOut", () => {
+  test.each([
+    ["doubles the length around the same centre", bars(6, 10), 16, bars(4, 12)],
+    ["rounds the first bar down for an odd length", bars(5, 8), 16, bars(3, 9)],
+    ["doubles a range of 1 bar", bars(5, 6), 16, bars(4, 6)],
+    ["moves the result into the song at its start", bars(0, 4), 16, bars(0, 8)],
+    ["moves the result into the song at its end", bars(12, 16), 16, bars(8, 16)],
+    ["shows at most the full song", bars(2, 7), 8, bars(0, 8)],
+    ["keeps the full song", bars(0, 8), 8, bars(0, 8)],
+    ["keeps the only bar of a song of 1 bar", bars(0, 1), 1, bars(0, 1)],
+  ])("%s", (_name, range, songBars, expected) => {
+    expect(zoomOut(range, songBars)).toEqual(expected);
+  });
+});
+
+describe("pageRange", () => {
+  test.each([
+    ["moves forward by its length", bars(1, 4), 1, bars(4, 7)],
+    ["moves back by its length", bars(8, 12), -1, bars(4, 8)],
+    ["moves a range of 1 bar by 1 bar", bars(3, 4), 1, bars(4, 5)],
+    ["keeps its length when it stops at the end of the song", bars(10, 14), 1, bars(12, 16)],
+    ["keeps its length when it stops at the start of the song", bars(2, 6), -1, bars(0, 4)],
+    ["stays at the end of the song", bars(12, 16), 1, bars(12, 16)],
+    ["stays at the start of the song", bars(0, 4), -1, bars(0, 4)],
+    ["keeps the full song", bars(0, 16), 1, bars(0, 16)],
+  ] as [string, BarRange, -1 | 1, BarRange][])("%s", (_name, range, direction, expected) => {
+    expect(pageRange(range, 16, direction)).toEqual(expected);
+  });
+});
+
+describe("rollPitches", () => {
+  test.each([
+    ["gives 21..108 without notes", notes(), 21, 108],
+    ["gives 21..108 when the notes are inside or on its limits", notes(60, 108, 21), 21, 108],
+    ["goes down to the lowest note", notes(40, 12, 20), 12, 108],
+    ["goes up to the highest note", notes(109, 120, 60), 21, 120],
+    ["goes to both ends of the pitch limits", notes(127, 0), 0, 127],
+  ])("%s", (_name, input, low, high) => {
+    expect(rollPitches(input)).toEqual({ low, high });
+  });
+});
