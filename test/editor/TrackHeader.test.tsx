@@ -6,21 +6,20 @@ import { TrackHeader, type TrackHeaderProps } from "../../src/editor/TrackHeader
 import { PRESETS } from "../../src/instruments/catalogue.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import type { Track } from "../../src/song/model.ts";
+import { trackWith } from "../song/build.ts";
 
 afterEach(cleanup);
 
-const TRACK: Track = applyCommand(createSong(), {
-  type: "addTrack",
-  trackId: "lead",
-  presetId: PRESETS[0]!.id,
-}).tracks[0]!;
-const NAME = trackName(TRACK);
+const SONG = trackWith("lead", PRESETS[0]!.id).reduce(applyCommand, createSong());
+const TRACK: Track = SONG.tracks[0]!;
+const INSTRUMENT = SONG.instruments[0]!;
+const NAME = trackName(SONG, TRACK);
 
 /** Render the header of the middle one of three tracks, with changes. */
 function setUp(changes: Partial<TrackHeaderProps> = {}) {
   const onSelect = mock(() => {});
   const onCommand = mock((_command: SongCommand) => {});
-  const props = { track: TRACK, index: 1, count: 3, selected: false, onSelect, onCommand };
+  const props = { track: TRACK, instrument: INSTRUMENT, index: 1, count: 3, selected: false, onSelect, onCommand };
   const { container } = render(<TrackHeader {...props} {...changes} />);
   return { container, onSelect, onCommand };
 }

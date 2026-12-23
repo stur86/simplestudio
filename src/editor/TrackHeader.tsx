@@ -2,15 +2,17 @@
 
 import type { JSX } from "react";
 import type { SongCommand } from "../song/commands.ts";
+import type { Instrument } from "../instruments/model.ts";
 import type { Track } from "../song/model.ts";
 import { Slider } from "../ui/Slider.tsx";
-import { trackColor } from "./colors.ts";
-import { trackName } from "./labels.ts";
+import { instrumentColor } from "./colors.ts";
 import { cssVariables } from "./trackView.ts";
 
 /** Properties of `TrackHeader`. */
 export interface TrackHeaderProps {
   track: Track;
+  /** The instrument of the track. */
+  instrument: Instrument;
   /** Position of the track in the song, from 0. */
   index: number;
   /** Number of tracks in the song. */
@@ -28,12 +30,12 @@ export interface TrackHeaderProps {
 
 /** Show one track by name, with its controls. */
 export function TrackHeader(props: TrackHeaderProps): JSX.Element {
-  const { track, selected, locked = false, onSelect, showMix = true, showOrder = true } = props;
+  const { instrument, selected, locked = false, onSelect, showMix = true, showOrder = true } = props;
 
   return (
     <div
       className={selected ? "ss-track-header is-selected" : "ss-track-header"}
-      style={cssVariables({ "--ss-category": trackColor(track) })}
+      style={cssVariables({ "--ss-category": instrumentColor(instrument) })}
     >
       <button
         type="button"
@@ -41,7 +43,7 @@ export function TrackHeader(props: TrackHeaderProps): JSX.Element {
         aria-pressed={selected}
         onClick={onSelect}
       >
-        {trackName(track)}
+        {instrument.name}
       </button>
       {locked && <span className="ss-track-header-locked">Locked</span>}
       {showMix && <MixControls {...props} />}
@@ -51,9 +53,9 @@ export function TrackHeader(props: TrackHeaderProps): JSX.Element {
 }
 
 /** Show the mute and solo toggles and the volume. */
-function MixControls({ track, onCommand }: TrackHeaderProps): JSX.Element {
+function MixControls({ track, instrument, onCommand }: TrackHeaderProps): JSX.Element {
   const { id: trackId, muted, solo, volume } = track;
-  const name = trackName(track);
+  const { name } = instrument;
 
   return (
     <div className="ss-track-header-mix">
@@ -85,9 +87,9 @@ function MixControls({ track, onCommand }: TrackHeaderProps): JSX.Element {
 
 /** Show the buttons that move the track and, if it is not locked, delete it. */
 function OrderControls(props: TrackHeaderProps): JSX.Element {
-  const { track, index, count, locked = false, onCommand } = props;
+  const { track, instrument, index, count, locked = false, onCommand } = props;
   const trackId = track.id;
-  const name = trackName(track);
+  const { name } = instrument;
 
   return (
     <div className="ss-track-header-order">

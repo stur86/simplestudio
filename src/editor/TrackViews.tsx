@@ -5,9 +5,11 @@
 
 import { memo } from "react";
 import type { JSX } from "react";
+import type { Instrument } from "../instruments/model.ts";
 import type { Player } from "../player/player.ts";
 import type { SongCommand } from "../song/commands.ts";
 import type { Section, Song, Track } from "../song/model.ts";
+import { instrumentOf } from "../song/query.ts";
 import type { NoteRef } from "./edits.ts";
 import { BarRuler } from "./BarRuler.tsx";
 import type { BarRange, GridId } from "./geometry.ts";
@@ -94,6 +96,7 @@ function ViewHeader({ view, track }: { view: TrackViewProps; track: Track }): JS
   return (
     <HeaderOfTrack
       track={track}
+      instrument={instrumentOf(song, track)}
       index={song.tracks.indexOf(track)}
       count={song.tracks.length}
       selected={track.id === activeTrackId}
@@ -110,6 +113,7 @@ function ViewHeader({ view, track }: { view: TrackViewProps; track: Track }): JS
 interface HeaderOfTrackProps
   extends Pick<TrackViewProps, "showMix" | "showOrder" | "onSelectTrack" | "onCommand"> {
   track: Track;
+  instrument: Instrument;
   index: number;
   count: number;
   selected: boolean;

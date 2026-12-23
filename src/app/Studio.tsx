@@ -6,6 +6,7 @@ import { createBurstKeys } from "../editor/burstKeys.ts";
 import { SongEditor } from "../editor/SongEditor.tsx";
 import type { Instrument } from "../instruments/model.ts";
 import type { Player } from "../player/player.ts";
+import { instrumentOf } from "../song/query.ts";
 import type { SongStore } from "../song/store.ts";
 import { SongFileBar } from "./SongFileBar.tsx";
 
@@ -18,12 +19,12 @@ export function Studio({ store, player }: { store: SongStore; player: Player }):
   const track = song.tracks.find(({ id }) => id === selectedTrackId) ?? song.tracks[0];
 
   /** Put a changed instrument in the song. One movement of a slider is one undo step. */
-  function changeInstrument(trackId: string, next: Instrument, change: InstrumentChange): void {
+  function changeInstrument(next: Instrument, change: InstrumentChange): void {
     const gesture =
       change.type === "controls"
-        ? burstKeyFor(`${trackId} ${Object.keys(change.controls).join()}`)
+        ? burstKeyFor(`${next.id} ${Object.keys(change.controls).join()}`)
         : undefined;
-    store.dispatch({ type: "setInstrument", trackId, instrument: next }, { gesture });
+    store.dispatch({ type: "updateInstrument", instrument: next }, { gesture });
   }
 
   return (
@@ -38,8 +39,8 @@ export function Studio({ store, player }: { store: SongStore; player: Player }):
       {track && (
         <InstrumentApplet
           key={track.id}
-          instrument={track.instrument}
-          onChange={(next, change) => changeInstrument(track.id, next, change)}
+          instrument={instrumentOf(song, track)}
+          onChange={(next, change) => changeInstrument(next, change)}
         />
       )}
     </div>

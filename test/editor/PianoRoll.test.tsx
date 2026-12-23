@@ -17,6 +17,7 @@ import type { Song } from "../../src/song/model.ts";
 import { barTicks } from "../../src/song/query.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { deepFreeze } from "../song/songRules.ts";
+import { trackWith } from "../song/build.ts";
 
 const PRESET = PRESETS[0]!.id;
 const ROW_HEIGHT = 10;
@@ -48,8 +49,8 @@ const note = (id: string, start: number, length: number, pitch: number) => ({
  */
 function makeSong(): Song {
   const commands: SongCommand[] = [
-    { type: "addTrack", trackId: "lead", presetId: PRESET },
-    { type: "addTrack", trackId: "bass", presetId: PRESET },
+    ...trackWith("lead", PRESET),
+    ...trackWith("bass", PRESET),
     {
       type: "addNotes",
       trackId: "lead",
@@ -85,7 +86,7 @@ function makeSong(): Song {
 /** Make a song of 8 bars with one track, "lead". */
 function makeSmallSong(notes: ReturnType<typeof note>[], beatsPerBar: 3 | 4 = 4): Song {
   const commands: SongCommand[] = [
-    { type: "addTrack", trackId: "lead", presetId: PRESET },
+    ...trackWith("lead", PRESET),
     { type: "addNotes", trackId: "lead", notes },
   ];
   return deepFreeze(commands.reduce(applyCommand, createSong({ bars: 8, beatsPerBar })));
@@ -267,7 +268,7 @@ const noteIds = (refs: readonly NoteRef[]) => refs.map(({ noteId }) => noteId).s
 describe("PianoRoll shows", () => {
   test("a group with the name of the instrument", () => {
     const { initial } = setup();
-    const name = `Piano roll: ${trackName(initial.tracks[0]!)}`;
+    const name = `Piano roll: ${trackName(initial, initial.tracks[0]!)}`;
     expect(screen.getByRole("group", { name })).toBeDefined();
   });
 

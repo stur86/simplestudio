@@ -2,7 +2,9 @@
 
 import { memo, useCallback, useDeferredValue, useMemo, useState, useSyncExternalStore } from "react";
 import type { JSX } from "react";
+import { createInstrument } from "../instruments/instrument.ts";
 import type { Player } from "../player/player.ts";
+import { uniqueName } from "../song/instrumentNames.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import type { SongStore } from "../song/store.ts";
@@ -104,7 +106,12 @@ export function SongEditor(props: SongEditorProps): JSX.Element {
   /** Add a track at the end and select it. */
   function addTrack(): void {
     const trackId = newId();
-    send({ type: "addTrack", trackId, presetId: NEW_TRACK_PRESET });
+    const instrument = createInstrument(newId(), NEW_TRACK_PRESET);
+    const name = uniqueName(instrument.name, song.instruments.map((other) => other.name));
+    send([
+      { type: "addInstrument", instrument: { ...instrument, name } },
+      { type: "addTrack", trackId, instrumentId: instrument.id },
+    ]);
     selectTrack(trackId);
   }
 

@@ -4,7 +4,7 @@ import { PRESETS } from "../../src/instruments/catalogue.ts";
 import { changeControls, createInstrument, resolvePatch } from "../../src/instruments/instrument.ts";
 import { dueNotes, trackPatch } from "../../src/player/timing.ts";
 import { applyCommand, createSong, type NewNote, type SongCommand } from "../../src/song/commands.ts";
-import type { Song, Track } from "../../src/song/model.ts";
+import { SongError, type Song, type Track } from "../../src/song/model.ts";
 import { flattenSong } from "../../src/song/query.ts";
 
 /** Ticks in one bar of a 4-beat song. */
@@ -26,12 +26,18 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+function track(id: string, instrumentId: string, volume = 1): Track {
+  return { id, instrumentId, volume, muted: false, solo: false, notes: [] };
+}
+
 /** An 8-bar song with the tracks "lead", "bass" and "drums", changed by commands. */
 function makeSong(...commands: SongCommand[]): Song {
-  const addTracks = ["lead", "bass", "drums"].map(
-    (trackId): SongCommand => ({ type: "addTrack", trackId, presetId: PRESETS[0]!.id }),
-  );
-  return deepFreeze([...addTracks, ...commands].reduce(applyCommand, createSong({ bars: 8 })));
+  const song: Song = {
+    ...createSong({ bars: 8 }),
+    instruments: [createInstrument("shared", PRESETS[0]!.id)],
+    tracks: ["lead", "bass", "drums"].map((id) => track(id, "shared")),
+  };
+  return deepFreeze(commands.reduce(applyCommand, song));
 }
 
 /** One note on each track at tick 0, with the note id equal to the track id. */
@@ -156,21 +162,36 @@ describe("dueNotes: silent tracks", () => {
 });
 
 describe("trackPatch", () => {
-  function track(volume: number): Track {
-    const instrument = changeControls(createInstrument("lead", TRIMMED_PRESET.id), { attack: 1.5 });
-    return deepFreeze({ id: "lead", instrument, volume, muted: false, solo: false, notes: [] });
-  }
+  const plain = createInstrument("plain", PRESETS.find(({ id }) => id !== TRIMMED_PRESET.id)!.id);
+  const trimmed = changeControls(createInstrument("trimmed", TRIMMED_PRESET.id), { attack: 1.5 });
+  // The track "plain" does not use the instrument "plain": the two kinds of id are separate.
+  const full = track("plain", "trimmed", 1);
+  const half = track("half", "trimmed", 0.5);
+  const song: Song = deepFreeze({
+    ...createSong(),
+    instruments: [plain, trimmed],
+    tracks: [full, half],
+  });
 
-  test("gives the patch of the instrument unchanged at volume 1", () => {
-    const full = track(1);
-    expect(trackPatch(full)).toEqual(resolvePatch(full.instrument));
+  test("gives the patch of the instrument that the track refers to, unchanged at volume 1", () => {
+    expect(trackPatch(song, full)).toEqual(resolvePatch(trimmed));
   });
 
   test("adds -6.02 dB to the preset's level at volume 0.5, and changes nothing else", () => {
-    const half = track(0.5);
-    const { trimDb, ...rest } = trackPatch(half);
-    const { trimDb: presetTrimDb, ...presetRest } = resolvePatch(half.instrument);
+    const { trimDb, ...rest } = trackPatch(song, half);
+    const { trimDb: presetTrimDb, ...presetRest } = resolvePatch(trimmed);
     expect(trimDb - presetTrimDb).toBeCloseTo(-6.0206, 4);
     expect(rest).toEqual(presetRest);
+  });
+
+  test("throws not-found if the song does not have the instrument", () => {
+    let error: unknown;
+    try {
+      trackPatch(song, track("lost", "no-such-instrument"));
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(SongError);
+    expect((error as SongError).code).toBe("not-found");
   });
 });

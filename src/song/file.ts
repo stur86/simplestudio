@@ -15,13 +15,14 @@ import {
   checkText,
   invalidData,
 } from "./checks.ts";
+import { uniqueName } from "./instrumentNames.ts";
 import { SECTION_COLOR_COUNT, SONG_LIMITS } from "./model.ts";
 import type { Placement, Section, SectionPart, Song, SongNote, Track } from "./model.ts";
 import { sortNotes } from "./noteLists.ts";
 import { barTicks, checkPlacement } from "./query.ts";
 
 /** Version of the saved format. */
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 
 /** An object from the text. Its fields can have any value. */
 type Data = Record<string, unknown>;
@@ -33,16 +34,19 @@ export function serialiseSong(song: Song): string {
 
 /**
  * Read a song from text. Lists in a wrong order are sorted; extra fields are dropped.
+ * It also reads version 1, where each track had its own instrument.
  *
  * @throws SongError "invalid-data", with a message that a user can read, if the text
  *   is not a valid song.
  */
 export function parseSong(text: string): Song {
-  const song = readSong(parseJson(text));
+  const song = readSong(upgradeData(readObject(parseJson(text), "song")));
+  checkUniqueIds(song.instruments, "instrument");
   checkUniqueIds(song.tracks, "track");
   checkUniqueIds(song.sections, "section");
   checkUniqueIds(song.placements, "placement");
   checkUniqueIds(allNotes(song), "note");
+  checkInstrumentUse(song);
   checkSectionUse(song);
   checkPlacements(song);
   return song;
@@ -57,9 +61,35 @@ function parseJson(text: string): unknown {
   }
 }
 
+/**
+ * Change data of version 1 to the form of version 2; other data stays. Only the rules
+ * that version 2 does not have are checked here. The reader checks all the others.
+ */
+function upgradeData(data: Data): Data {
+  if (data.version !== 1) return data;
+
+  const instruments: Data[] = [];
+  const usedNames: string[] = [];
+  const tracks = readList(data.tracks, "tracks", (value) => {
+    const track = readObject(value, "track");
+    const instrument = readObject(track.instrument, "instrument");
+    if (instrument.id !== track.id) {
+      throw invalidData("The id of an instrument must be the id of its track.");
+    }
+    checkText(instrument.name, "name of the instrument");
+    // Version 1 permitted empty names. Equal names are permitted in both versions,
+    // but the user could not tell them apart in one list of instruments.
+    const name = uniqueName(instrument.name as string, usedNames);
+    usedNames.push(name);
+    instruments.push({ ...instrument, name });
+    return { ...track, instrumentId: track.id };
+  });
+  return { ...data, version: FORMAT_VERSION, instruments, tracks };
+}
+
 /** Read the whole song. The rules between its parts are not checked here. */
-function readSong(value: unknown): Song {
-  const { version, title, tempo, beatsPerBar, bars, ...lists } = readObject(value, "song");
+function readSong(data: Data): Song {
+  const { version, title, tempo, beatsPerBar, bars, ...lists } = data;
   if (version !== FORMAT_VERSION) throw invalidData("The song data has an unknown version.");
   checkText(title, "title");
   checkNumber(tempo, SONG_LIMITS.tempo.min, SONG_LIMITS.tempo.max, "tempo");
@@ -70,9 +100,10 @@ function readSong(value: unknown): Song {
 
   const ticksPerBar = barTicks({ beatsPerBar });
   const songEnd = (bars as number) * ticksPerBar;
+  const instruments = readList(lists.instruments, "instruments", readInstrument);
+  checkCount(instruments, SONG_LIMITS.instruments.max, "instruments");
   const tracks = readList(lists.tracks, "tracks", (track) => readTrack(track, songEnd));
-  const { max } = SONG_LIMITS.tracks;
-  if (tracks.length > max) throw invalidData(`A song can have at most ${max} tracks.`);
+  checkCount(tracks, SONG_LIMITS.tracks.max, "tracks");
 
   return {
     version: FORMAT_VERSION,
@@ -80,6 +111,7 @@ function readSong(value: unknown): Song {
     tempo: tempo as number,
     beatsPerBar,
     bars: bars as number,
+    instruments,
     tracks,
     sections: readList(lists.sections, "sections", (section) =>
       readSection(section, tracks, ticksPerBar),
@@ -90,14 +122,15 @@ function readSong(value: unknown): Song {
 
 /** Read a track with its free notes, which must end at or before `songEnd`. */
 function readTrack(value: unknown, songEnd: number): Track {
-  const { id, instrument, volume, muted, solo, notes } = readObject(value, "track");
+  const { id, instrumentId, volume, muted, solo, notes } = readObject(value, "track");
   checkFilledText(id, "id of the track");
+  checkFilledText(instrumentId, "instrument id of the track");
   checkNumber(volume, 0, 1, "volume");
   checkFlag(muted, "mute setting");
   checkFlag(solo, "solo setting");
   return {
     id: id as string,
-    instrument: readInstrument(instrument, id as string),
+    instrumentId: instrumentId as string,
     volume: volume as number,
     muted: muted as boolean,
     solo: solo as boolean,
@@ -105,10 +138,10 @@ function readTrack(value: unknown, songEnd: number): Track {
   };
 }
 
-/** Read the instrument of a track. */
-function readInstrument(value: unknown, trackId: string): Instrument {
+/** Read one instrument. */
+function readInstrument(value: unknown): Instrument {
   const data = readObject(value, "instrument");
-  if (data.id !== trackId) throw invalidData("The id of an instrument must be the id of its track.");
+  checkFilledText(data.name, "name of the instrument");
   // The preset lookup puts the id in its message, which fails for some objects.
   checkText(data.presetId, "preset of the instrument");
   try {
@@ -213,6 +246,11 @@ function readList<T>(value: unknown, name: string, readItem: (item: unknown) => 
   return value.map((item) => readItem(item));
 }
 
+/** Make sure that a song does not have too many items of a kind. */
+function checkCount(items: unknown[], max: number, name: string): void {
+  if (items.length > max) throw invalidData(`A song can have at most ${max} ${name}.`);
+}
+
 /** List the stored notes of a song: free notes and section notes. */
 function allNotes(song: Song): SongNote[] {
   const parts = song.sections.flatMap((section) => section.parts);
@@ -225,6 +263,14 @@ function checkUniqueIds(items: { id: string }[], kind: string): void {
   for (const { id } of items) {
     if (usedIds.has(id)) throw invalidData(`The song has more than one ${kind} with the id "${id}".`);
     usedIds.add(id);
+  }
+}
+
+/** Make sure that each track uses an instrument of the song. */
+function checkInstrumentUse(song: Song): void {
+  const instrumentIds = new Set(song.instruments.map(({ id }) => id));
+  if (song.tracks.some(({ instrumentId }) => !instrumentIds.has(instrumentId))) {
+    throw invalidData("A track uses an instrument that is not in the song.");
   }
 }
 

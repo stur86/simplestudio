@@ -12,9 +12,10 @@ import { resolvePatch } from "../../src/instruments/instrument.ts";
 import { createPlayer, type Loop, type Player } from "../../src/player/player.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
-import { flattenSong } from "../../src/song/query.ts";
+import { flattenSong, instrumentOf } from "../../src/song/query.ts";
 import { createSongStore, type SongStore } from "../../src/song/store.ts";
 import { deepFreeze } from "../song/songRules.ts";
+import { trackWith } from "../song/build.ts";
 
 const BAR = 96;
 /** At this tempo one second is exactly 50 ticks. */
@@ -40,8 +41,8 @@ const note = (id: string, start: number, length: number, pitch: number) => ({
 
 /** The tracks "lead" and "bass", without notes. */
 const TRACKS: SongCommand[] = [
-  { type: "addTrack", trackId: "lead", presetId: PRESETS[0]!.id },
-  { type: "addTrack", trackId: "bass", presetId: PRESETS[1]!.id },
+  ...trackWith("lead", PRESETS[0]!.id),
+  ...trackWith("bass", PRESETS[1]!.id),
 ];
 
 /**
@@ -81,8 +82,8 @@ function makeSong(commands: SongCommand[], bars = 8): Song {
 }
 
 const SONG = makeSong([...TRACKS, ...CONTENT]);
-const LEAD = trackName(SONG.tracks[0]!);
-const BASS = trackName(SONG.tracks[1]!);
+const LEAD = trackName(SONG, SONG.tracks[0]!);
+const BASS = trackName(SONG, SONG.tracks[1]!);
 
 /** The callbacks that wait for the next frame of the screen. */
 let frames = new Map<number, FrameRequestCallback>();
@@ -420,15 +421,15 @@ describe("tracks", () => {
     click("Add track");
     const added = store.getSong().tracks.at(-1)!;
     expect(store.getSong().tracks).toHaveLength(3);
-    expect(added.instrument.presetId).toBe("electric-piano");
+    expect(instrumentOf(store.getSong(), added).presetId).toBe("electric-piano");
     expect(ids).toContain(added.id);
     expect(trackSelections).toEqual([added.id]);
-    expect(groupNames("Piano roll")).toEqual([trackName(added)]);
+    expect(groupNames("Piano roll")).toEqual([trackName(store.getSong(), added)]);
   });
 
   test("permits the eighth track but not a ninth", () => {
-    const seven = PRESETS.slice(0, 7).map(
-      ({ id }, index): SongCommand => ({ type: "addTrack", trackId: `t${index}`, presetId: id }),
+    const seven = PRESETS.slice(0, 7).flatMap(
+      ({ id }, index) => trackWith(`t${index}`, id),
     );
     const { store } = setup({ song: makeSong(seven), selectedTrackId: "t0" });
     expect(button("Add track").disabled).toBe(false);
@@ -814,7 +815,7 @@ describe("note previews", () => {
     pressKey();
     expect(engine.notes).toHaveLength(1);
     const [heard] = engine.notes;
-    const { sound, controls } = resolvePatch(SONG.tracks[1]!.instrument);
+    const { sound, controls } = resolvePatch(instrumentOf(SONG, SONG.tracks[1]!));
     expect(heard!.patch.sound).toEqual(sound);
     expect(heard!.patch.controls).toEqual(controls);
     expect(heard!.note).toEqual({ pitch: 60, velocity: 0.8 });

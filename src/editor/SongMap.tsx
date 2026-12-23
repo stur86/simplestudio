@@ -86,7 +86,7 @@ function TrackLane({ song, track }: { song: Song; track: Track }): JSX.Element {
   const heightOf = pitchScale(notes);
 
   return (
-    <div className="ss-song-map-lane" style={cssVariables({ "--ss-category": trackColor(track) })}>
+    <div className="ss-song-map-lane" style={cssVariables({ "--ss-category": trackColor(song, track) })}>
       {sections.map((section) => (
         <SectionBlocks key={section.id} song={song} section={section} />
       ))}

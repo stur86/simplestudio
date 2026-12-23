@@ -5,7 +5,7 @@ import { useEngine } from "../applets/EngineContext.tsx";
 import { resolvePatch } from "../instruments/instrument.ts";
 import type { Player } from "../player/player.ts";
 import type { Song } from "../song/model.ts";
-import { barTicks } from "../song/query.ts";
+import { barTicks, instrumentOf } from "../song/query.ts";
 import type { SongStore } from "../song/store.ts";
 import type { BarRange } from "./geometry.ts";
 
@@ -64,13 +64,14 @@ export function useNotePreview(
   const engine = useEngine();
   return useCallback(
     (pitch) => {
-      const track = store.getSong().tracks.find(({ id }) => id === trackId);
+      const song = store.getSong();
+      const track = song.tracks.find(({ id }) => id === trackId);
       if (!track || player.isPlaying()) return;
       // This can be the first sound on the page, and the browser wants a permission.
       engine.resume().catch(console.error);
       const note = { pitch, velocity: PREVIEW_VELOCITY };
       const start = engine.now();
-      engine.play(resolvePatch(track.instrument), note, start).release(start + PREVIEW_LENGTH);
+      engine.play(resolvePatch(instrumentOf(song, track)), note, start).release(start + PREVIEW_LENGTH);
     },
     [store, player, engine, trackId],
   );

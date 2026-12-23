@@ -19,7 +19,7 @@ export function findById<T extends { id: string }>(items: readonly T[], id: stri
 export function checkNewId(items: readonly { id: string }[], id: string, kind: string): void {
   checkFilledText(id, `id of the ${kind}`);
   if (items.some((item) => item.id === id)) {
-    throw invalidData(`The song already has a ${kind} with the id "${id}".`);
+    throw invalidData(`The id "${id}" for a new ${kind} is already in use.`);
   }
 }
 

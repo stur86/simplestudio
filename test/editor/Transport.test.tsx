@@ -7,11 +7,12 @@ import { PRESETS } from "../../src/instruments/catalogue.ts";
 import { createPlayer, type Player } from "../../src/player/player.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
+import { trackWith } from "../song/build.ts";
 
 /** Tempo 110, 16 bars, 4 beats in a bar. */
 const SONG = createSong();
 const SECTION_COMMANDS: SongCommand[] = [
-  { type: "addTrack", trackId: "lead", presetId: PRESETS[0]!.id },
+  ...trackWith("lead", PRESETS[0]!.id),
   { type: "createSection", sectionId: "s", placementId: "p", trackIds: ["lead"], bar: 0, bars: 1 },
 ];
 const SONG_WITH_SECTION = SECTION_COMMANDS.reduce(applyCommand, SONG);

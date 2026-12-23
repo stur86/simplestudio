@@ -1,4 +1,4 @@
-// Tests the facts calculated from a song: lengths, sounding notes, and free places.
+// Tests the facts calculated from a song: lengths, sounding notes, instruments, and free places.
 import { describe, expect, test } from "bun:test";
 import { PRESETS } from "../../src/instruments/catalogue.ts";
 import { createInstrument } from "../../src/instruments/instrument.ts";
@@ -15,6 +15,7 @@ import {
   barTicks,
   checkPlacement,
   flattenSong,
+  instrumentOf,
   nextFreeBar,
   placementAt,
   songTicks,
@@ -23,13 +24,15 @@ import {
 /** Ticks in one bar of the 4-beat songs below. */
 const BAR = 96;
 
+/** The instrument of each track below, unless a test gives another one. */
+const INSTRUMENT = createInstrument("shared", PRESETS[0]!.id);
+
 function note(id: string, start: number, pitch = 60): SongNote {
   return { id, pitch, start, length: 1, velocity: 0.5 };
 }
 
 function track(id: string, notes: SongNote[] = []): Track {
-  const instrument = createInstrument(id, PRESETS[0]!.id);
-  return { id, instrument, volume: 1, muted: false, solo: false, notes };
+  return { id, instrumentId: INSTRUMENT.id, volume: 1, muted: false, solo: false, notes };
 }
 
 function part(trackId: string, notes: SongNote[] = []): SectionPart {
@@ -54,12 +57,13 @@ function deepFreeze<T>(value: T): T {
 }
 
 function makeSong(changes: Partial<Song> = {}): Song {
-  return deepFreeze({
-    version: 1,
+  return deepFreeze<Song>({
+    version: 2,
     title: "Test",
     tempo: 120,
     beatsPerBar: 4,
     bars: 8,
+    instruments: [INSTRUMENT],
     tracks: [],
     sections: [],
     placements: [],
@@ -191,6 +195,32 @@ describe("flattenSong", () => {
     flattenSong(song);
     const changed = makeSong({ ...song, tracks: [track("lead", [note("new", 0)])] });
     expect(flattenSong(changed).map((entry) => entry.key)).toEqual(["new"]);
+  });
+});
+
+describe("instrumentOf", () => {
+  // The first track has the id of the instrument of the second one, so that a search
+  // by track id gives a wrong instrument.
+  const song = makeSong({
+    instruments: [createInstrument("a", PRESETS[0]!.id), createInstrument("b", PRESETS[1]!.id)],
+    tracks: [
+      { ...track("a"), instrumentId: "b" },
+      { ...track("t2"), instrumentId: "a" },
+      { ...track("t3"), instrumentId: "b" },
+    ],
+  });
+
+  test("gives the object in the song that the track refers to, not a copy", () => {
+    expect(instrumentOf(song, song.tracks[0]!)).toBe(song.instruments[1]!);
+    expect(instrumentOf(song, song.tracks[1]!)).toBe(song.instruments[0]!);
+  });
+
+  test("gives the same object for two tracks that share an instrument", () => {
+    expect(instrumentOf(song, song.tracks[2]!)).toBe(instrumentOf(song, song.tracks[0]!));
+  });
+
+  test("throws not-found if the song does not have the instrument", () => {
+    expectNotFound(() => instrumentOf(song, { instrumentId: "t2" }));
   });
 });
 

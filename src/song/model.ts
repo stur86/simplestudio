@@ -15,6 +15,7 @@ export const SONG_LIMITS = {
   /** Beats per minute. */
   tempo: { min: 40, max: 240 },
   tracks: { min: 0, max: 8 },
+  instruments: { min: 0, max: 64 },
 } as const;
 
 /** The number of different section colours. */
@@ -36,11 +37,11 @@ export interface SongNote {
   velocity: number;
 }
 
-/** One instrument with its free notes: those that belong to no section. */
+/** One line of music with its free notes: those that belong to no section. */
 export interface Track {
   id: string;
-  /** Its id is always the track's id. */
-  instrument: Instrument;
+  /** An instrument of the song. Several tracks can use the same one. */
+  instrumentId: string;
   /** 0..1. */
   volume: number;
   muted: boolean;
@@ -82,13 +83,15 @@ export interface Placement {
 
 /** A whole song. This is also the content of a saved file. */
 export interface Song {
-  version: 1;
+  version: 2;
   title: string;
   /** Beats per minute. */
   tempo: number;
   beatsPerBar: BeatsPerBar;
   /** Length in bars. */
   bars: number;
+  /** In the order of the list on the screen. Names are not empty, but can be equal. */
+  instruments: Instrument[];
   tracks: Track[];
   /** Each has at least one placement. */
   sections: Section[];
@@ -103,7 +106,8 @@ export type SongErrorCode =
   | "overlap"
   | "covers-notes"
   | "outside-song"
-  | "has-sections";
+  | "has-sections"
+  | "in-use";
 
 /** Raised when a change or a file would not give a valid song. */
 export class SongError extends Error {

@@ -6,6 +6,7 @@
 
 import type { Instrument } from "../instruments/model.ts";
 import { invalidData } from "./checks.ts";
+import { addInstrument, removeInstrument, updateInstrument } from "./instrumentCommands.ts";
 import type { BeatsPerBar, Song } from "./model.ts";
 import { addNotes, removeNotes, updateNotes } from "./noteCommands.ts";
 import {
@@ -18,7 +19,7 @@ import {
   renameSection,
 } from "./sectionCommands.ts";
 import { setBars, setBeatsPerBar, setTempo, setTitle } from "./songCommands.ts";
-import { addTrack, moveTrack, removeTrack, setInstrument, setMix } from "./trackCommands.ts";
+import { addTrack, moveTrack, removeTrack, setMix, setTrackInstrument } from "./trackCommands.ts";
 
 /** Settings of a new song. */
 export interface SongOptions {
@@ -61,11 +62,16 @@ export type SongCommand =
   | { type: "setTempo"; tempo: number }
   | { type: "setBeatsPerBar"; beatsPerBar: BeatsPerBar }
   | { type: "setBars"; bars: number }
-  | { type: "addTrack"; trackId: string; presetId: string }
+  | { type: "addInstrument"; instrument: Instrument }
+  /** Replaces the instrument that has the same id. */
+  | { type: "updateInstrument"; instrument: Instrument }
+  /** Only for an instrument that no track uses. */
+  | { type: "removeInstrument"; instrumentId: string }
+  | { type: "addTrack"; trackId: string; instrumentId: string }
   | { type: "removeTrack"; trackId: string }
   /** `toIndex` is the index after the move. */
   | { type: "moveTrack"; trackId: string; toIndex: number }
-  | { type: "setInstrument"; trackId: string; instrument: Instrument }
+  | { type: "setTrackInstrument"; trackId: string; instrumentId: string }
   | { type: "setMix"; trackId: string; volume?: number; muted?: boolean; solo?: boolean }
   /** A note that starts inside a copy of a section goes into the section. */
   | { type: "addNotes"; trackId: string; notes: NewNote[] }
@@ -100,11 +106,12 @@ export type SongCommand =
 export function createSong(options: SongOptions = {}): Song {
   const { title = "Untitled", bars = 16, beatsPerBar = 4, tempo = 110 } = options;
   const empty: Song = {
-    version: 1,
+    version: 2,
     title: "",
     tempo: 110,
     beatsPerBar: 4,
     bars: 16,
+    instruments: [],
     tracks: [],
     sections: [],
     placements: [],
@@ -129,14 +136,20 @@ export function applyCommand(song: Song, command: SongCommand): Song {
       return setBeatsPerBar(song, command.beatsPerBar);
     case "setBars":
       return setBars(song, command.bars);
+    case "addInstrument":
+      return addInstrument(song, command.instrument);
+    case "updateInstrument":
+      return updateInstrument(song, command.instrument);
+    case "removeInstrument":
+      return removeInstrument(song, command.instrumentId);
     case "addTrack":
-      return addTrack(song, command.trackId, command.presetId);
+      return addTrack(song, command.trackId, command.instrumentId);
     case "removeTrack":
       return removeTrack(song, command.trackId);
     case "moveTrack":
       return moveTrack(song, command.trackId, command.toIndex);
-    case "setInstrument":
-      return setInstrument(song, command.trackId, command.instrument);
+    case "setTrackInstrument":
+      return setTrackInstrument(song, command.trackId, command.instrumentId);
     case "setMix":
       return setMix(song, command.trackId, command);
     case "addNotes":

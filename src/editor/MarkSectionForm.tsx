@@ -69,7 +69,7 @@ export function MarkSectionForm(props: MarkSectionFormProps): JSX.Element {
     <div className="ss-section-panel-form" role="group" aria-label="New section">
       <BarField label="From bar" text={fromText} bars={song.bars} onChange={setFromText} />
       <BarField label="To bar" text={toText} bars={song.bars} onChange={setToText} />
-      <TrackChoice tracks={offeredTracks} checkedIds={trackIds} onToggle={toggleTrack} />
+      <TrackChoice song={song} tracks={offeredTracks} checkedIds={trackIds} onToggle={toggleTrack} />
       {reason && <p className="ss-section-panel-reason">{reason}</p>}
       <div className="ss-section-panel-actions">
         <button type="button" className="ss-button" disabled={reason !== null} onClick={create}>
@@ -85,13 +85,14 @@ export function MarkSectionForm(props: MarkSectionFormProps): JSX.Element {
 
 /** Properties of `TrackChoice`. */
 interface TrackChoiceProps {
+  song: Song;
   tracks: readonly Track[];
   checkedIds: readonly string[];
   onToggle: (trackId: string) => void;
 }
 
 /** Show a checkbox for each track. */
-function TrackChoice({ tracks, checkedIds, onToggle }: TrackChoiceProps): JSX.Element {
+function TrackChoice({ song, tracks, checkedIds, onToggle }: TrackChoiceProps): JSX.Element {
   return (
     <fieldset className="ss-section-panel-tracks">
       <legend className="ss-section-panel-legend">Tracks</legend>
@@ -103,7 +104,7 @@ function TrackChoice({ tracks, checkedIds, onToggle }: TrackChoiceProps): JSX.El
             checked={checkedIds.includes(track.id)}
             onChange={() => onToggle(track.id)}
           />
-          {trackName(track)}
+          {trackName(song, track)}
         </label>
       ))}
     </fieldset>

@@ -5,6 +5,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { SongError, type Song, type SongErrorCode } from "../../src/song/model.ts";
 import { createSongStore, type SongStore } from "../../src/song/store.ts";
 import { deepFreeze, expectValidSong } from "./songRules.ts";
+import { trackWith } from "./build.ts";
 
 const HISTORY_LIMIT = 200;
 const DRAG = { gesture: "drag-1" };
@@ -31,7 +32,7 @@ function addNote(pitch: number): SongCommand {
 /** Make a frozen song with the title "start", one track and one section in bar 0. */
 function makeSong(): Song {
   const commands: SongCommand[] = [
-    { type: "addTrack", trackId: "lead", presetId: PRESETS[0]!.id },
+    ...trackWith("lead", PRESETS[0]!.id),
     {
       type: "createSection",
       sectionId: "verse",

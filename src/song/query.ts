@@ -1,7 +1,8 @@
 // Facts calculated from a song. Nothing here changes a song.
 
+import type { Instrument } from "../instruments/model.ts";
 import { SongError, TICKS_PER_BEAT } from "./model.ts";
-import type { Placement, Section, Song, SongNote } from "./model.ts";
+import type { Placement, Section, Song, SongNote, Track } from "./model.ts";
 
 /** One note at one place where it sounds. */
 export interface FlatNote {
@@ -58,6 +59,17 @@ export function flattenSong(song: Song): FlatNote[] {
   sortFlatNotes(flatNotes, song);
   flatNotesBySong.set(song, flatNotes);
   return flatNotes;
+}
+
+/**
+ * Find the instrument that a track uses.
+ *
+ * @throws SongError "not-found" if the song does not have it.
+ */
+export function instrumentOf(song: Song, track: Pick<Track, "instrumentId">): Instrument {
+  const instrument = song.instruments.find(({ id }) => id === track.instrumentId);
+  if (!instrument) throw new SongError("not-found", "This instrument is not in the song.");
+  return instrument;
 }
 
 /** Find the copy that covers a tick on a track, or null. */

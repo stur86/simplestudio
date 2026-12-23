@@ -10,6 +10,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import type { Song } from "../../src/song/model.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { deepFreeze } from "../song/songRules.ts";
+import { trackWith } from "../song/build.ts";
 
 afterEach(cleanup);
 
@@ -21,8 +22,8 @@ const OUTSIDE_TEXT = "This does not fit in the song";
 
 /** Make a frozen song with the tracks lead, bass and pad. */
 function makeSong(bars: number, commands: SongCommand[]): Song {
-  const tracks = ["lead", "bass", "pad"].map(
-    (trackId, index): SongCommand => ({ type: "addTrack", trackId, presetId: PRESETS[index]!.id }),
+  const tracks = ["lead", "bass", "pad"].flatMap(
+    (trackId, index) => trackWith(trackId, PRESETS[index]!.id),
   );
   return deepFreeze([...tracks, ...commands].reduce(applyCommand, createSong({ bars })));
 }
@@ -137,7 +138,7 @@ function fill(label: string, value: string): void {
 }
 
 function nameOf(trackId: string): string {
-  return trackName(SONG.tracks.find(({ id }) => id === trackId)!);
+  return trackName(SONG, SONG.tracks.find(({ id }) => id === trackId)!);
 }
 
 function checkbox(trackId: string): HTMLInputElement {

@@ -9,6 +9,7 @@ import { applyCommand, createSong, type NewNote, type SongCommand } from "../../
 import type { Song } from "../../src/song/model.ts";
 import { flattenSong, songTicks } from "../../src/song/query.ts";
 import { createSongStore } from "../../src/song/store.ts";
+import { trackWith } from "../song/build.ts";
 
 /** At this tempo one second is exactly 50 ticks. */
 const TEMPO = 125;
@@ -38,8 +39,8 @@ function addNotes(...notes: NewNote[]): SongCommand {
 
 /** An 8-bar song with the track "lead", changed by commands. */
 function makeSong(...commands: SongCommand[]): Song {
-  const addTrack: SongCommand = { type: "addTrack", trackId: "lead", presetId: PRESETS[0]!.id };
-  return [addTrack, ...commands].reduce(applyCommand, createSong({ bars: 8, tempo: TEMPO }));
+  const addTrack = trackWith("lead", PRESETS[0]!.id);
+  return [...addTrack, ...commands].reduce(applyCommand, createSong({ bars: 8, tempo: TEMPO }));
 }
 
 /** A replacement for `setInterval` that runs its tasks only on `fire`. */
@@ -187,7 +188,7 @@ describe("schedule", () => {
     expect(engine.notes).toHaveLength(1);
     const [record] = engine.notes;
     expect(record!.note).toEqual({ pitch: 60, velocity: 0.7 });
-    expect(record!.patch).toEqual(trackPatch(song.tracks[0]!));
+    expect(record!.patch).toEqual(trackPatch(song, song.tracks[0]!));
     expectTimes([record!.start, record!.released], [timeOf(31), timeOf(48)]);
   });
 
@@ -262,12 +263,12 @@ describe("changes of the song during playback", () => {
 
   test("a new instrument applies to the next note", () => {
     const { store, run, given } = playOneSecond(makeSong(addNotes(note(60, 0), note(61, 72))));
-    const before = trackPatch(store.getSong().tracks[0]!);
+    const before = trackPatch(store.getSong(), store.getSong().tracks[0]!);
     const instrument = createInstrument("lead", PRESETS[1]!.id);
-    store.dispatch({ type: "setInstrument", trackId: "lead", instrument });
+    store.dispatch({ type: "updateInstrument", instrument });
     run(1);
     expect(given(60)[0]!.patch).toEqual(before);
-    expect(given(61)[0]!.patch).toEqual(trackPatch(store.getSong().tracks[0]!));
+    expect(given(61)[0]!.patch).toEqual(trackPatch(store.getSong(), store.getSong().tracks[0]!));
     expect(given(61)[0]!.patch).not.toEqual(before);
   });
 
@@ -388,7 +389,7 @@ describe("loop", () => {
     const song = makeSong(
       // This tempo gives times without an exact binary value.
       { type: "setTempo", tempo: 137 },
-      { type: "addTrack", trackId: "bass", presetId: PRESETS[0]!.id },
+      ...trackWith("bass", PRESETS[0]!.id),
       addNotes(...Array.from({ length: 16 }, (_, index) => note(40 + index, index * 12, 12))),
       {
         type: "addNotes",
@@ -516,7 +517,7 @@ describe("stop", () => {
     const context = setUp(BUSY_SONG);
     const { player, engine, run, pitches } = context;
     const stopAll = spyOn(engine, "stopAll");
-    engine.play(trackPatch(BUSY_SONG.tracks[0]!), { pitch: 100, velocity: 1 });
+    engine.play(trackPatch(BUSY_SONG, BUSY_SONG.tracks[0]!), { pitch: 100, velocity: 1 });
     player.play();
     run(1);
     player.stop();

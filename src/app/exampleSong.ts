@@ -1,5 +1,6 @@
 // The song that a new user finds: short, with linked sections and free notes.
 
+import { createInstrument } from "../instruments/instrument.ts";
 import { applyCommand, createSong } from "../song/commands.ts";
 import type { NewNote, SongCommand } from "../song/commands.ts";
 import { TICKS_PER_BEAT } from "../song/model.ts";
@@ -33,6 +34,14 @@ const BASS: ShortNote[] = [
   [24, 4, 41], [28, 4, 36],
 ];
 
+/** Make the commands that add a track with its own instrument, which has the same id. */
+function track(id: string, presetId: string, name: string): SongCommand[] {
+  return [
+    { type: "addInstrument", instrument: { ...createInstrument(id, presetId), name } },
+    { type: "addTrack", trackId: id, instrumentId: id },
+  ];
+}
+
 /** Make the command that writes notes on a track. */
 function write(trackId: string, notes: readonly ShortNote[]): SongCommand {
   const newNotes: NewNote[] = notes.map(([start, length, pitch], index) => ({
@@ -48,9 +57,9 @@ function write(trackId: string, notes: readonly ShortNote[]): SongCommand {
 /** Make a song of 8 bars: section A is the accompaniment, section B the melody. */
 export function createExampleSong(): Song {
   const commands: SongCommand[] = [
-    { type: "addTrack", trackId: "melody", presetId: "flute" },
-    { type: "addTrack", trackId: "chords", presetId: "electric-piano" },
-    { type: "addTrack", trackId: "bass", presetId: "round-bass" },
+    ...track("melody", "flute", "Lonely flute"),
+    ...track("chords", "electric-piano", "Warm keys"),
+    ...track("bass", "round-bass", "Round bass"),
     write("melody", MELODY),
     write("chords", CHORDS),
     write("bass", BASS),

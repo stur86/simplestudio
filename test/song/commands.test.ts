@@ -14,6 +14,7 @@ import {
   type SongNote,
   type Track,
 } from "../../src/song/model.ts";
+import { trackWith } from "./build.ts";
 import { deepFreeze, expectValidSong } from "./songRules.ts";
 
 /** Ticks in one bar of 4 beats. */
@@ -25,19 +26,21 @@ function note(id: string, start: number, length = 10, pitch = 60): SongNote {
   return { id, pitch, start, length, velocity: 0.5 };
 }
 
-function track(id: string, notes: SongNote[] = []): Track {
-  const instrument = createInstrument(id, PRESET);
-  return { id, instrument, volume: 0.6, muted: false, solo: false, notes };
+/** Make a track. Its instrument has the id of the track, if no other id is given. */
+function track(id: string, notes: SongNote[] = [], instrumentId = id): Track {
+  return { id, instrumentId, volume: 0.6, muted: false, solo: false, notes };
 }
 
-/** Make a frozen, valid song of 8 bars. */
+/** Make a frozen, valid song of 8 bars, with the instruments that its tracks use. */
 function makeSong(changes: Partial<Song> = {}): Song {
+  const instrumentIds = new Set(changes.tracks?.map(({ instrumentId }) => instrumentId));
   const song: Song = {
-    version: 1,
+    version: 2,
     title: "Test",
     tempo: 120,
     beatsPerBar: 4,
     bars: 8,
+    instruments: [...instrumentIds].map((id) => createInstrument(id, PRESET)),
     tracks: [],
     sections: [],
     placements: [],
@@ -56,10 +59,11 @@ function makeSong(changes: Partial<Song> = {}): Song {
  *   drums          [fill-1]          x1
  *
  * f2 starts 6 ticks before verse-2 and sounds into it. f3 ends with the song, and v2
- * ends with its section.
+ * ends with its section. Each track has its own instrument; no track uses "spare".
  */
 function arrangedSong(): Song {
   return makeSong({
+    instruments: ["lead", "spare", "bass", "drums"].map((id) => createInstrument(id, PRESET)),
     tracks: [
       track("lead", [
         note("f1", 2 * BAR + 10),
@@ -149,6 +153,26 @@ function testFailures(cases: [name: string, code: SongErrorCode, command: SongCo
   }
 }
 
+/** Check that a command passes on the InstrumentError for each kind of bad instrument. */
+function expectInstrumentErrors(toCommand: (instrument: Instrument) => SongCommand): void {
+  const good = createInstrument("spare", PRESET);
+  const cases: [Instrument, InstrumentError["code"]][] = [
+    [{ ...good, presetId: "no-such-preset" }, "unknown-preset"],
+    [{ ...good, controls: { ...good.controls, sustain: 2 } }, "invalid-data"],
+  ];
+  for (const [instrument, code] of cases) {
+    const error = errorOf(() => applyCommand(arrangedSong(), toCommand(instrument)));
+    expect(error).toBeInstanceOf(InstrumentError);
+    expect((error as InstrumentError).code).toBe(code);
+  }
+}
+
+function instrumentOf(song: Song, id: string): Instrument {
+  const found = song.instruments.find((candidate) => candidate.id === id);
+  if (!found) throw new Error(`Instrument ${id} is missing.`);
+  return found;
+}
+
 function trackOf(song: Song, id: string): Track {
   const found = song.tracks.find((candidate) => candidate.id === id);
   if (!found) throw new Error(`Track ${id} is missing.`);
@@ -175,11 +199,12 @@ describe("createSong", () => {
   test("makes an empty song with the default settings", () => {
     const song = createSong();
     expect(song).toEqual({
-      version: 1,
+      version: 2,
       title: "Untitled",
       tempo: 110,
       beatsPerBar: 4,
       bars: 16,
+      instruments: [],
       tracks: [],
       sections: [],
       placements: [],
@@ -222,12 +247,23 @@ describe("parts that a command does not touch", () => {
   const cases: [command: SongCommand, tracks: string[], sections: string[]][] = [
     [{ type: "setTitle", title: "New" }, all, ["verse", "fill"]],
     [{ type: "setBars", bars: 9 }, all, ["verse", "fill"]],
-    [{ type: "addTrack", trackId: "new", presetId: PRESET }, all, ["verse", "fill"]],
+    [
+      { type: "addInstrument", instrument: createInstrument("new", PRESET) },
+      all,
+      ["verse", "fill"],
+    ],
+    [
+      { type: "updateInstrument", instrument: createInstrument("lead", OTHER_PRESET) },
+      all,
+      ["verse", "fill"],
+    ],
+    [{ type: "removeInstrument", instrumentId: "spare" }, all, ["verse", "fill"]],
+    [{ type: "addTrack", trackId: "new", instrumentId: "bass" }, all, ["verse", "fill"]],
     [{ type: "removeTrack", trackId: "drums" }, ["lead", "bass"], ["verse"]],
     [{ type: "moveTrack", trackId: "lead", toIndex: 1 }, all, ["fill"]],
     [{ type: "setMix", trackId: "lead", volume: 0.1 }, ["bass", "drums"], ["verse", "fill"]],
     [
-      { type: "setInstrument", trackId: "lead", instrument: createInstrument("i", OTHER_PRESET) },
+      { type: "setTrackInstrument", trackId: "lead", instrumentId: "bass" },
       ["bass", "drums"],
       ["verse", "fill"],
     ],
@@ -272,6 +308,11 @@ describe("parts that a command does not touch", () => {
       const result = apply(song, command);
       for (const id of trackIds) expect(trackOf(result, id)).toBe(trackOf(song, id));
       for (const id of sectionIds) expect(sectionOf(result, id)).toBe(sectionOf(song, id));
+      const changedId = "instrument" in command ? command.instrument.id : undefined;
+      for (const instrument of result.instruments) {
+        if (instrument.id === changedId) continue;
+        expect(instrument).toBe(instrumentOf(song, instrument.id));
+      }
     });
   }
 });
@@ -363,13 +404,141 @@ describe("setBars", () => {
   ]);
 });
 
+describe("addInstrument", () => {
+  function add(id: string, name = "Mine"): SongCommand {
+    return { type: "addInstrument", instrument: { ...createInstrument(id, OTHER_PRESET), name } };
+  }
+
+  test("adds the instrument at the end and changes nothing else", () => {
+    const song = arrangedSong();
+    const added = { ...createInstrument("new", OTHER_PRESET), name: "Mine" };
+    expect(apply(song, add("new"))).toEqual({ ...song, instruments: [...song.instruments, added] });
+  });
+
+  test("permits two instruments with the same name", () => {
+    const result = applyAll(makeSong(), [add("a", "Same"), add("b", "Same")]);
+    expect(result.instruments.map(({ name }) => name)).toEqual(["Same", "Same"]);
+  });
+
+  test("copies the instrument, so that later changes to the given object have no effect", () => {
+    const instrument = createInstrument("new", PRESET);
+    const original = structuredClone(instrument);
+    const result = applyCommand(arrangedSong(), { type: "addInstrument", instrument });
+    instrument.name = "Changed";
+    instrument.controls.attack = 3;
+    expect(instrumentOf(result, "new")).toEqual(original);
+  });
+
+  test("permits 64 instruments and fails with invalid-data for the next one", () => {
+    const commands = Array.from({ length: 64 }, (_, index) => add(`i${index}`));
+    const full = applyAll(makeSong(), commands);
+    expect(full.instruments).toHaveLength(64);
+    expectFailure(full, add("i64"), "invalid-data");
+  });
+
+  test("passes on the InstrumentError for an unknown preset or invalid controls", () => {
+    expectInstrumentErrors((instrument) => ({
+      type: "addInstrument",
+      instrument: { ...instrument, id: "new" },
+    }));
+  });
+
+  testFailures([
+    ["a used id", "invalid-data", add("lead")],
+    ["an empty name", "invalid-data", add("new", "")],
+  ]);
+});
+
+describe("updateInstrument", () => {
+  test("replaces the instrument at the same index and changes nothing else", () => {
+    const song = arrangedSong();
+    const good = createInstrument("spare", OTHER_PRESET);
+    const instrument = { ...good, name: "Mine", controls: { ...good.controls, attack: 1.5 } };
+    const [lead, , bass, drums] = song.instruments;
+    expect(apply(song, { type: "updateInstrument", instrument })).toEqual({
+      ...song,
+      instruments: [lead!, instrument, bass!, drums!],
+    });
+  });
+
+  test("permits the name of another instrument", () => {
+    const song = apply(arrangedSong(), {
+      type: "updateInstrument",
+      instrument: { ...createInstrument("lead", PRESET), name: "Same" },
+    });
+    const instrument = { ...createInstrument("bass", PRESET), name: "Same" };
+    const result = apply(song, { type: "updateInstrument", instrument });
+    expect(instrumentOf(result, "bass").name).toBe("Same");
+  });
+
+  test("is possible in a song with the maximum number of instruments", () => {
+    const instruments = Array.from({ length: 64 }, (_, index) =>
+      createInstrument(`i${index}`, PRESET),
+    );
+    const instrument = createInstrument("i63", OTHER_PRESET);
+    const result = apply(makeSong({ instruments }), { type: "updateInstrument", instrument });
+    expect(result.instruments).toEqual([...instruments.slice(0, 63), instrument]);
+  });
+
+  test("passes on the InstrumentError for an unknown preset or invalid controls", () => {
+    expectInstrumentErrors((instrument) => ({ type: "updateInstrument", instrument }));
+  });
+
+  testFailures([
+    [
+      "an unknown instrument",
+      "not-found",
+      { type: "updateInstrument", instrument: createInstrument("missing", PRESET) },
+    ],
+    [
+      "an empty name",
+      "invalid-data",
+      { type: "updateInstrument", instrument: { ...createInstrument("lead", PRESET), name: "" } },
+    ],
+  ]);
+});
+
+describe("removeInstrument", () => {
+  test("removes an instrument that no track uses and keeps the order of the others", () => {
+    const song = arrangedSong();
+    const result = apply(song, { type: "removeInstrument", instrumentId: "spare" });
+    const [lead, , bass, drums] = song.instruments;
+    expect(result).toEqual({ ...song, instruments: [lead!, bass!, drums!] });
+  });
+
+  test("fails with in-use until the last track stops using a shared instrument", () => {
+    const remove: SongCommand = { type: "removeInstrument", instrumentId: "shared" };
+    const shared = makeSong({
+      instruments: [createInstrument("shared", PRESET), createInstrument("other", PRESET)],
+      tracks: [track("a", [], "shared"), track("b", [], "shared")],
+    });
+    expectFailure(shared, remove, "in-use");
+    const usedOnce = apply(shared, {
+      type: "setTrackInstrument",
+      trackId: "a",
+      instrumentId: "other",
+    });
+    expectFailure(usedOnce, remove, "in-use");
+    const unused = apply(usedOnce, { type: "removeTrack", trackId: "b" });
+    expect(idsOf(apply(unused, remove).instruments)).toEqual(["other"]);
+  });
+
+  testFailures([
+    [
+      "an unknown instrument",
+      "not-found",
+      { type: "removeInstrument", instrumentId: "missing" },
+    ],
+  ]);
+});
+
 describe("addTrack", () => {
   test("adds a track at the end with the default mix and no notes", () => {
     const song = arrangedSong();
-    const result = apply(song, { type: "addTrack", trackId: "new", presetId: OTHER_PRESET });
+    const result = apply(song, { type: "addTrack", trackId: "new", instrumentId: "spare" });
     const added: Track = {
       id: "new",
-      instrument: createInstrument("new", OTHER_PRESET),
+      instrumentId: "spare",
       volume: 0.8,
       muted: false,
       solo: false,
@@ -378,24 +547,24 @@ describe("addTrack", () => {
     expect(result).toEqual({ ...song, tracks: [...song.tracks, added] });
   });
 
-  test("permits eight tracks and fails with invalid-data for the ninth", () => {
+  test("permits eight tracks with one instrument and fails with invalid-data for the ninth", () => {
     const add = (index: number): SongCommand => {
-      return { type: "addTrack", trackId: `t${index}`, presetId: PRESET };
+      return { type: "addTrack", trackId: `t${index}`, instrumentId: "shared" };
     };
-    const full = applyAll(makeSong(), [0, 1, 2, 3, 4, 5, 6, 7].map(add));
-    expect(full.tracks).toHaveLength(8);
+    const song = makeSong({ instruments: [createInstrument("shared", PRESET)] });
+    const full = applyAll(song, [0, 1, 2, 3, 4, 5, 6, 7].map(add));
+    expect(full.tracks.map(({ instrumentId }) => instrumentId)).toEqual(Array(8).fill("shared"));
+    expect(full.instruments).toEqual(song.instruments);
     expectFailure(full, add(8), "invalid-data");
   });
 
-  test("passes on the InstrumentError for an unknown preset", () => {
-    const command: SongCommand = { type: "addTrack", trackId: "new", presetId: "no-such-preset" };
-    const error = errorOf(() => applyCommand(arrangedSong(), command));
-    expect(error).toBeInstanceOf(InstrumentError);
-    expect((error as InstrumentError).code).toBe("unknown-preset");
-  });
-
   testFailures([
-    ["a used id", "invalid-data", { type: "addTrack", trackId: "bass", presetId: PRESET }],
+    ["a used id", "invalid-data", { type: "addTrack", trackId: "bass", instrumentId: "spare" }],
+    [
+      "an unknown instrument",
+      "not-found",
+      { type: "addTrack", trackId: "new", instrumentId: "missing" },
+    ],
   ]);
 });
 
@@ -412,6 +581,13 @@ describe("removeTrack", () => {
     const result = apply(arrangedSong(), { type: "removeTrack", trackId: "drums" });
     expect(idsOf(result.sections)).toEqual(["verse"]);
     expect(idsOf(result.placements)).toEqual(["verse-1", "verse-2"]);
+  });
+
+  test("keeps the instrument of the track in the song", () => {
+    const song = applyAll(createSong(), trackWith("lead", PRESET));
+    const result = apply(song, { type: "removeTrack", trackId: "lead" });
+    expect(result.tracks).toEqual([]);
+    expect(result.instruments).toEqual([createInstrument("lead", PRESET)]);
   });
 
   testFailures([
@@ -447,28 +623,15 @@ describe("moveTrack", () => {
   ]);
 });
 
-describe("setInstrument", () => {
-  test("replaces the instrument and gives it the track's id", () => {
+describe("setTrackInstrument", () => {
+  test("changes only the instrument of the track, also to one that another track uses", () => {
     const song = arrangedSong();
-    const instrument: Instrument = { ...createInstrument("other", OTHER_PRESET), name: "Mine" };
-    const result = apply(song, { type: "setInstrument", trackId: "lead", instrument });
-    expect(trackOf(result, "lead")).toEqual({
-      ...trackOf(song, "lead"),
-      instrument: { ...instrument, id: "lead" },
-    });
-  });
-
-  test("passes on the InstrumentError for an unknown preset or invalid controls", () => {
-    const good = createInstrument("lead", PRESET);
-    const cases: [Instrument, InstrumentError["code"]][] = [
-      [{ ...good, presetId: "no-such-preset" }, "unknown-preset"],
-      [{ ...good, controls: { ...good.controls, sustain: 2 } }, "invalid-data"],
-    ];
-    for (const [instrument, code] of cases) {
-      const command: SongCommand = { type: "setInstrument", trackId: "lead", instrument };
-      const error = errorOf(() => applyCommand(arrangedSong(), command));
-      expect(error).toBeInstanceOf(InstrumentError);
-      expect((error as InstrumentError).code).toBe(code);
+    for (const instrumentId of ["spare", "bass"]) {
+      const [lead, bass, drums] = song.tracks;
+      expect(apply(song, { type: "setTrackInstrument", trackId: "lead", instrumentId })).toEqual({
+        ...song,
+        tracks: [{ ...lead!, instrumentId }, bass!, drums!],
+      });
     }
   });
 
@@ -476,7 +639,12 @@ describe("setInstrument", () => {
     [
       "an unknown track",
       "not-found",
-      { type: "setInstrument", trackId: "missing", instrument: createInstrument("i", PRESET) },
+      { type: "setTrackInstrument", trackId: "missing", instrumentId: "spare" },
+    ],
+    [
+      "an unknown instrument",
+      "not-found",
+      { type: "setTrackInstrument", trackId: "lead", instrumentId: "missing" },
     ],
   ]);
 });
@@ -1039,6 +1207,11 @@ describe("a long sequence of random commands", () => {
       const tick = () => integer(-2, song.bars * barTicks + 2);
       const bar = () => integer(-1, song.bars);
       const trackId = () => knownId(song.tracks);
+      const instrumentId = () => knownId(song.instruments);
+      const instrument = (id: string): Instrument => {
+        const made = createInstrument(id, pick(PRESETS).id);
+        return chance(0.1) ? { ...made, name: "" } : made;
+      };
       const sectionId = () => knownId(song.sections);
       const placementId = () => knownId(song.placements);
       const newNote = (): SongNote => ({
@@ -1073,12 +1246,14 @@ describe("a long sequence of random commands", () => {
         () => ({ type: "setTempo", tempo: integer(35, 245) }),
         () => ({ type: "setBeatsPerBar", beatsPerBar: pick([2, 3, 4] as const) }),
         () => ({ type: "setBars", bars: integer(6, 20) }),
-        () => ({ type: "addTrack", trackId: newId("t"), presetId: pick(PRESETS).id }),
+        () => ({ type: "addInstrument", instrument: instrument(newId("i")) }),
+        () => ({ type: "updateInstrument", instrument: instrument(instrumentId()) }),
+        () => ({ type: "addTrack", trackId: newId("t"), instrumentId: instrumentId() }),
         () => ({ type: "moveTrack", trackId: trackId(), toIndex: integer(-1, song.tracks.length) }),
         () => ({
-          type: "setInstrument",
+          type: "setTrackInstrument",
           trackId: trackId(),
-          instrument: createInstrument("any", pick(PRESETS).id),
+          instrumentId: instrumentId(),
         }),
         () => ({ type: "setMix", trackId: trackId(), volume: random() * 1.1, solo: chance(0.5) }),
         () => ({ type: "addNotes", trackId: trackId(), notes: [newNote(), newNote()] }),
@@ -1114,6 +1289,7 @@ describe("a long sequence of random commands", () => {
         }),
       ];
       const shrinking: (() => SongCommand)[] = [
+        () => ({ type: "removeInstrument", instrumentId: instrumentId() }),
         () => ({ type: "removeTrack", trackId: trackId() }),
         () => ({ type: "removeNotes", noteIds: [noteId()] }),
         () => ({ type: "removePlacement", placementId: placementId() }),
@@ -1147,7 +1323,7 @@ describe("a long sequence of random commands", () => {
       }
     }
     // The sequence is only useful if it uses each command and also meets errors.
-    expect(succeeded.size).toBe(19);
+    expect(succeeded.size).toBe(22);
     expect(failures).toBeGreaterThan(0);
   });
 });

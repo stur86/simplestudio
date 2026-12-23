@@ -1,7 +1,5 @@
 // The commands that add, remove, move and set up tracks.
 
-import { createInstrument, parseInstrument, serialiseInstrument } from "../instruments/instrument.ts";
-import type { Instrument } from "../instruments/model.ts";
 import { checkFlag, checkInteger, checkNewId, checkNumber, findById, invalidData } from "./checks.ts";
 import { SONG_LIMITS } from "./model.ts";
 import type { Section, Song, Track } from "./model.ts";
@@ -10,14 +8,15 @@ import { mapShared } from "./noteLists.ts";
 /** Volume of a new track. */
 const DEFAULT_VOLUME = 0.8;
 
-/** Add an empty track at the end. */
-export function addTrack(song: Song, trackId: string, presetId: string): Song {
+/** Add an empty track at the end. It uses an instrument of the song. */
+export function addTrack(song: Song, trackId: string, instrumentId: string): Song {
   checkNewId(song.tracks, trackId, "track");
   const { max } = SONG_LIMITS.tracks;
   if (song.tracks.length >= max) throw invalidData(`A song can have at most ${max} tracks.`);
+  findById(song.instruments, instrumentId, "instrument");
   const track: Track = {
     id: trackId,
-    instrument: createInstrument(trackId, presetId),
+    instrumentId,
     volume: DEFAULT_VOLUME,
     muted: false,
     solo: false,
@@ -51,13 +50,11 @@ export function moveTrack(song: Song, trackId: string, toIndex: number): Song {
   return { ...song, tracks, sections };
 }
 
-/** Replace the instrument of a track. */
-export function setInstrument(song: Song, trackId: string, instrument: Instrument): Song {
+/** Let a track use another instrument of the song. */
+export function setTrackInstrument(song: Song, trackId: string, instrumentId: string): Song {
   const track = findById(song.tracks, trackId, "track");
-  // The text format has the only complete check of an instrument. It also gives a
-  // copy, so later changes to the caller's object cannot change the song.
-  const checked = parseInstrument(serialiseInstrument({ ...instrument, id: trackId }));
-  return replaceTrack(song, { ...track, instrument: checked });
+  findById(song.instruments, instrumentId, "instrument");
+  return replaceTrack(song, { ...track, instrumentId });
 }
 
 /** Change the mixer values of a track. Absent values stay. */

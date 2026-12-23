@@ -23,6 +23,7 @@ export function songProblems(song: Song): string[] {
   return [
     ...settingProblems(song),
     ...idProblems(song),
+    ...instrumentProblems(song),
     ...trackProblems(song),
     ...sectionProblems(song),
     ...placementProblems(song),
@@ -52,20 +53,22 @@ function isIntegerIn(value: number, min: number, max: number): boolean {
 }
 
 function settingProblems(song: Song): string[] {
-  const { bars, tempo, tracks } = SONG_LIMITS;
+  const { bars, instruments, tempo, tracks } = SONG_LIMITS;
   return failed([
-    [song.version === 1, "the version is not 1"],
+    [song.version === 2, "the version is not 2"],
     [typeof song.title === "string", "the title is not a string"],
     [isNumberIn(song.tempo, tempo.min, tempo.max), `tempo ${song.tempo}`],
     [[2, 3, 4].includes(song.beatsPerBar), `beatsPerBar ${song.beatsPerBar}`],
     [isIntegerIn(song.bars, bars.min, bars.max), `bars ${song.bars}`],
     [song.tracks.length <= tracks.max, `${song.tracks.length} tracks`],
+    [song.instruments.length <= instruments.max, `${song.instruments.length} instruments`],
   ]);
 }
 
 function idProblems(song: Song): string[] {
   const parts = song.sections.flatMap((section) => section.parts);
   const idsByKind = {
+    instrument: song.instruments.map(({ id }) => id),
     track: song.tracks.map(({ id }) => id),
     section: song.sections.map(({ id }) => id),
     placement: song.placements.map(({ id }) => id),
@@ -75,6 +78,15 @@ function idProblems(song: Song): string[] {
     failed([
       [ids.every((id) => typeof id === "string" && id !== ""), `a ${kind} id is empty`],
       [new Set(ids).size === ids.length, `a ${kind} id is not unique: ${ids.join(", ")}`],
+    ]),
+  );
+}
+
+function instrumentProblems(song: Song): string[] {
+  return song.instruments.flatMap((instrument) =>
+    failed([
+      [instrument.name !== "", `instrument ${instrument.id}: no name`],
+      [isValidInstrument(instrument), `instrument ${instrument.id}: not valid`],
     ]),
   );
 }
@@ -93,8 +105,10 @@ function trackProblems(song: Song): string[] {
     });
     return [
       ...failed([
-        [track.instrument.id === track.id, `${where}: the instrument has a different id`],
-        [isValidInstrument(track.instrument), `${where}: the instrument is not valid`],
+        [
+          song.instruments.some(({ id }) => id === track.instrumentId),
+          `${where}: unknown instrument ${track.instrumentId}`,
+        ],
         [isNumberIn(track.volume, 0, 1), `${where}: volume ${track.volume}`],
         [typeof track.muted === "boolean", `${where}: muted is not a boolean`],
         [typeof track.solo === "boolean", `${where}: solo is not a boolean`],
@@ -188,7 +202,7 @@ function usesTrack(section: Section, trackId: string): boolean {
   return section.parts.some((part) => part.trackId === trackId);
 }
 
-function isValidInstrument(instrument: Song["tracks"][number]["instrument"]): boolean {
+function isValidInstrument(instrument: Song["instruments"][number]): boolean {
   try {
     parseInstrument(serialiseInstrument(instrument));
     return true;

@@ -13,6 +13,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { SongError, type Song } from "../../src/song/model.ts";
 import { flattenSong, type FlatNote } from "../../src/song/query.ts";
 import { deepFreeze, expectValidSong } from "../song/songRules.ts";
+import { trackWith } from "../song/build.ts";
 
 const PRESET = PRESETS[0]!.id;
 
@@ -37,8 +38,8 @@ function makeSong(): Song {
     velocity: 0.5,
   });
   const commands: SongCommand[] = [
-    { type: "addTrack", trackId: "lead", presetId: PRESET },
-    { type: "addTrack", trackId: "bass", presetId: PRESET },
+    ...trackWith("lead", PRESET),
+    ...trackWith("bass", PRESET),
     {
       type: "createSection",
       sectionId: "verse",

@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import { getPreset } from "../instruments/catalogue.ts";
 import type { Song } from "../song/model.ts";
-import { barTicks, flattenSong } from "../song/query.ts";
+import { barTicks, flattenSong, instrumentOf } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 import { trackColor } from "./colors.ts";
 import { tickToFraction } from "./geometry.ts";
@@ -32,13 +32,13 @@ export function notesOfTrack(song: Song, trackId: string): FlatNote[] {
 /** Give the name and the colour of a track. Both are empty while the track is gone. */
 export function trackLook(song: Song, trackId: string): { name: string; color: string } {
   const track = song.tracks.find(({ id }) => id === trackId);
-  return track ? { name: trackName(track), color: trackColor(track) } : { name: "", color: "" };
+  return track ? { name: trackName(song, track), color: trackColor(song, track) } : { name: "", color: "" };
 }
 
 /** Give a pitch that suits the instrument of a track, so that a bass opens at low notes. */
 export function examplePitch(song: Song, trackId: string): number {
   const track = song.tracks.find(({ id }) => id === trackId);
-  return track ? getPreset(track.instrument.presetId).auditionPitch : MIDDLE_C;
+  return track ? getPreset(instrumentOf(song, track).presetId).auditionPitch : MIDDLE_C;
 }
 
 /** Tell if a part of a span of ticks is in the visible bars. */

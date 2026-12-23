@@ -4,6 +4,7 @@
 import { useState, useSyncExternalStore, type JSX } from "react";
 import { useEngine } from "../applets/EngineContext.tsx";
 import { SongEditor } from "../editor/SongEditor.tsx";
+import { createInstrument } from "../instruments/instrument.ts";
 import { noteName } from "../music/notes.ts";
 import { applyCommand, createSong } from "../song/commands.ts";
 import type { NewNote, SongCommand } from "../song/commands.ts";
@@ -23,15 +24,23 @@ function note(id: string, pitch: number, start: number, length: number): NewNote
   return { id, pitch, start, length, velocity: 0.7 };
 }
 
+/** Make the commands that add a track with its own instrument, which has the same id. */
+function track(id: string, presetId: string): SongCommand[] {
+  return [
+    { type: "addInstrument", instrument: createInstrument(id, presetId) },
+    { type: "addTrack", trackId: id, instrumentId: id },
+  ];
+}
+
 /** Make the song of the lesson: two bars of accompaniment and an empty melody. */
 function createLessonSong(): Song {
   const chords = [[60, 64, 67], [59, 62, 67]].flatMap((pitches, bar) =>
     pitches.map((pitch) => note(`chord-${bar}-${pitch}`, pitch, bar * 96, 84)),
   );
   const commands: SongCommand[] = [
-    { type: "addTrack", trackId: MELODY, presetId: "flute" },
-    { type: "addTrack", trackId: "chords", presetId: "electric-piano" },
-    { type: "addTrack", trackId: "bass", presetId: "round-bass" },
+    ...track(MELODY, "flute"),
+    ...track("chords", "electric-piano"),
+    ...track("bass", "round-bass"),
     { type: "addNotes", trackId: "chords", notes: chords },
     { type: "addNotes", trackId: "bass", notes: [note("bass-0", 36, 0, 84), note("bass-1", 43, 96, 84)] },
   ];

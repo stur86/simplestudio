@@ -1,11 +1,11 @@
 // Names of parts of a song, as all editor components show them.
 
-import { getPreset } from "../instruments/catalogue.ts";
 import type { Placement, Song, Track } from "../song/model.ts";
+import { instrumentOf } from "../song/query.ts";
 
 /** Give the name of a track: the name of its instrument. */
-export function trackName(track: Track): string {
-  return getPreset(track.instrument.presetId).name;
+export function trackName(song: Song, track: Track): string {
+  return instrumentOf(song, track).name;
 }
 
 /** Tell which copy of its section a placement is, for example "Section A, copy 2 of 3". */

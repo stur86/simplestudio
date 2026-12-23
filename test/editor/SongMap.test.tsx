@@ -5,6 +5,7 @@ import type { BarRange } from "../../src/editor/geometry.ts";
 import { SongMap } from "../../src/editor/SongMap.tsx";
 import { applyCommand, createSong } from "../../src/song/commands.ts";
 import type { SongCommand } from "../../src/song/commands.ts";
+import { trackWith } from "../song/build.ts";
 
 afterEach(cleanup);
 
@@ -111,8 +112,8 @@ describe("SongMap strip", () => {
   test("shows the notes of all tracks and of each copy of a section", () => {
     const note = { pitch: 60, start: 0, length: BAR_TICKS, velocity: 1 };
     const commands: SongCommand[] = [
-      { type: "addTrack", trackId: "t", presetId: "electric-piano" },
-      { type: "addTrack", trackId: "u", presetId: "electric-piano" },
+      ...trackWith("t", "electric-piano"),
+      ...trackWith("u", "electric-piano"),
       { type: "addNotes", trackId: "t", notes: [{ ...note, id: "a" }] },
       { type: "createSection", sectionId: "s", placementId: "p", trackIds: ["t"], bar: 0, bars: 1 },
       { type: "placeSection", sectionId: "s", placementId: "q", bar: 4 },

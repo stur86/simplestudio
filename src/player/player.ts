@@ -211,7 +211,7 @@ export function createPlayer(options: PlayerOptions): Player {
       const { pitch, velocity, start, length } = note;
       // After a late timer, the time can be in the past.
       const startTime = Math.max(timeAt(segment, start), now);
-      const handle = engine.play(trackPatch(track), { pitch, velocity }, startTime);
+      const handle = engine.play(trackPatch(song, track), { pitch, velocity }, startTime);
       voices.push({ handle, startTime, endTick: start + length, releaseTime: null });
     }
   }

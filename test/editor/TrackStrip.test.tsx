@@ -7,6 +7,7 @@ import { PRESETS } from "../../src/instruments/catalogue.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
 import { deepFreeze } from "../song/songRules.ts";
+import { trackWith } from "../song/build.ts";
 
 afterEach(cleanup);
 
@@ -28,9 +29,9 @@ function makeSong(): Song {
     velocity: 0.5,
   });
   const commands: SongCommand[] = [
-    { type: "addTrack", trackId: "lead", presetId: PRESET },
-    { type: "addTrack", trackId: "bass", presetId: PRESET },
-    { type: "addTrack", trackId: "empty", presetId: PRESET },
+    ...trackWith("lead", PRESET),
+    ...trackWith("bass", PRESET),
+    ...trackWith("empty", PRESET),
     {
       type: "addNotes",
       trackId: "lead",
@@ -91,7 +92,7 @@ function percent(element: Element | null, name: string): number {
 describe("TrackStrip notes", () => {
   test("is a group with the name of the track", () => {
     setup();
-    const name = `Track strip: ${trackName(SONG.tracks[0]!)}`;
+    const name = `Track strip: ${trackName(SONG, SONG.tracks[0]!)}`;
     expect(screen.getByRole("group", { name })).toBeDefined();
   });
 
