@@ -1,0 +1,214 @@
+// Facts calculated from a song. Nothing here changes a song.
+
+import { SongError, TICKS_PER_BEAT } from "./model.ts";
+import type { Placement, Section, Song, SongNote } from "./model.ts";
+
+/** One note at one place where it sounds. */
+export interface FlatNote {
+  /** Unique in the song: `noteId`, or `noteId@placementId` for a section note. */
+  key: string;
+  noteId: string;
+  trackId: string;
+  /** The copy that this entry comes from; null for a free note. */
+  placementId: string | null;
+  /** The section that holds the note; null for a free note. */
+  sectionId: string | null;
+  pitch: number;
+  /** Ticks from the start of the song. */
+  start: number;
+  /** Ticks. */
+  length: number;
+  velocity: number;
+}
+
+/** What a section would meet at some bar. */
+export interface PlacementCheck {
+  /** Why the section cannot be there; null if it can. */
+  problem: "outside-song" | "overlap" | null;
+  /** Free notes that the section would replace. Empty if there is a problem. */
+  covered: FlatNote[];
+}
+
+/**
+ * Flat lists already made. Songs never change, so a list stays correct for as long
+ * as its song exists. Weak keys let old songs, and their lists, be discarded.
+ */
+const flatNotesBySong = new WeakMap<Song, FlatNote[]>();
+
+/** Length of one bar in ticks. */
+export function barTicks(song: Pick<Song, "beatsPerBar">): number {
+  return song.beatsPerBar * TICKS_PER_BEAT;
+}
+
+/** Length of the song in ticks. */
+export function songTicks(song: Song): number {
+  return song.bars * barTicks(song);
+}
+
+/**
+ * List every note where it sounds: free notes, and section notes once for each
+ * copy. Sorted by start, track order, pitch and key. The same song object always
+ * gives the same list object, so callers can compare it by identity.
+ */
+export function flattenSong(song: Song): FlatNote[] {
+  const known = flatNotesBySong.get(song);
+  if (known) return known;
+
+  const flatNotes = [...freeNotes(song), ...placedNotes(song)];
+  sortFlatNotes(flatNotes, song);
+  flatNotesBySong.set(song, flatNotes);
+  return flatNotes;
+}
+
+/** Find the copy that covers a tick on a track, or null. */
+export function placementAt(song: Song, trackId: string, tick: number): Placement | null {
+  const bar = Math.floor(tick / barTicks(song));
+  const covering = song.placements.find((placement) => {
+    const section = findSection(song, placement.sectionId);
+    return usesTrack(section, trackId) && barsOverlap(placement.bar, section.bars, bar, 1);
+  });
+  return covering ?? null;
+}
+
+/**
+ * Tell what a section would meet if a copy of it started at a bar.
+ *
+ * @param ignorePlacementId - A placement that is being moved, so not in the way.
+ * @throws SongError "not-found" for an unknown section.
+ */
+export function checkPlacement(
+  song: Song,
+  sectionId: string,
+  bar: number,
+  ignorePlacementId?: string,
+): PlacementCheck {
+  const section = findSection(song, sectionId);
+  if (!Number.isInteger(bar) || bar < 0 || bar + section.bars > song.bars) {
+    return { problem: "outside-song", covered: [] };
+  }
+  if (meetsPlacement(song, section, bar, ignorePlacementId)) {
+    return { problem: "overlap", covered: [] };
+  }
+  return { problem: null, covered: freeNotesUnder(song, section, bar) };
+}
+
+/**
+ * Find the first bar from `fromBar` on where a section fits without replacing
+ * notes; if there is none, the first where it fits; else null.
+ *
+ * @throws SongError "not-found" for an unknown section.
+ */
+export function nextFreeBar(song: Song, sectionId: string, fromBar: number): number | null {
+  const section = findSection(song, sectionId);
+  let firstWithNotes: number | null = null;
+  for (let bar = Math.max(0, Math.ceil(fromBar)); bar + section.bars <= song.bars; bar++) {
+    const { problem, covered } = checkPlacement(song, sectionId, bar);
+    if (problem) continue;
+    if (covered.length === 0) return bar;
+    firstWithNotes ??= bar;
+  }
+  return firstWithNotes;
+}
+
+/** Find a section by id, or throw SongError "not-found". */
+function findSection(song: Song, sectionId: string): Section {
+  const section = song.sections.find(({ id }) => id === sectionId);
+  if (!section) throw new SongError("not-found", "This section is not in the song.");
+  return section;
+}
+
+/** Tell if a section has a part on a track. */
+function usesTrack(section: Section, trackId: string): boolean {
+  return section.parts.some((part) => part.trackId === trackId);
+}
+
+/** Tell if two groups of bars have a bar in common. */
+function barsOverlap(barA: number, barsA: number, barB: number, barsB: number): boolean {
+  return barA < barB + barsB && barB < barA + barsA;
+}
+
+/** Tell if a section at a bar would meet a placement on one of its tracks. */
+function meetsPlacement(
+  song: Song,
+  section: Section,
+  bar: number,
+  ignorePlacementId?: string,
+): boolean {
+  return song.placements.some((placement) => {
+    if (placement.id === ignorePlacementId) return false;
+    const other = findSection(song, placement.sectionId);
+    return (
+      barsOverlap(bar, section.bars, placement.bar, other.bars) &&
+      other.parts.some((part) => usesTrack(section, part.trackId))
+    );
+  });
+}
+
+/** List the free notes on a section's tracks that start in its range at a bar. */
+function freeNotesUnder(song: Song, section: Section, bar: number): FlatNote[] {
+  const from = bar * barTicks(song);
+  const to = from + section.bars * barTicks(song);
+  return flattenSong(song).filter(
+    (note) =>
+      note.placementId === null &&
+      note.start >= from &&
+      note.start < to &&
+      usesTrack(section, note.trackId),
+  );
+}
+
+/** Make the entries for all free notes, not yet in the final order. */
+function freeNotes(song: Song): FlatNote[] {
+  return song.tracks.flatMap((track) =>
+    track.notes.map((note) => flatNote(note, track.id, null, 0)),
+  );
+}
+
+/** Make the entries for all section notes in all copies, not yet in the final order. */
+function placedNotes(song: Song): FlatNote[] {
+  return song.placements.flatMap((placement) => {
+    const offset = placement.bar * barTicks(song);
+    return findSection(song, placement.sectionId).parts.flatMap((part) =>
+      part.notes.map((note) => flatNote(note, part.trackId, placement, offset)),
+    );
+  });
+}
+
+/** Make the entry for one note; `offset` is where its section starts, in ticks. */
+function flatNote(
+  note: SongNote,
+  trackId: string,
+  placement: Placement | null,
+  offset: number,
+): FlatNote {
+  return {
+    key: placement ? `${note.id}@${placement.id}` : note.id,
+    noteId: note.id,
+    trackId,
+    placementId: placement?.id ?? null,
+    sectionId: placement?.sectionId ?? null,
+    pitch: note.pitch,
+    start: note.start + offset,
+    length: note.length,
+    velocity: note.velocity,
+  };
+}
+
+/** Sort entries in place by start, track order, pitch and key. */
+function sortFlatNotes(flatNotes: FlatNote[], song: Song): void {
+  const trackOrder = new Map(song.tracks.map((track, index) => [track.id, index]));
+  const orderOf = (note: FlatNote) => trackOrder.get(note.trackId) ?? 0;
+  flatNotes.sort(
+    (a, b) =>
+      a.start - b.start ||
+      orderOf(a) - orderOf(b) ||
+      a.pitch - b.pitch ||
+      compareText(a.key, b.key),
+  );
+}
+
+/** Compare by character code, so the order is the same in every locale. */
+function compareText(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
