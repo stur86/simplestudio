@@ -920,6 +920,33 @@ const lifeChecks: Check[] = [
     },
   },
   {
+    name: "cut: silences its own notes, also future ones, and no others",
+    async run() {
+      const patch = patchOf(SINE, { release: 4 });
+      const renderCuts = (keepOne: boolean) =>
+        render(1.2, (engine, at) => {
+          const handles = [
+            engine.play(patch, NOTE),
+            engine.play(patch, { ...NOTE, pitch: 60 }),
+            engine.play(patch, { ...NOTE, pitch: 64 }, LIVE + 0.01),
+            engine.play(patch, { ...NOTE, pitch: 67 }, 0.6),
+          ];
+          handles[1]!.release(0.7);
+          if (keepOne) engine.play(patch, { ...NOTE, pitch: 72 });
+          at(LIVE, () => {
+            for (const handle of handles) handle.cut();
+            for (const handle of handles) handle.release();
+          });
+        });
+      const [cut, kept] = await Promise.all([renderCuts(false), renderCuts(true)]);
+      return [
+        atLeast("peak before", peak(cut, 0.1, LIVE), 0.01),
+        atMost("peak after", peak(cut, LIVE + 0.05 + MAX_LATENCY), SILENCE),
+        atLeast("peak of the note that stays", peak(kept, 0.9), 0.01),
+      ];
+    },
+  },
+  {
     name: "release: no error after the note has ended",
     async run() {
       const samples = await render(0.8, (engine, at) => {

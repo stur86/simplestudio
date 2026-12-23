@@ -21,6 +21,12 @@ export interface NoteHandle {
    * the start. A past time means now.
    */
   release(when?: number): void;
+
+  /**
+   * Silence this note within 0.05 s, also if it starts or is released in the
+   * future. Safe at all times, like `release`.
+   */
+  cut(): void;
 }
 
 /**

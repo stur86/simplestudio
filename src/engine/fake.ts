@@ -36,7 +36,7 @@ export interface FakeEngine extends Engine {
 
 /**
  * Create a fake engine with its clock at 0. It follows the `Engine` contract.
- * `stopAll` and `close` release each note at the later of now and its start,
+ * `cut`, `stopAll` and `close` release a note at the later of now and its start,
  * unless it was released before that.
  */
 export function createFakeEngine(): FakeEngine {
@@ -75,14 +75,12 @@ class RecordingEngine implements FakeEngine {
       release: (releaseTime = this.clock) => {
         record.released ??= Math.max(releaseTime, this.clock, record.start);
       },
+      cut: () => this.cut(record),
     };
   }
 
   stopAll(): void {
-    for (const record of this.notes) {
-      const stop = Math.max(this.clock, record.start);
-      record.released = Math.min(record.released ?? stop, stop);
-    }
+    for (const record of this.notes) this.cut(record);
   }
 
   setVolume(volume: number): void {
@@ -101,6 +99,12 @@ class RecordingEngine implements FakeEngine {
       throw new RangeError(`The time step must be finite and not negative, but it is ${seconds}.`);
     }
     this.clock += seconds;
+  }
+
+  /** End a note now, or at its start if that is later. An earlier release stays. */
+  private cut(record: FakeNote): void {
+    const stop = Math.max(this.clock, record.start);
+    record.released = Math.min(record.released ?? stop, stop);
   }
 
   /** Raise EngineClosedError if the engine is closed. */

@@ -177,6 +177,48 @@ function engineWithThreeNotes(): FakeEngine {
   return engine;
 }
 
+describe("cut", () => {
+  test("ends only its own note: now, or at the start of a future note", () => {
+    const engine = createFakeEngine();
+    const held = engine.play(makePatch(), NOTE);
+    engine.play(makePatch(), NOTE);
+    const future = engine.play(makePatch(), NOTE, 6);
+    engine.advance(2);
+    held.cut();
+    future.cut();
+    expect(releases(engine)).toEqual([2, null, 6]);
+  });
+
+  test("replaces a future release, and keeps an earlier one", () => {
+    const engine = createFakeEngine();
+    const early = engine.play(makePatch(), NOTE);
+    const late = engine.play(makePatch(), NOTE);
+    early.release(1);
+    late.release(5);
+    engine.advance(2);
+    early.cut();
+    late.cut();
+    late.cut();
+    expect(releases(engine)).toEqual([1, 2]);
+  });
+
+  test("makes a later release do nothing", () => {
+    const engine = createFakeEngine();
+    const handle = engine.play(makePatch(), NOTE);
+    handle.cut();
+    handle.release(4);
+    expect(releases(engine)).toEqual([0]);
+  });
+
+  test("is safe after close", async () => {
+    const engine = createFakeEngine();
+    const handle = engine.play(makePatch(), NOTE);
+    await engine.close();
+    handle.cut();
+    expect(releases(engine)).toEqual([0]);
+  });
+});
+
 describe("stopAll", () => {
   test("releases held notes now and future notes at their start, and keeps earlier releases", () => {
     const engine = engineWithThreeNotes();

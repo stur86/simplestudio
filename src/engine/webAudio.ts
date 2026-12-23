@@ -110,6 +110,7 @@ class WebAudioEngine implements Engine {
     this.voices.add(voice);
     return {
       release: (releaseTime = 0) => voice.release(Math.max(releaseTime, this.now())),
+      cut: () => voice.silence(this.now()),
     };
   }
 
