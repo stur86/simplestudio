@@ -1,0 +1,175 @@
+// All changes of a song. Each change is a command: plain data, so the screen, the
+// tutorials and later other programs can all use the same ones.
+//
+// `applyCommand` never changes its argument. The parts of a song that a command does
+// not touch keep their identity, so callers can compare them cheaply.
+
+import type { Instrument } from "../instruments/model.ts";
+import { invalidData } from "./checks.ts";
+import type { BeatsPerBar, Song } from "./model.ts";
+import { addNotes, removeNotes, updateNotes } from "./noteCommands.ts";
+import {
+  createSection,
+  makeIndependent,
+  movePlacement,
+  placeSection,
+  removeBracket,
+  removePlacement,
+  renameSection,
+} from "./sectionCommands.ts";
+import { setBars, setBeatsPerBar, setTempo, setTitle } from "./songCommands.ts";
+import { addTrack, moveTrack, removeTrack, setInstrument, setMix } from "./trackCommands.ts";
+
+/** Settings of a new song. */
+export interface SongOptions {
+  /** Default "Untitled". */
+  title?: string;
+  /** Default 16. */
+  bars?: number;
+  /** Default 4. */
+  beatsPerBar?: BeatsPerBar;
+  /** Beats per minute. Default 110. */
+  tempo?: number;
+}
+
+/** A note to add. The caller makes the id. */
+export interface NewNote {
+  id: string;
+  pitch: number;
+  /** Ticks from the start of the song. */
+  start: number;
+  /** Ticks. */
+  length: number;
+  velocity: number;
+}
+
+/** New values for one note. An absent field keeps its value. */
+export interface NoteChange {
+  noteId: string;
+  /** The copy in which the user changed the note; null for a free note. */
+  placementId: string | null;
+  pitch?: number;
+  /** Ticks from the start of the song. */
+  start?: number;
+  length?: number;
+  velocity?: number;
+}
+
+/** One change of a song. Bars count from 0. */
+export type SongCommand =
+  | { type: "setTitle"; title: string }
+  | { type: "setTempo"; tempo: number }
+  | { type: "setBeatsPerBar"; beatsPerBar: BeatsPerBar }
+  | { type: "setBars"; bars: number }
+  | { type: "addTrack"; trackId: string; presetId: string }
+  | { type: "removeTrack"; trackId: string }
+  /** `toIndex` is the index after the move. */
+  | { type: "moveTrack"; trackId: string; toIndex: number }
+  | { type: "setInstrument"; trackId: string; instrument: Instrument }
+  | { type: "setMix"; trackId: string; volume?: number; muted?: boolean; solo?: boolean }
+  /** A note that starts inside a copy of a section goes into the section. */
+  | { type: "addNotes"; trackId: string; notes: NewNote[] }
+  | { type: "updateNotes"; changes: NoteChange[] }
+  | { type: "removeNotes"; noteIds: string[] }
+  /** Makes a section from the notes that start in a range of bars on some tracks. */
+  | {
+      type: "createSection";
+      sectionId: string;
+      placementId: string;
+      trackIds: string[];
+      bar: number;
+      bars: number;
+      name?: string;
+    }
+  | { type: "renameSection"; sectionId: string; name: string }
+  /** Adds a linked copy. `replace` permits it to remove the free notes it covers. */
+  | { type: "placeSection"; placementId: string; sectionId: string; bar: number; replace?: boolean }
+  | { type: "movePlacement"; placementId: string; bar: number; replace?: boolean }
+  /** Removes a copy with its notes. The last copy takes its section with it. */
+  | { type: "removePlacement"; placementId: string }
+  /** Gives one copy its own section, with the new id `sectionId`. */
+  | { type: "makeIndependent"; placementId: string; sectionId: string }
+  /** Removes a copy but keeps its notes, as free notes. */
+  | { type: "removeBracket"; placementId: string };
+
+/**
+ * Make an empty song.
+ *
+ * @throws SongError "invalid-data" for values outside the rules of a song.
+ */
+export function createSong(options: SongOptions = {}): Song {
+  const { title = "Untitled", bars = 16, beatsPerBar = 4, tempo = 110 } = options;
+  const empty: Song = {
+    version: 1,
+    title: "",
+    tempo: 110,
+    beatsPerBar: 4,
+    bars: 16,
+    tracks: [],
+    sections: [],
+    placements: [],
+  };
+  // The setters have the checks, so a new song obeys the same rules as a changed one.
+  return setTempo(setBeatsPerBar(setBars(setTitle(empty, title), bars), beatsPerBar), tempo);
+}
+
+/**
+ * Apply one change to a song and return the changed song, which is always valid.
+ *
+ * @throws SongError with a code that tells why the change is not possible.
+ * @throws InstrumentError for an unknown preset or invalid controls.
+ */
+export function applyCommand(song: Song, command: SongCommand): Song {
+  switch (command.type) {
+    case "setTitle":
+      return setTitle(song, command.title);
+    case "setTempo":
+      return setTempo(song, command.tempo);
+    case "setBeatsPerBar":
+      return setBeatsPerBar(song, command.beatsPerBar);
+    case "setBars":
+      return setBars(song, command.bars);
+    case "addTrack":
+      return addTrack(song, command.trackId, command.presetId);
+    case "removeTrack":
+      return removeTrack(song, command.trackId);
+    case "moveTrack":
+      return moveTrack(song, command.trackId, command.toIndex);
+    case "setInstrument":
+      return setInstrument(song, command.trackId, command.instrument);
+    case "setMix":
+      return setMix(song, command.trackId, command);
+    case "addNotes":
+      return addNotes(song, command.trackId, command.notes);
+    case "updateNotes":
+      return updateNotes(song, command.changes);
+    case "removeNotes":
+      return removeNotes(song, command.noteIds);
+    case "createSection":
+      return createSection(song, command);
+    case "renameSection":
+      return renameSection(song, command.sectionId, command.name);
+    case "placeSection": {
+      const { placementId, sectionId, bar, replace } = command;
+      return placeSection(song, { id: placementId, sectionId, bar }, replace === true);
+    }
+    case "movePlacement":
+      return movePlacement(song, command.placementId, command.bar, command.replace === true);
+    case "removePlacement":
+      return removePlacement(song, command.placementId);
+    case "makeIndependent":
+      return makeIndependent(song, command.placementId, command.sectionId);
+    case "removeBracket":
+      return removeBracket(song, command.placementId);
+    default:
+      return rejectUnknown(command);
+  }
+}
+
+/**
+ * Refuse a command of an unknown type. The parameter type `never` makes the compiler
+ * report a missing case; the error is for commands that the compiler did not see.
+ */
+function rejectUnknown(_command: never): never {
+  throw invalidData("This change of the song is of an unknown type.");
+}
