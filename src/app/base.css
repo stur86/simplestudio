@@ -93,7 +93,7 @@ button:disabled {
 /* ---- Slider ----------------------------------------------------------- */
 .ss-slider {
   display: grid;
-  grid-template-columns: 7.6rem minmax(0, 1fr) 5rem;
+  grid-template-columns: 8.3rem minmax(0, 1fr) 5rem;
   align-items: center;
   gap: 8px;
   min-height: var(--target);
