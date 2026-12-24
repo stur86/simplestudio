@@ -97,6 +97,7 @@ function setUp(song: Song = makeSong()) {
     newSong: mock(() => {}),
     openSong: mock(() => {}),
     saveSong: mock(() => {}),
+    exportAudio: mock(() => {}),
     importInstruments: mock(() => {}),
     newInstrument: mock((_target: Parameters<ActionHost["newInstrument"]>[0]) => {}),
     addTrack: mock((_position?: { x: number; y: number }) => {}),

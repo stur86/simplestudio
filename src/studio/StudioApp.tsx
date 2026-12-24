@@ -11,6 +11,7 @@ import { useSession } from "../session/useSession.ts";
 import type { Song } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
 import { MenuBar } from "../ui/MenuBar.tsx";
+import type { RenderAudio } from "./ExportDialog.tsx";
 import { InstrumentsTab } from "./InstrumentsTab.tsx";
 import { StatusLine } from "./StatusLine.tsx";
 import { StudioDialogs } from "./StudioDialogs.tsx";
@@ -33,14 +34,16 @@ export interface StudioAppProps {
   /** Makes the song for "New song". */
   newSong: () => Song;
   /** Gives a file to the user. */
-  saveFile: (fileName: string, text: string) => void;
+  saveFile: (fileName: string, content: string | Blob) => void;
+  /** Makes a sound file of some bars. Null if nothing can be heard in them. */
+  renderAudio: RenderAudio;
   /** Leaves the program for the homepage. */
   goHome: () => void;
 }
 
 /** Show the whole program. It needs an `EngineProvider` above it. */
 export function StudioApp(props: StudioAppProps): JSX.Element {
-  const { session, player, newSong, saveFile, goHome } = props;
+  const { session, player, newSong, saveFile, renderAudio, goHome } = props;
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -82,6 +85,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     addTrack,
     newInstrument,
     renameSection,
+    exportAudio: () => setDialog({ kind: "export" }),
     showHelp: () => setDialog({ kind: "help" }),
     goHome,
   };
@@ -127,6 +131,8 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
           session={session}
           dialog={dialog}
           menus={menus}
+          renderAudio={renderAudio}
+          saveFile={saveFile}
           onOpen={setDialog}
           onClose={() => setDialog(null)}
         />

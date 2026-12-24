@@ -1,6 +1,11 @@
 // The instrument and the mix of one track, at the left of its notes.
 
-import type { JSX, MouseEvent as ReactMouseEvent } from "react";
+import type {
+  FocusEvent as ReactFocusEvent,
+  JSX,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import type { SongCommand } from "../song/commands.ts";
 import type { InstrumentTarget } from "../session/actions.ts";
 import type { MelodyTrack, Song, Track } from "../song/model.ts";
@@ -32,9 +37,18 @@ export interface TrackControlsProps {
 export function TrackControls(props: TrackControlsProps): JSX.Element {
   const { song, track, selected, onSelect, onMenu } = props;
 
-  /** Select the track, if it is not selected already. */
-  function selectTrack(): void {
-    if (!selected) onSelect();
+  /**
+   * Select the track for a press beside the buttons. The track then opens and the layout
+   * moves, so with a press on a button the release would come at another place.
+   */
+  function handlePointerDown(event: ReactPointerEvent): void {
+    const isControl = (event.target as Element).closest("button, input, select") !== null;
+    if (!selected && !isControl) onSelect();
+  }
+
+  /** Select the track when the user goes to one of its controls with the keyboard. */
+  function handleFocus(event: ReactFocusEvent): void {
+    if (!selected && event.target.matches(":focus-visible")) onSelect();
   }
 
   /** Open the menu of the track in place of the menu of the browser. */
@@ -50,8 +64,8 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
       aria-label={`Track ${trackNumber(song, track)}: ${trackName(song, track)}`}
       className={selected ? "ss-track-controls is-selected" : "ss-track-controls"}
       style={cssVariables({ "--ss-category": trackColor(song, track) })}
-      onPointerDown={selectTrack}
-      onFocus={selectTrack}
+      onPointerDown={handlePointerDown}
+      onFocus={handleFocus}
       onContextMenu={handleContextMenu}
     >
       {track.rows ? (

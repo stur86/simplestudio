@@ -4,12 +4,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { EngineProvider } from "../applets/EngineContext.tsx";
 import { createWebAudioEngine } from "../engine/webAudio.ts";
+import { renderSong } from "../player/renderSong.ts";
+import { encodeWav } from "../player/wav.ts";
 import { createSession } from "../session/session.ts";
 import { createSong } from "../song/commands.ts";
 import { createSongStore } from "../song/store.ts";
+import type { RenderAudio } from "../studio/ExportDialog.tsx";
 import { StudioApp } from "../studio/StudioApp.tsx";
 import { loadAutosave, startAutosave } from "./autosave.ts";
-import { downloadText } from "./downloadText.ts";
+import { downloadFile } from "./downloadFile.ts";
 import { createExampleSong } from "./exampleSong.ts";
 import { createPagePlayer } from "./pagePlayer.ts";
 import "./main.css";
@@ -21,6 +24,13 @@ const player = createPagePlayer(engine, store);
 const session = createSession({ store, player, engine });
 startAutosave(store, localStorage);
 
+/** Make a sound file of some bars; null if nothing can be heard in them. */
+const renderAudio: RenderAudio = async (song, bars, onProgress) => {
+  const createEngine = (context: BaseAudioContext) => createWebAudioEngine({ context });
+  const audio = await renderSong(song, bars, createEngine, onProgress);
+  return audio.samples.length > 0 ? new Blob([encodeWav(audio)], { type: "audio/wav" }) : null;
+};
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <EngineProvider engine={engine}>
@@ -28,7 +38,8 @@ createRoot(document.getElementById("root")!).render(
         session={session}
         player={player}
         newSong={() => createSong()}
-        saveFile={downloadText}
+        saveFile={downloadFile}
+        renderAudio={renderAudio}
         // Relative, so that the pages also work in a folder of another site.
         goHome={() => location.assign("./")}
       />

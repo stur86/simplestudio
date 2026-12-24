@@ -1,5 +1,5 @@
 // Tests TrackControls: the name, the choice of instrument, the mix, the selection and the menu.
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { trackColor } from "../../src/editor/colors.ts";
 import { TrackControls, type TrackControlsProps } from "../../src/editor/TrackControls.tsx";
@@ -166,16 +166,31 @@ describe("TrackControls mix", () => {
   });
 });
 
+/** Focus a control. happy-dom does not know which focus is visible. */
+function focusIn(element: HTMLElement, isVisible: boolean): void {
+  const matches = spyOn(element, "matches").mockReturnValue(isVisible);
+  fireEvent.focus(element);
+  matches.mockRestore();
+}
+
 describe("TrackControls selection", () => {
-  test.each([["the group", getGroup] as (typeof PARTS)[number], ...PARTS])("a press on %s selects the track", (_name, get) => {
+  test("a press beside the controls selects the track", () => {
     const { onSelect } = setUp();
-    fireEvent.pointerDown(get(), { button: 0 });
+    fireEvent.pointerDown(getGroup(), { button: 0 });
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  test.each(PARTS)("focus in %s selects the track", (_name, get) => {
+  test.each(PARTS)("a press on %s does not select the track, because the layout would move", (_name, get) => {
     const { onSelect } = setUp();
-    fireEvent.focus(get());
+    fireEvent.pointerDown(get(), { button: 0 });
+    // The focus of a mouse is not visible.
+    focusIn(get(), false);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test.each(PARTS)("focus from the keyboard in %s selects the track", (_name, get) => {
+    const { onSelect } = setUp();
+    focusIn(get(), true);
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 

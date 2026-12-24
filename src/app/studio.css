@@ -402,6 +402,15 @@ body {
   margin: 0;
   accent-color: var(--accent);
 }
+.ss-export-dialog-note {
+  margin: 8px 0 0;
+  color: var(--dim);
+}
+/* It keeps its height, so that the buttons do not move. */
+.ss-export-dialog-status {
+  min-height: 1.35em;
+  margin: 8px 0 0;
+}
 .ss-dialog:has(.ss-help-table) {
   width: min(620px, calc(100vw - 16px));
 }

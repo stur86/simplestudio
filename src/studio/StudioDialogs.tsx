@@ -8,12 +8,15 @@ import type { Session } from "../session/session.ts";
 import type { Section } from "../song/model.ts";
 import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
+import { ExportDialog } from "./ExportDialog.tsx";
+import type { RenderAudio } from "./ExportDialog.tsx";
 import { HelpDialog } from "./HelpDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { addDrumTrack, addImported, addNewInstrument, addTrackWith, changeSound } from "./instrumentEdits.ts";
 import { MessageDialog } from "./MessageDialog.tsx";
 import { RenameDialog } from "./RenameDialog.tsx";
 import { SoundDialog } from "./SoundDialog.tsx";
+import { fileNameFor } from "./useSongFiles.tsx";
 
 /** The dialog that is open, with what it needs. */
 export type OpenDialog =
@@ -24,6 +27,7 @@ export type OpenDialog =
   | { kind: "add-track"; position: { x: number; y: number } }
   | { kind: "new-instrument"; target: InstrumentTarget }
   | { kind: "change-sound"; instrument: Instrument }
+  | { kind: "export" }
   | { kind: "help" };
 
 /** Properties of `StudioDialogs`. */
@@ -32,6 +36,10 @@ export interface StudioDialogsProps {
   dialog: OpenDialog;
   /** For the list of shortcuts. */
   menus: readonly ActionMenu[];
+  /** Makes a sound file of some bars. Null if nothing can be heard in them. */
+  renderAudio: RenderAudio;
+  /** Gives a file to the user. */
+  saveFile: (fileName: string, content: Blob) => void;
   /** Open another dialog in place of this one. */
   onOpen: (dialog: OpenDialog) => void;
   onClose: () => void;
@@ -102,6 +110,22 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
           onClose={onClose}
         />
       );
+    case "export": {
+      // The song cannot change while the dialog is open.
+      const song = session.getSong();
+      return (
+        <ExportDialog
+          song={song}
+          state={session.getState()}
+          makeFile={(bars, onProgress) => props.renderAudio(song, bars, onProgress)}
+          onFile={(file) => {
+            onClose();
+            props.saveFile(fileNameFor(song.title, "wav"), file);
+          }}
+          onClose={onClose}
+        />
+      );
+    }
     case "help":
       return <HelpDialog menus={menus} onClose={onClose} />;
   }

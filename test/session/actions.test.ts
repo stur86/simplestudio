@@ -80,6 +80,7 @@ function setUp(song: Song = exampleSong()): Setup {
     newSong: record("newSong"),
     openSong: record("openSong"),
     saveSong: record("saveSong"),
+    exportAudio: record("exportAudio"),
     importInstruments: record("importInstruments"),
     newInstrument: record("newInstrument"),
     addTrack: record("addTrack"),
@@ -175,6 +176,7 @@ const CASES: Case[] = [
   hostCase("File", "New song", "newSong"),
   hostCase("File", "Open...", "openSong", { keys: ["Ctrl+o"] }),
   hostCase("File", "Save", "saveSong", { keys: ["Ctrl+s"] }),
+  hostCase("File", "Export audio...", "exportAudio"),
   hostCase("File", "Import instruments...", "importInstruments"),
   hostCase("File", "Homepage", "goHome"),
   {
@@ -414,7 +416,7 @@ describe("the menus", () => {
         ),
       ]);
     expect(shown).toEqual([
-      ["File", "New song", "Open... | Ctrl+O", "Save | Ctrl+S", "-", "Import instruments...", "-", "Homepage"],
+      ["File", "New song", "Open... | Ctrl+O", "Save | Ctrl+S", "Export audio...", "-", "Import instruments...", "-", "Homepage"],
       [
         "Edit",
         "Undo | Ctrl+Z",

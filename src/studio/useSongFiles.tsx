@@ -15,7 +15,7 @@ export interface SongFilesOptions {
   /** Makes the song for "New song". */
   newSong: () => Song;
   /** Gives a file to the user. */
-  saveFile: (fileName: string, text: string) => void;
+  saveFile: (fileName: string, content: string) => void;
   /** Shows errors, and the instruments of a file. */
   onDialog: (dialog: OpenDialog) => void;
 }
@@ -69,7 +69,7 @@ export function useSongFiles(options: SongFilesOptions): SongFiles {
   function saveSong(): void {
     commitTypedText();
     const song = session.getSong();
-    saveFile(fileNameFor(song.title), serialiseSong(song));
+    saveFile(fileNameFor(song.title, "json"), serialiseSong(song));
   }
 
   return {
@@ -139,7 +139,7 @@ function commitTypedText(): void {
 }
 
 /** Make a file name from a title, without characters that some systems refuse. */
-function fileNameFor(title: string): string {
+export function fileNameFor(title: string, extension: string): string {
   const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim();
-  return `${name || "song"}.json`;
+  return `${name || "song"}.${extension}`;
 }

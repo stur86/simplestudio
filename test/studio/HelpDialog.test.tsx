@@ -28,6 +28,7 @@ function realMenus(): ActionMenu[] {
     newSong: nothing,
     openSong: nothing,
     saveSong: nothing,
+    exportAudio: nothing,
     importInstruments: nothing,
     newInstrument: nothing,
     addTrack: nothing,

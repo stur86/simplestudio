@@ -11,6 +11,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { parseSong, serialiseSong } from "../../src/song/file.ts";
 import type { Song } from "../../src/song/model.ts";
 import { createSongStore } from "../../src/song/store.ts";
+import type { RenderAudio } from "../../src/studio/ExportDialog.tsx";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
 import { expectValidSong } from "../song/songRules.ts";
@@ -72,14 +73,15 @@ function setUp(song: Song = TWO_TRACKS) {
   const session = createSession({ store, player, engine, newId: () => `new${++count}` });
   openSessions.push(session);
   const newSong = mock(() => OTHER_SONG);
-  const saveFile = mock((_fileName: string, _text: string) => {});
+  const saveFile = mock((_fileName: string, _content: string | Blob) => {});
+  const renderAudio = mock(async (..._args: Parameters<RenderAudio>): Promise<Blob | null> => new Blob(["wav"]));
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ session, player, newSong, saveFile, goHome }} />
+      <StudioApp {...{ session, player, newSong, saveFile, renderAudio, goHome }} />
     </EngineProvider>,
   );
-  return { session, saveFile, goHome, unmount };
+  return { session, saveFile, renderAudio, goHome, unmount };
 }
 
 /** Choose an item of the menu bar. */
@@ -793,5 +795,65 @@ describe("chords and scales", () => {
     act(() => session.selectTrack("lead"));
     fireEvent.change(type(), { target: { value: "" } });
     expect(session.getSong()).toEqual(TWO_TRACKS);
+  });
+});
+
+describe("Export audio", () => {
+  const TITLE = "Export audio";
+  const choices = () => within(dialog(TITLE)).getAllByRole<HTMLInputElement>("radio");
+  const labels = () => choices().map((choice) => choice.labels![0]!.textContent);
+
+  test("gives a WAV file of the whole song with its title", async () => {
+    const { saveFile, renderAudio } = setUp();
+    chooseMenu("File", "Export audio...");
+    // 16 bars of 4 beats, 110 beats per minute.
+    expect(labels()).toEqual(["Whole song (bars 1 to 16, 0:35)", "Visible bars (bars 1 to 8, 0:17)"]);
+    fireEvent.click(dialogButton(TITLE, "Export"));
+    expect(dialogButton(TITLE, "Export").disabled).toBe(true);
+    await waitFor(expectNoDialog);
+    expect(renderAudio.mock.calls[0]!.slice(0, 2)).toEqual([TWO_TRACKS, { from: 0, to: 16 }]);
+    expect(saveFile.mock.calls.map(([name]) => name)).toEqual(["Demo.wav"]);
+  });
+
+  test("can export only the loop", async () => {
+    const { session, renderAudio } = setUp();
+    act(() => session.setLoop({ from: 3, to: 4 }));
+    chooseMenu("File", "Export audio...");
+    expect(labels()[2]).toBe("Loop (bar 4, 0:02)");
+    fireEvent.click(choices()[2]!);
+    fireEvent.click(dialogButton(TITLE, "Export"));
+    await waitFor(expectNoDialog);
+    expect(renderAudio.mock.calls[0]![1]).toEqual({ from: 3, to: 4 });
+  });
+
+  test("tells the user when nothing can be heard, and stays open", async () => {
+    const { saveFile, renderAudio } = setUp();
+    renderAudio.mockResolvedValue(null);
+    chooseMenu("File", "Export audio...");
+    fireEvent.click(dialogButton(TITLE, "Export"));
+    await screen.findByText("There is nothing to hear in these bars.");
+    expect(dialogButton(TITLE, "Export").disabled).toBe(false);
+    expect(saveFile).not.toHaveBeenCalled();
+  });
+
+  test("shows the progress", async () => {
+    const { renderAudio } = setUp();
+    renderAudio.mockImplementation((_song, _bars, onProgress) => {
+      onProgress(0.426);
+      return new Promise(() => {});
+    });
+    chooseMenu("File", "Export audio...");
+    fireEvent.click(dialogButton(TITLE, "Export"));
+    await screen.findByText("Making the file... 42%");
+  });
+
+  test("Cancel during the work gives no file", async () => {
+    const { saveFile } = setUp();
+    chooseMenu("File", "Export audio...");
+    fireEvent.click(dialogButton(TITLE, "Export"));
+    fireEvent.click(dialogButton(TITLE, "Cancel"));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 80)));
+    expectNoDialog();
+    expect(saveFile).not.toHaveBeenCalled();
   });
 });

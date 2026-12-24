@@ -20,6 +20,7 @@ export interface ActionHost {
   newSong(): void;
   openSong(): void;
   saveSong(): void;
+  exportAudio(): void;
   importInstruments(): void;
   newInstrument(target: InstrumentTarget): void;
   /** Let the user add a track, with a menu at a place in pixels of the window. */
@@ -84,6 +85,7 @@ function fileItems(host: ActionHost): MenuItem[] {
     { label: "New song", run: () => host.newSong() },
     { label: "Open...", shortcut: "Ctrl+O", run: () => host.openSong() },
     { label: "Save", shortcut: "Ctrl+S", run: () => host.saveSong() },
+    { label: "Export audio...", run: () => host.exportAudio() },
     "separator",
     { label: "Import instruments...", run: () => host.importInstruments() },
     "separator",
