@@ -4,7 +4,7 @@ import { PRESETS } from "../../src/instruments/catalogue.ts";
 import { changeControls, createInstrument } from "../../src/instruments/instrument.ts";
 import { createSong } from "../../src/song/commands.ts";
 import { parseSong, serialiseSong } from "../../src/song/file.ts";
-import { SongError, type Song, type SongNote, type Track } from "../../src/song/model.ts";
+import { SongError, type Song, type MelodyTrack, type SongNote } from "../../src/song/model.ts";
 import { deepFreeze, expectValidSong } from "./songRules.ts";
 
 /** Ticks in one bar of 4 beats. */
@@ -40,7 +40,7 @@ function makeRichSong(): Song {
     length,
     velocity: 0.7,
   });
-  const track = (id: string, instrumentId: string, changes: Partial<Track> = {}): Track => ({
+  const track = (id: string, instrumentId: string, changes: Partial<MelodyTrack> = {}): MelodyTrack => ({
     id,
     instrumentId,
     volume: 0.8,
@@ -50,7 +50,7 @@ function makeRichSong(): Song {
     ...changes,
   });
   const song: Song = {
-    version: 2,
+    version: 3,
     title: 'Fête "1"\n♫',
     tempo: 97.5,
     beatsPerBar: 4,
@@ -113,7 +113,7 @@ function makeRichSong(): Song {
  */
 function asVersion1(song: Song): Loose {
   const { instruments, tracks, ...rest } = song;
-  const oldTracks = tracks.map(({ instrumentId, ...track }) => ({
+  const oldTracks = (tracks as MelodyTrack[]).map(({ instrumentId, ...track }) => ({
     ...track,
     instrument: { ...byId(instruments, instrumentId), id: track.id },
   }));
@@ -134,7 +134,7 @@ const RICH_1_READ: Song = deepFreeze({
     createInstrument("drums", PRESETS[2]!.id),
     { ...createInstrument("spare", PRESET), name: `${PRESETS[0]!.name} 2` },
   ],
-  tracks: RICH.tracks.map((track) => ({ ...track, instrumentId: track.id })),
+  tracks: (RICH.tracks as MelodyTrack[]).map((track) => ({ ...track, instrumentId: track.id })),
 });
 
 /** Copy a song, change the copy, and write it as JSON. */
@@ -354,7 +354,7 @@ describe("parseSong refuses a wrong value, null and an absent field", () => {
   ];
   // The settings use the empty song, where no note or section can be the cause.
   const fields: [path: string, song: object, wrong: unknown[]][] = [
-    ["version", EMPTY, [0, 3, 1.5, "1", "2"]],
+    ["version", EMPTY, [0, 4, 1.5, "1", "2"]],
     ["title", EMPTY, [5]],
     ["tempo", EMPTY, [39.9, 240.1, "120"]],
     ["beatsPerBar", EMPTY, [1, 5, 2.5, "4"]],

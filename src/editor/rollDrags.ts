@@ -3,8 +3,9 @@
 // An edit always calculates its commands from the song at the press. So the parent can
 // replace the previous step of the gesture, and rounding errors do not add up.
 
-import type { SongCommand } from "../song/commands.ts";
-import { barTicks } from "../song/query.ts";
+import type { NewNote, SongCommand } from "../song/commands.ts";
+import type { Song } from "../song/model.ts";
+import { barTicks, flattenSong, placementAt, songTicks } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 import { drawNote, moveNotes, resizeNotes } from "./edits.ts";
 import type { NoteRef, RollArea } from "./edits.ts";
@@ -64,6 +65,53 @@ export function createDrawDrag(
     return [drawNote({ id, trackId, pitch, start, end, grid, velocity: DRAWN_VELOCITY })];
   };
   return { drag: createEditDrag(base, newId(), { id, pitch }, commandsAt), start };
+}
+
+/** Length of a hit on a drum track in ticks. A drum sounds to its end after a short note. */
+const HIT_LENGTH = 6;
+
+/** Make the drag that puts a hit on each grid step of one row, for a drum track. */
+export function createPaintDrag(
+  settings: RollSettings,
+  base: DragBase,
+  { tick, pitch }: RollPoint,
+): { drag: EditDrag; start: number } {
+  const { song, trackId, range, newId } = settings;
+  const grid = GRIDS[settings.grid];
+  const start = snapTick(Math.min(tick, range.to * barTicks(song) - 1), grid, "floor");
+  const taken = new Set(
+    flattenSong(song)
+      .filter((note) => note.trackId === trackId && note.pitch === pitch)
+      .map((note) => note.start),
+  );
+  // Each step keeps its id, so that the same hits give the same commands.
+  const ids = new Map([[start, newId()]]);
+  const idAt = (step: number) => {
+    const id = ids.get(step) ?? newId();
+    ids.set(step, id);
+    return id;
+  };
+
+  const commandsAt = (point: RollPoint): SongCommand[] => {
+    const end = snapTick(Math.min(songTicks(song) - 1, Math.max(0, point.tick)), grid, "floor");
+    // Two steps in linked copies can be the same stored note.
+    const homes = new Set<string>();
+    const notes: NewNote[] = [];
+    for (let step = Math.min(start, end); step <= Math.max(start, end); step += grid) {
+      const home = homeOf(song, trackId, step);
+      if (taken.has(step) || homes.has(home)) continue;
+      homes.add(home);
+      notes.push({ id: idAt(step), pitch, start: step, length: HIT_LENGTH, velocity: DRAWN_VELOCITY });
+    }
+    return notes.length > 0 ? [{ type: "addNotes", trackId, notes }] : [];
+  };
+  return { drag: createEditDrag(base, newId(), { id: idAt(start), pitch }, commandsAt), start };
+}
+
+/** Name the place where the song stores a note at a tick. */
+function homeOf(song: Song, trackId: string, tick: number): string {
+  const placement = placementAt(song, trackId, tick);
+  return placement ? `${placement.sectionId} ${tick - placement.bar * barTicks(song)}` : `${tick}`;
 }
 
 /** Make the drag that moves or resizes notes, for a press on one of them. */

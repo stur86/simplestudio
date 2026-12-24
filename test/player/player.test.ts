@@ -188,7 +188,7 @@ describe("schedule", () => {
     expect(engine.notes).toHaveLength(1);
     const [record] = engine.notes;
     expect(record!.note).toEqual({ pitch: 60, velocity: 0.7 });
-    expect(record!.patch).toEqual(trackPatch(song, song.tracks[0]!));
+    expect(record!.patch).toEqual(trackPatch(song, song.tracks[0]!, 60));
     expectTimes([record!.start, record!.released], [timeOf(31), timeOf(48)]);
   });
 
@@ -263,12 +263,12 @@ describe("changes of the song during playback", () => {
 
   test("a new instrument applies to the next note", () => {
     const { store, run, given } = playOneSecond(makeSong(addNotes(note(60, 0), note(61, 72))));
-    const before = trackPatch(store.getSong(), store.getSong().tracks[0]!);
+    const before = trackPatch(store.getSong(), store.getSong().tracks[0]!, 60);
     const instrument = createInstrument("lead", PRESETS[1]!.id);
     store.dispatch({ type: "updateInstrument", instrument });
     run(1);
     expect(given(60)[0]!.patch).toEqual(before);
-    expect(given(61)[0]!.patch).toEqual(trackPatch(store.getSong(), store.getSong().tracks[0]!));
+    expect(given(61)[0]!.patch).toEqual(trackPatch(store.getSong(), store.getSong().tracks[0]!, 60));
     expect(given(61)[0]!.patch).not.toEqual(before);
   });
 
@@ -517,7 +517,7 @@ describe("stop", () => {
     const context = setUp(BUSY_SONG);
     const { player, engine, run, pitches } = context;
     const stopAll = spyOn(engine, "stopAll");
-    engine.play(trackPatch(BUSY_SONG, BUSY_SONG.tracks[0]!), { pitch: 100, velocity: 1 });
+    engine.play(trackPatch(BUSY_SONG, BUSY_SONG.tracks[0]!, 100), { pitch: 100, velocity: 1 });
     player.play();
     run(1);
     player.stop();

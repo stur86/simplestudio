@@ -52,11 +52,9 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     onDialog: setDialog,
   });
 
-  /** Let the user choose an instrument for a new track. */
+  /** Let the user choose an instrument for a new track, or a drum track. */
   function addTrack(position = positionBelow(barRef.current)): void {
-    // Without instruments, the menu would have only one useful item.
-    if (session.getSong().instruments.length === 0) newInstrument({ kind: "new-track" });
-    else setDialog({ kind: "add-track", position });
+    setDialog({ kind: "add-track", position });
   }
 
   /** Let the user choose the sound of a new instrument. */

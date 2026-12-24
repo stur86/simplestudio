@@ -10,7 +10,7 @@ import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
 import { HelpDialog } from "./HelpDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
-import { addImported, addNewInstrument, addTrackWith, changeSound } from "./instrumentEdits.ts";
+import { addDrumTrack, addImported, addNewInstrument, addTrackWith, changeSound } from "./instrumentEdits.ts";
 import { MessageDialog } from "./MessageDialog.tsx";
 import { RenameDialog } from "./RenameDialog.tsx";
 import { SoundDialog } from "./SoundDialog.tsx";
@@ -107,17 +107,19 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
   }
 }
 
-/** Make an item for each instrument that a new track can use, and one for a new instrument. */
+/** Make the items for the kinds of new tracks. */
 function addTrackItems(session: Session, onOpen: (dialog: OpenDialog) => void): MenuItem[] {
+  const instruments = session.getSong().instruments.map(({ id, name }) => ({
+    label: name,
+    run: () => addTrackWith(session, id),
+  }));
   return [
-    ...session.getSong().instruments.map(({ id, name }) => ({
-      label: name,
-      run: () => addTrackWith(session, id),
-    })),
-    "separator",
+    ...instruments,
+    ...(instruments.length > 0 ? (["separator"] as const) : []),
     {
       label: "New instrument...",
       run: () => onOpen({ kind: "new-instrument", target: { kind: "new-track" } }),
     },
+    { label: "Drum track", run: () => addDrumTrack(session) },
   ];
 }

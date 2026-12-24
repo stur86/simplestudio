@@ -11,6 +11,7 @@ import { useSession } from "../session/useSession.ts";
 import { uniqueName } from "../song/instrumentNames.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
+import { instrumentIdsOf } from "../song/query.ts";
 import { CommitField } from "../ui/CommitField.tsx";
 
 /** Properties of `InstrumentsTab`. */
@@ -168,7 +169,7 @@ function InstrumentEditor(props: InstrumentEditorProps): JSX.Element {
 
 /** Count the tracks that use an instrument. */
 function countTracks(song: Song, { id }: Instrument): number {
-  return song.tracks.filter(({ instrumentId }) => instrumentId === id).length;
+  return song.tracks.filter((track) => instrumentIdsOf(track).includes(id)).length;
 }
 
 /** Tell how many tracks use an instrument. */

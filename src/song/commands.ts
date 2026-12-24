@@ -7,7 +7,8 @@
 import type { Instrument } from "../instruments/model.ts";
 import { invalidData } from "./checks.ts";
 import { addInstrument, removeInstrument, updateInstrument } from "./instrumentCommands.ts";
-import type { BeatsPerBar, Song } from "./model.ts";
+import { addDrumRow, removeDrumRow, setDrumRow } from "./drumCommands.ts";
+import type { BeatsPerBar, DrumRow, Song } from "./model.ts";
 import { addNotes, removeNotes, updateNotes } from "./noteCommands.ts";
 import {
   createSection,
@@ -19,7 +20,14 @@ import {
   renameSection,
 } from "./sectionCommands.ts";
 import { setBars, setBeatsPerBar, setTempo, setTitle } from "./songCommands.ts";
-import { addTrack, moveTrack, removeTrack, setMix, setTrackInstrument } from "./trackCommands.ts";
+import {
+  addDrumTrack,
+  addTrack,
+  moveTrack,
+  removeTrack,
+  setMix,
+  setTrackInstrument,
+} from "./trackCommands.ts";
 
 /** Settings of a new song. */
 export interface SongOptions {
@@ -68,6 +76,14 @@ export type SongCommand =
   /** Only for an instrument that no track uses. */
   | { type: "removeInstrument"; instrumentId: string }
   | { type: "addTrack"; trackId: string; instrumentId: string }
+  /** The rows go from the lowest one up. */
+  | { type: "addDrumTrack"; trackId: string; rows: DrumRow[] }
+  /** Adds a row at the top. */
+  | { type: "addDrumRow"; trackId: string; row: DrumRow }
+  /** `row` is the index from the lowest row up. */
+  | { type: "setDrumRow"; trackId: string; row: number; instrumentId?: string; pitch?: number }
+  /** Also removes the notes of the row. */
+  | { type: "removeDrumRow"; trackId: string; row: number }
   | { type: "removeTrack"; trackId: string }
   /** `toIndex` is the index after the move. */
   | { type: "moveTrack"; trackId: string; toIndex: number }
@@ -106,7 +122,7 @@ export type SongCommand =
 export function createSong(options: SongOptions = {}): Song {
   const { title = "Untitled", bars = 16, beatsPerBar = 4, tempo = 110 } = options;
   const empty: Song = {
-    version: 2,
+    version: 3,
     title: "",
     tempo: 110,
     beatsPerBar: 4,
@@ -144,6 +160,14 @@ export function applyCommand(song: Song, command: SongCommand): Song {
       return removeInstrument(song, command.instrumentId);
     case "addTrack":
       return addTrack(song, command.trackId, command.instrumentId);
+    case "addDrumTrack":
+      return addDrumTrack(song, command.trackId, command.rows);
+    case "addDrumRow":
+      return addDrumRow(song, command.trackId, command.row);
+    case "setDrumRow":
+      return setDrumRow(song, command.trackId, command.row, command);
+    case "removeDrumRow":
+      return removeDrumRow(song, command.trackId, command.row);
     case "removeTrack":
       return removeTrack(song, command.trackId);
     case "moveTrack":

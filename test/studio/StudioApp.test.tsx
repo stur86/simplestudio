@@ -478,7 +478,7 @@ describe("Add track", () => {
   test("the menu has the instruments, a separator and a new instrument", () => {
     setUp();
     chooseMenu("Track", "Add track...");
-    expect(menuTexts("Add track")).toEqual(["Kick", "Snare", "-", "New instrument..."]);
+    expect(menuTexts("Add track")).toEqual(["Kick", "Snare", "-", "New instrument...", "Drum track"]);
   });
 
   test("a choice adds a track with that instrument and selects it", () => {
@@ -516,15 +516,134 @@ describe("Add track", () => {
     }
   });
 
-  test("in a song without instruments the sound dialog opens at once", () => {
+  test("in a song without instruments the menu has the other two items", () => {
     const { session } = setUp(EMPTY);
     chooseMenu("Track", "Add track...");
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(menuTexts("Add track")).toEqual(["New instrument...", "Drum track"]);
+    chooseItem("Add track", "New instrument...");
     useSound("New instrument", "Tom");
     const { tracks, instruments } = session.getSong();
     expect(names(session)).toEqual(["Tom"]);
     expect(tracks.map(({ instrumentId }) => instrumentId)).toEqual([instruments[0]!.id]);
     expectOneUndoStep(session, EMPTY);
+  });
+
+  test("a drum track gets four drums, and uses the instruments that are there", () => {
+    const { session } = setUp();
+    chooseMenu("Track", "Add track...");
+    chooseItem("Add track", "Drum track");
+    const { tracks, instruments } = session.getSong();
+    expect(names(session)).toEqual(["Kick", "Snare", "Closed Hat", "Open Hat"]);
+    const ids = instruments.map(({ id }) => id);
+    expect(tracks[2]!.rows).toEqual([
+      { instrumentId: "lead", pitch: 36 },
+      { instrumentId: "back", pitch: 38 },
+      { instrumentId: ids[2]!, pitch: 42 },
+      { instrumentId: ids[3]!, pitch: 46 },
+    ]);
+    expect(session.getState().trackId).toBe(tracks[2]!.id);
+    expectOneUndoStep(session, TWO_TRACKS);
+  });
+});
+
+describe("a drum track", () => {
+  /** Two drums: "Kick" in row 0 and "Snare" in row 1. The other track is "lead". */
+  const WITH_DRUMS = songOf(...trackWith("lead", "kick"), instrument("snare", "snare"), {
+    type: "addDrumTrack",
+    trackId: "drums",
+    rows: [
+      { instrumentId: "lead", pitch: 36 },
+      { instrumentId: "snare", pitch: 38 },
+    ],
+  });
+  const rowsOf = (session: Session) => session.getSong().tracks[1]!.rows!;
+
+  /** Show the song with the drum track open. */
+  function openDrums(song = WITH_DRUMS) {
+    const { session } = setUp(song);
+    act(() => session.selectTrack("drums"));
+    return session;
+  }
+
+  /** The list of drums of the open track. */
+  const drums = () => within(screen.getByRole("group", { name: "Drums" }));
+
+  function choose(name: string, label: string): void {
+    const field = drums().getByRole<HTMLSelectElement>("combobox", { name });
+    const selectedIndex = [...field.options].findIndex(({ text }) => text === label);
+    fireEvent.change(field, { target: { selectedIndex } });
+  }
+
+  test("shows its drums from the top row down, only when it is open", () => {
+    const session = openDrums();
+    const removeButtons = drums().getAllByRole("button");
+    expect(removeButtons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Remove Snare",
+      "Remove Kick",
+    ]);
+    act(() => session.selectTrack("lead"));
+    expect(screen.queryByRole("group", { name: "Drums" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Instrument of track 2" })).toBeNull();
+  });
+
+  test("another instrument also gives its own note", () => {
+    const session = openDrums();
+    choose("Instrument of row 1", "Snare");
+    expect(rowsOf(session)[0]).toEqual({ instrumentId: "snare", pitch: 38 });
+    expectOneUndoStep(session, WITH_DRUMS);
+  });
+
+  test("the note of a drum can change", () => {
+    const session = openDrums();
+    choose("Note of Snare", "C4");
+    expect(rowsOf(session)[1]).toEqual({ instrumentId: "snare", pitch: 60 });
+    expectOneUndoStep(session, WITH_DRUMS);
+  });
+
+  test("a drum can be added and removed, but one always stays", () => {
+    const session = openDrums();
+    choose("Add a drum", "Kick");
+    expect(rowsOf(session)[2]).toEqual({ instrumentId: "lead", pitch: 36 });
+    fireEvent.click(drums().getByRole("button", { name: "Remove Snare" }));
+    expect(rowsOf(session).map(({ instrumentId }) => instrumentId)).toEqual(["lead", "lead"]);
+    fireEvent.click(drums().getAllByRole("button", { name: "Remove Kick" })[0]!);
+    expect(drums().getByRole<HTMLButtonElement>("button", { name: "Remove Kick" }).disabled).toBe(true);
+  });
+
+  test("a new instrument goes to a row, or makes a new one, in one undo step", () => {
+    const session = openDrums();
+    choose("Instrument of row 2", "New instrument...");
+    useSound("New instrument", "Tom");
+    const added = session.getSong().instruments[2]!;
+    expect(rowsOf(session)[1]!.instrumentId).toBe(added.id);
+    expectOneUndoStep(session, WITH_DRUMS);
+
+    choose("Add a drum", "New instrument...");
+    useSound("New instrument", "Tom");
+    expect(rowsOf(session)[2]!.instrumentId).toBe(session.getSong().instruments[2]!.id);
+    expectOneUndoStep(session, WITH_DRUMS);
+  });
+
+  test("Edit instrument opens the instrument of the row", () => {
+    const session = openDrums();
+    choose("Instrument of row 2", "Edit instrument...");
+    expect(session.getState().instrumentId).toBe("snare");
+    expect(screen.getByRole("tab", { name: "Instruments" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("notes do not go between a drum track and another track", () => {
+    const hit = { id: "h", pitch: 1, start: 0, length: 6, velocity: 0.8 };
+    const song = applyCommand(WITH_DRUMS, { type: "addNotes", trackId: "drums", notes: [hit] });
+    const session = openDrums(song);
+    pressKey("a", { ctrlKey: true });
+    pressKey("c", { ctrlKey: true });
+    act(() => session.selectTrack("lead"));
+    pressKey("v", { ctrlKey: true });
+    expect(session.getSong()).toBe(song);
+    expect(session.getState().message?.isError).toBe(true);
+    act(() => session.selectTrack("drums"));
+    pressKey("v", { ctrlKey: true });
+    expect(session.getSong().tracks[1]!.notes).toHaveLength(2);
   });
 });
 

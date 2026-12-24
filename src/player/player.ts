@@ -5,7 +5,7 @@ import type { Engine, NoteHandle } from "../engine/engine.ts";
 import { CONTROL_LIMITS } from "../instruments/model.ts";
 import { TICKS_PER_BEAT } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
-import { songTicks } from "../song/query.ts";
+import { songTicks, soundOfNote } from "../song/query.ts";
 import type { SongStore } from "../song/store.ts";
 import { dueNotes, trackPatch } from "./timing.ts";
 
@@ -208,10 +208,11 @@ export function createPlayer(options: PlayerOptions): Player {
     for (const note of dueNotes(song, from, segment.endTick)) {
       const track = song.tracks.find(({ id }) => id === note.trackId);
       if (!track) continue;
-      const { pitch, velocity, start, length } = note;
+      const { velocity, start, length } = note;
+      const { pitch } = soundOfNote(song, track, note.pitch);
       // After a late timer, the time can be in the past.
       const startTime = Math.max(timeAt(segment, start), now);
-      const handle = engine.play(trackPatch(song, track), { pitch, velocity }, startTime);
+      const handle = engine.play(trackPatch(song, track, note.pitch), { pitch, velocity }, startTime);
       voices.push({ handle, startTime, endTick: start + length, releaseTime: null });
     }
   }

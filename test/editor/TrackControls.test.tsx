@@ -5,7 +5,7 @@ import { trackColor } from "../../src/editor/colors.ts";
 import { TrackControls, type TrackControlsProps } from "../../src/editor/TrackControls.tsx";
 import { createInstrument } from "../../src/instruments/instrument.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
-import type { Track } from "../../src/song/model.ts";
+import type { MelodyTrack } from "../../src/song/model.ts";
 
 afterEach(cleanup);
 
@@ -23,10 +23,10 @@ const COMMANDS: SongCommand[] = [
   { type: "addTrack", trackId: "second", instrumentId: "i-piano" },
 ];
 const SONG = COMMANDS.reduce(applyCommand, createSong());
-const TRACK: Track = SONG.tracks[1]!;
+const TRACK = SONG.tracks[1] as MelodyTrack;
 
 /** Render the controls of track 2, with changes of the track, and record all calls. */
-function setUp(trackChanges: Partial<Track> = {}, selected = false) {
+function setUp(trackChanges: Partial<MelodyTrack> = {}, selected = false) {
   const track = { ...TRACK, ...trackChanges };
   const song = { ...SONG, tracks: [SONG.tracks[0]!, track] };
   const calls = {

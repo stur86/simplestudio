@@ -55,7 +55,7 @@ function isIntegerIn(value: number, min: number, max: number): boolean {
 function settingProblems(song: Song): string[] {
   const { bars, instruments, tempo, tracks } = SONG_LIMITS;
   return failed([
-    [song.version === 2, "the version is not 2"],
+    [song.version === 3, "the version is not 3"],
     [typeof song.title === "string", "the title is not a string"],
     [isNumberIn(song.tempo, tempo.min, tempo.max), `tempo ${song.tempo}`],
     [[2, 3, 4].includes(song.beatsPerBar), `beatsPerBar ${song.beatsPerBar}`],
@@ -92,6 +92,7 @@ function instrumentProblems(song: Song): string[] {
 }
 
 function trackProblems(song: Song): string[] {
+  const { drumRows } = SONG_LIMITS;
   const barTicks = song.beatsPerBar * TICKS_PER_BEAT;
   return song.tracks.flatMap((track) => {
     const where = `track ${track.id}`;
@@ -106,8 +107,22 @@ function trackProblems(song: Song): string[] {
     return [
       ...failed([
         [
-          song.instruments.some(({ id }) => id === track.instrumentId),
-          `${where}: unknown instrument ${track.instrumentId}`,
+          (track.rows ?? [track]).every((user) =>
+            song.instruments.some(({ id }) => id === user.instrumentId),
+          ),
+          `${where}: unknown instrument`,
+        ],
+        [
+          !track.rows || isIntegerIn(track.rows.length, drumRows.min, drumRows.max),
+          `${where}: ${track.rows?.length} rows`,
+        ],
+        [
+          (track.rows ?? []).every(({ pitch }) => isIntegerIn(pitch, 0, 127)),
+          `${where}: a row has a wrong pitch`,
+        ],
+        [
+          !track.rows || track.notes.every(({ pitch }) => pitch < track.rows.length),
+          `${where}: a hit has no row`,
         ],
         [isNumberIn(track.volume, 0, 1), `${where}: volume ${track.volume}`],
         [typeof track.muted === "boolean", `${where}: muted is not a boolean`],

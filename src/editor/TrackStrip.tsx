@@ -6,7 +6,7 @@ import type { Song } from "../song/model.ts";
 import type { BarRange } from "./geometry.ts";
 import { NoteBlocks } from "./NoteBlocks.tsx";
 import { SectionFrames } from "./SectionFrames.tsx";
-import { cssVariables, notesOfTrack, trackLook } from "./trackView.ts";
+import { cssVariables, drumRows, notesOfTrack, trackLook } from "./trackView.ts";
 import type { PitchWindow } from "./trackView.ts";
 
 /** A strip shows at least an octave, so that a track with one pitch has thin notes. */
@@ -29,7 +29,10 @@ export function TrackStrip(props: TrackStripProps): JSX.Element {
   // It keeps its identity while the song does, so that a moving playhead does not
   // render the notes again.
   const notes = useMemo(() => notesOfTrack(song, trackId), [song, trackId]);
-  const { low, high } = useMemo(() => fittedPitches(notes), [notes]);
+  const { low, high } = useMemo(
+    () => drumRows(song, trackId) ?? fittedPitches(notes),
+    [song, trackId, notes],
+  );
   // The style sheet sets the height of the strip, so the rows are parts of it.
   const rowHeight = 100 / (high - low + 1);
 

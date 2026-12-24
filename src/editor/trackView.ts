@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import { getPreset } from "../instruments/catalogue.ts";
 import type { Song } from "../song/model.ts";
-import { barTicks, flattenSong, instrumentOf } from "../song/query.ts";
+import { barTicks, flattenSong, highestPitch, instrumentOf } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 import { trackColor } from "./colors.ts";
 import { tickToFraction } from "./geometry.ts";
@@ -35,9 +35,16 @@ export function trackLook(song: Song, trackId: string): { name: string; color: s
   return track ? { name: trackName(song, track), color: trackColor(song, track) } : { name: "", color: "" };
 }
 
+/** Give the rows of a drum track; null for a track that shows the pitches of its notes. */
+export function drumRows(song: Song, trackId: string): PitchWindow | null {
+  const track = song.tracks.find(({ id }) => id === trackId);
+  return track?.rows ? { low: 0, high: highestPitch(track) } : null;
+}
+
 /** Give a pitch that suits the instrument of a track, so that a bass opens at low notes. */
 export function examplePitch(song: Song, trackId: string): number {
   const track = song.tracks.find(({ id }) => id === trackId);
+  if (track?.rows) return (track.rows.length - 1) / 2;
   return track ? getPreset(instrumentOf(song, track).presetId).auditionPitch : MIDDLE_C;
 }
 

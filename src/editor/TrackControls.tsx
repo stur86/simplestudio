@@ -1,10 +1,13 @@
 // The instrument and the mix of one track, at the left of its notes.
 
-import type { ChangeEvent, JSX, MouseEvent as ReactMouseEvent } from "react";
+import type { JSX, MouseEvent as ReactMouseEvent } from "react";
 import type { SongCommand } from "../song/commands.ts";
-import type { Song, Track } from "../song/model.ts";
+import type { InstrumentTarget } from "../session/actions.ts";
+import type { MelodyTrack, Song, Track } from "../song/model.ts";
 import { Slider } from "../ui/Slider.tsx";
 import { trackColor } from "./colors.ts";
+import { DrumControls } from "./DrumControls.tsx";
+import { InstrumentSelect } from "./InstrumentSelect.tsx";
 import { trackName } from "./labels.ts";
 import { cssVariables } from "./trackView.ts";
 
@@ -16,15 +19,15 @@ export interface TrackControlsProps {
   selected: boolean;
   onSelect: () => void;
   onCommand: (command: SongCommand) => void;
-  /** Open the instrument of this track. */
-  onEditInstrument: () => void;
-  /** Make a new instrument for this track. */
-  onNewInstrument: () => void;
+  /** Open an instrument of this track. */
+  onEditInstrument: (instrumentId: string) => void;
+  /** Make a new instrument for this track, or for one of its rows. */
+  onNewInstrument: (target: InstrumentTarget) => void;
   /** Open the menu of the track, at a place in pixels of the window. */
   onMenu: (position: { x: number; y: number }) => void;
 }
 
-/** Let the user choose the instrument and the mix of one track. */
+/** Let the user choose the sounds and the mix of one track. */
 export function TrackControls(props: TrackControlsProps): JSX.Element {
   const { song, track, selected, onSelect, onMenu } = props;
 
@@ -50,47 +53,34 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
       onFocus={selectTrack}
       onContextMenu={handleContextMenu}
     >
-      <InstrumentSelect {...props} />
+      {track.rows ? (
+        <span className="ss-track-controls-name">{trackName(song, track)}</span>
+      ) : (
+        <TrackInstrument {...props} track={track} />
+      )}
       <MixControls {...props} />
+      {selected && track.rows && <DrumControls {...props} track={track} />}
       {selected && <DeleteButton {...props} />}
     </div>
   );
 }
 
-/** Show the instruments of the song, and the entries that edit and make one. */
-function InstrumentSelect(props: TrackControlsProps): JSX.Element {
+/** Show the instruments of the song for a track that has one instrument. */
+function TrackInstrument(props: TrackControlsProps & { track: MelodyTrack }): JSX.Element {
   const { song, track, onCommand, onEditInstrument, onNewInstrument } = props;
-  const { instruments } = song;
-
-  /** Do what the chosen entry says. React then shows the instrument of the track again. */
-  function handleChange(event: ChangeEvent<HTMLSelectElement>): void {
-    // The index, because an id from a file can be equal to the value of another entry.
-    const index = event.currentTarget.selectedIndex;
-    const chosen = instruments[index];
-    if (chosen) {
-      onCommand({ type: "setTrackInstrument", trackId: track.id, instrumentId: chosen.id });
-    } else if (index === instruments.length) {
-      onEditInstrument();
-    } else {
-      onNewInstrument();
-    }
-  }
-
+  const { id: trackId, instrumentId } = track;
   return (
-    <select
+    <InstrumentSelect
+      song={song}
       className="ss-track-controls-instrument"
-      aria-label={`Instrument of track ${trackNumber(song, track)}`}
-      value={track.instrumentId}
-      onChange={handleChange}
-    >
-      {instruments.map(({ id, name }) => (
-        <option key={id} value={id}>
-          {name}
-        </option>
-      ))}
-      <option value="edit-instrument">Edit instrument...</option>
-      <option value="new-instrument">New instrument...</option>
-    </select>
+      label={`Instrument of track ${trackNumber(song, track)}`}
+      value={instrumentId}
+      onChoose={(chosen) =>
+        onCommand({ type: "setTrackInstrument", trackId, instrumentId: chosen.id })
+      }
+      onEdit={() => onEditInstrument(instrumentId)}
+      onNew={() => onNewInstrument({ kind: "track", trackId })}
+    />
   );
 }
 

@@ -6,12 +6,12 @@
 
 import { memo, useMemo } from "react";
 import type { JSX } from "react";
-import { noteName } from "../music/notes.ts";
 import type { Song } from "../song/model.ts";
 import { barTicks } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 import type { NoteRef } from "./edits.ts";
 import type { BarRange } from "./geometry.ts";
+import { pitchName } from "./labels.ts";
 import { cssVariables, isInRange, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
 
 /** Properties of `NoteBlocks`. */
@@ -141,5 +141,6 @@ export const GhostNotes = memo(function GhostNotes(props: GhostNotesProps): JSX.
 
 /** Name a note for assistive technology, for example "C4, bar 2". */
 function noteLabel(note: FlatNote, song: Song): string {
-  return `${noteName(note.pitch)}, bar ${Math.floor(note.start / barTicks(song)) + 1}`;
+  const track = song.tracks.find(({ id }) => id === note.trackId);
+  return `${pitchName(song, track, note.pitch)}, bar ${Math.floor(note.start / barTicks(song)) + 1}`;
 }

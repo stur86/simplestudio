@@ -16,6 +16,7 @@ export const SONG_LIMITS = {
   tempo: { min: 40, max: 240 },
   tracks: { min: 0, max: 8 },
   instruments: { min: 0, max: 64 },
+  drumRows: { min: 1, max: 16 },
 } as const;
 
 /** The number of different section colours. */
@@ -27,7 +28,7 @@ export type BeatsPerBar = 2 | 3 | 4;
 export interface SongNote {
   /** Unique in the whole song. */
   id: string;
-  /** MIDI number, integer 0..127. */
+  /** MIDI number, integer 0..127. On a drum track, the index of the row. */
   pitch: number;
   /** Ticks from the start of the song, or of the section that holds the note. */
   start: number;
@@ -37,11 +38,9 @@ export interface SongNote {
   velocity: number;
 }
 
-/** One line of music with its free notes: those that belong to no section. */
-export interface Track {
+/** What all tracks have. */
+interface TrackBase {
   id: string;
-  /** An instrument of the song. Several tracks can use the same one. */
-  instrumentId: string;
   /** 0..1. */
   volume: number;
   muted: boolean;
@@ -49,6 +48,31 @@ export interface Track {
   /** Sorted by start, pitch and id. None starts inside a placement on this track. */
   notes: SongNote[];
 }
+
+/** A track that plays all its notes with one instrument. */
+export interface MelodyTrack extends TrackBase {
+  /** An instrument of the song. Several tracks can use the same one. */
+  instrumentId: string;
+  rows?: undefined;
+}
+
+/** One sound of a drum track. */
+export interface DrumRow {
+  /** An instrument of the song. */
+  instrumentId: string;
+  /** The note that it plays: a MIDI number, integer 0..127. */
+  pitch: number;
+}
+
+/** A track with one row for each drum. */
+export interface DrumTrack extends TrackBase {
+  /** From the lowest row on the screen up; 1 to 16. The pitch of a note is an index here. */
+  rows: DrumRow[];
+  instrumentId?: undefined;
+}
+
+/** One line of music with its free notes: those that belong to no section. */
+export type Track = MelodyTrack | DrumTrack;
 
 /** The notes of a section on one track. */
 export interface SectionPart {
@@ -83,7 +107,7 @@ export interface Placement {
 
 /** A whole song. This is also the content of a saved file. */
 export interface Song {
-  version: 2;
+  version: 3;
   title: string;
   /** Beats per minute. */
   tempo: number;

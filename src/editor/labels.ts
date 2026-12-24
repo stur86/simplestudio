@@ -1,11 +1,19 @@
 // Names of parts of a song, as all editor components show them.
 
+import { noteName } from "../music/notes.ts";
 import type { Placement, Song, Track } from "../song/model.ts";
 import { instrumentOf } from "../song/query.ts";
 
-/** Give the name of a track: the name of its instrument. */
+/** Give the name of a track: the name of its instrument, or "Drums". */
 export function trackName(song: Song, track: Track): string {
-  return instrumentOf(song, track).name;
+  return track.rows ? "Drums" : instrumentOf(song, track).name;
+}
+
+/** Name a pitch of a track: a note, or the drum of a row. */
+export function pitchName(song: Song, track: Track | undefined, pitch: number): string {
+  if (!track?.rows) return noteName(pitch);
+  const row = track.rows[pitch];
+  return row ? instrumentOf(song, row).name : "";
 }
 
 /** Tell which copy of its section a placement is, for example "Section A, copy 2 of 3". */

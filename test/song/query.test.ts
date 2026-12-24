@@ -9,7 +9,7 @@ import {
   type SectionPart,
   type Song,
   type SongNote,
-  type Track,
+  type MelodyTrack,
 } from "../../src/song/model.ts";
 import {
   barTicks,
@@ -31,7 +31,7 @@ function note(id: string, start: number, pitch = 60): SongNote {
   return { id, pitch, start, length: 1, velocity: 0.5 };
 }
 
-function track(id: string, notes: SongNote[] = []): Track {
+function track(id: string, notes: SongNote[] = []): MelodyTrack {
   return { id, instrumentId: INSTRUMENT.id, volume: 1, muted: false, solo: false, notes };
 }
 
@@ -58,7 +58,7 @@ function deepFreeze<T>(value: T): T {
 
 function makeSong(changes: Partial<Song> = {}): Song {
   return deepFreeze<Song>({
-    version: 2,
+    version: 3,
     title: "Test",
     tempo: 120,
     beatsPerBar: 4,
@@ -211,12 +211,12 @@ describe("instrumentOf", () => {
   });
 
   test("gives the object in the song that the track refers to, not a copy", () => {
-    expect(instrumentOf(song, song.tracks[0]!)).toBe(song.instruments[1]!);
-    expect(instrumentOf(song, song.tracks[1]!)).toBe(song.instruments[0]!);
+    expect(instrumentOf(song, song.tracks[0] as MelodyTrack)).toBe(song.instruments[1]!);
+    expect(instrumentOf(song, song.tracks[1] as MelodyTrack)).toBe(song.instruments[0]!);
   });
 
   test("gives the same object for two tracks that share an instrument", () => {
-    expect(instrumentOf(song, song.tracks[2]!)).toBe(instrumentOf(song, song.tracks[0]!));
+    expect(instrumentOf(song, song.tracks[2] as MelodyTrack)).toBe(instrumentOf(song, song.tracks[0] as MelodyTrack));
   });
 
   test("throws not-found if the song does not have the instrument", () => {

@@ -4,11 +4,8 @@
 import type { NoteChange, SongCommand } from "../song/commands.ts";
 import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
-import { flattenSong, songTicks } from "../song/query.ts";
+import { flattenSong, highestPitch, songTicks } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
-
-/** The highest MIDI pitch. The lowest is 0. */
-const HIGHEST_PITCH = 127;
 
 /** One note at the place where the user touched it. */
 export interface NoteRef {
@@ -64,7 +61,7 @@ export function moveNotes(
   if (notes.length === 0) return [];
 
   const ticks = limitShift(by.ticks, notes.map(({ start }) => start), songTicks(song) - 1);
-  const pitch = limitShift(by.pitch, notes.map((note) => note.pitch), HIGHEST_PITCH);
+  const pitch = limitShift(by.pitch, notes.map((note) => note.pitch), highestPitchFor(song, notes));
   if (ticks === 0 && pitch === 0) return [];
 
   return updateCommand(
@@ -139,6 +136,12 @@ function findNotes(song: Song, refs: NoteRef[]): FlatNote[] {
     return note;
   });
   return firstOfEachNote(notes);
+}
+
+/** Give the highest pitch that all these notes can have on their tracks. */
+function highestPitchFor(song: Song, notes: FlatNote[]): number {
+  const trackIds = new Set(notes.map(({ trackId }) => trackId));
+  return Math.min(...song.tracks.filter(({ id }) => trackIds.has(id)).map(highestPitch));
 }
 
 /** Limit a shift so that all values, moved together, stay in 0..max. */

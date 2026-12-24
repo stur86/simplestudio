@@ -2,7 +2,8 @@
 
 import { checkFlag, checkInteger, checkNewId, checkNumber, findById, invalidData } from "./checks.ts";
 import { SONG_LIMITS } from "./model.ts";
-import type { Section, Song, Track } from "./model.ts";
+import type { DrumRow, MelodyTrack, Section, Song, Track } from "./model.ts";
+import { checkedRow, checkRowCount } from "./drumCommands.ts";
 import { mapShared } from "./noteLists.ts";
 
 /** Volume of a new track. */
@@ -10,19 +11,18 @@ const DEFAULT_VOLUME = 0.8;
 
 /** Add an empty track at the end. It uses an instrument of the song. */
 export function addTrack(song: Song, trackId: string, instrumentId: string): Song {
-  checkNewId(song.tracks, trackId, "track");
-  const { max } = SONG_LIMITS.tracks;
-  if (song.tracks.length >= max) throw invalidData(`A song can have at most ${max} tracks.`);
   findById(song.instruments, instrumentId, "instrument");
-  const track: Track = {
-    id: trackId,
-    instrumentId,
-    volume: DEFAULT_VOLUME,
-    muted: false,
-    solo: false,
-    notes: [],
-  };
-  return { ...song, tracks: [...song.tracks, track] };
+  const track: MelodyTrack = { ...emptyTrack(trackId), instrumentId };
+  return withNewTrack(song, track);
+}
+
+/** Add an empty drum track at the end. */
+export function addDrumTrack(song: Song, trackId: string, rows: readonly DrumRow[]): Song {
+  checkRowCount(rows.length);
+  return withNewTrack(song, {
+    ...emptyTrack(trackId),
+    rows: rows.map((row) => checkedRow(song, row)),
+  });
 }
 
 /** Remove a track with all its notes, and the sections that used only this track. */
@@ -53,6 +53,7 @@ export function moveTrack(song: Song, trackId: string, toIndex: number): Song {
 /** Let a track use another instrument of the song. */
 export function setTrackInstrument(song: Song, trackId: string, instrumentId: string): Song {
   const track = findById(song.tracks, trackId, "track");
+  if (track.rows) throw invalidData("Each row of a drum track has its own instrument.");
   findById(song.instruments, instrumentId, "instrument");
   return replaceTrack(song, { ...track, instrumentId });
 }
@@ -69,6 +70,19 @@ export function setMix(
   checkFlag(muted, "mute setting");
   checkFlag(solo, "solo setting");
   return replaceTrack(song, { ...track, volume, muted, solo });
+}
+
+/** Give the fields of a new track that do not depend on its kind. */
+function emptyTrack(id: string) {
+  return { id, volume: DEFAULT_VOLUME, muted: false, solo: false, notes: [] };
+}
+
+/** Put a new track at the end, if the song has space for it. */
+function withNewTrack(song: Song, track: Track): Song {
+  checkNewId(song.tracks, track.id, "track");
+  const { max } = SONG_LIMITS.tracks;
+  if (song.tracks.length >= max) throw invalidData(`A song can have at most ${max} tracks.`);
+  return { ...song, tracks: [...song.tracks, track] };
 }
 
 /** Put a changed track in the place of the track with the same id. */

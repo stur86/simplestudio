@@ -8,10 +8,11 @@ import { barTicks } from "../song/query.ts";
 import type { NoteRef, RollArea } from "./edits.ts";
 import { GRIDS, rollPitches } from "./geometry.ts";
 import type { BarRange, GridId } from "./geometry.ts";
-import { KeyColumn } from "./KeyColumn.tsx";
+import { DrumColumn, KeyColumn } from "./KeyColumn.tsx";
+import { pitchName } from "./labels.ts";
 import { GhostNotes, NoteBlocks } from "./NoteBlocks.tsx";
 import { SectionFrames } from "./SectionFrames.tsx";
-import { cssVariables, examplePitch, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
+import { cssVariables, drumRows, examplePitch, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
 import { useLatest } from "./useLatest.ts";
 import { useRollDrag } from "./useRollDrag.ts";
 import { useRollKeys } from "./useRollKeys.ts";
@@ -60,7 +61,11 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
   // These keep their identity while the song does, so that the memoized parts can
   // skip a render that only moves the playhead.
   const notes = useMemo(() => notesOfTrack(song, trackId), [song, trackId]);
-  const neededPitches = useMemo(() => rollPitches(notes), [notes]);
+  const track = song.tracks.find(({ id }) => id === trackId);
+  const neededPitches = useMemo(
+    () => drumRows(song, trackId) ?? rollPitches(notes),
+    [song, trackId, notes],
+  );
 
   const surface = useRef<HTMLDivElement>(null);
   const drag = useRollDrag(props, surface, neededPitches);
@@ -80,6 +85,8 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
     [latestOnPreviewNote],
   );
 
+  const classes = ["ss-roll", readOnly ? "is-read-only" : `is-${props.tool}`];
+  if (track?.rows) classes.push("is-drums");
   const { name, color } = trackLook(song, trackId);
   const rollStyle = cssVariables({
     "--ss-category": color,
@@ -96,14 +103,21 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
   return (
     <div
       ref={scroller}
-      className={readOnly ? "ss-roll is-read-only" : `ss-roll is-${props.tool}`}
+      className={classes.join(" ")}
       role="group"
       aria-label={`Piano roll: ${name}`}
       tabIndex={0}
       style={rollStyle}
       onKeyDown={handleKeyDown}
     >
-      <KeyColumn low={low} high={high} onPress={previewKey} />
+      {track?.rows ? (
+        <DrumColumn
+          names={track.rows.map((_, row) => pitchName(song, track, row))}
+          onPress={previewKey}
+        />
+      ) : (
+        <KeyColumn low={low} high={high} onPress={previewKey} />
+      )}
       <div
         ref={surface}
         className="ss-roll-surface"
@@ -135,7 +149,8 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
           rowUnit="px"
           selection={selection}
           markedNoteKeys={markedNoteKeys}
-          canResize={!readOnly}
+          // A hit has no length that can be heard.
+          canResize={!readOnly && !track?.rows}
         />
         {drag.area && (
           <div

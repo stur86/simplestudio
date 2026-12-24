@@ -7,10 +7,12 @@ import type { MenuItem } from "../ui/Menu.tsx";
 import { isTyping, matchesShortcut, type KeyEventLike } from "../ui/shortcuts.ts";
 import type { Session } from "./session.ts";
 
-/** Where a new instrument goes: only into the song, to a track, or to a new track. */
+/** Where a new instrument goes. "song" means only into the song. */
 export type InstrumentTarget =
   | { kind: "song" }
   | { kind: "track"; trackId: string }
+  /** To a row of a drum track, by its index; null for a new row. */
+  | { kind: "drum-row"; trackId: string; row: number | null }
   | { kind: "new-track" };
 
 /** Actions that need more than the session: dialogs, files and other pages. */

@@ -174,11 +174,11 @@ describe("trackPatch", () => {
   });
 
   test("gives the patch of the instrument that the track refers to, unchanged at volume 1", () => {
-    expect(trackPatch(song, full)).toEqual(resolvePatch(trimmed));
+    expect(trackPatch(song, full, 60)).toEqual(resolvePatch(trimmed));
   });
 
   test("adds -6.02 dB to the preset's level at volume 0.5, and changes nothing else", () => {
-    const { trimDb, ...rest } = trackPatch(song, half);
+    const { trimDb, ...rest } = trackPatch(song, half, 60);
     const { trimDb: presetTrimDb, ...presetRest } = resolvePatch(trimmed);
     expect(trimDb - presetTrimDb).toBeCloseTo(-6.0206, 4);
     expect(rest).toEqual(presetRest);
@@ -187,7 +187,7 @@ describe("trackPatch", () => {
   test("throws not-found if the song does not have the instrument", () => {
     let error: unknown;
     try {
-      trackPatch(song, track("lost", "no-such-instrument"));
+      trackPatch(song, track("lost", "no-such-instrument"), 60);
     } catch (caught) {
       error = caught;
     }

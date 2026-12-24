@@ -6,6 +6,7 @@ import { InstrumentError, type Instrument } from "../../src/instruments/model.ts
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import {
   SongError,
+  type MelodyTrack,
   type Placement,
   type Section,
   type SectionPart,
@@ -14,6 +15,7 @@ import {
   type SongNote,
   type Track,
 } from "../../src/song/model.ts";
+import { instrumentIdsOf } from "../../src/song/query.ts";
 import { trackWith } from "./build.ts";
 import { deepFreeze, expectValidSong } from "./songRules.ts";
 
@@ -27,15 +29,15 @@ function note(id: string, start: number, length = 10, pitch = 60): SongNote {
 }
 
 /** Make a track. Its instrument has the id of the track, if no other id is given. */
-function track(id: string, notes: SongNote[] = [], instrumentId = id): Track {
+function track(id: string, notes: SongNote[] = [], instrumentId = id): MelodyTrack {
   return { id, instrumentId, volume: 0.6, muted: false, solo: false, notes };
 }
 
 /** Make a frozen, valid song of 8 bars, with the instruments that its tracks use. */
 function makeSong(changes: Partial<Song> = {}): Song {
-  const instrumentIds = new Set(changes.tracks?.map(({ instrumentId }) => instrumentId));
+  const instrumentIds = new Set(changes.tracks?.flatMap(instrumentIdsOf));
   const song: Song = {
-    version: 2,
+    version: 3,
     title: "Test",
     tempo: 120,
     beatsPerBar: 4,
@@ -199,7 +201,7 @@ describe("createSong", () => {
   test("makes an empty song with the default settings", () => {
     const song = createSong();
     expect(song).toEqual({
-      version: 2,
+      version: 3,
       title: "Untitled",
       tempo: 110,
       beatsPerBar: 4,
@@ -630,7 +632,7 @@ describe("setTrackInstrument", () => {
       const [lead, bass, drums] = song.tracks;
       expect(apply(song, { type: "setTrackInstrument", trackId: "lead", instrumentId })).toEqual({
         ...song,
-        tracks: [{ ...lead!, instrumentId }, bass!, drums!],
+        tracks: [{ ...(lead as MelodyTrack), instrumentId }, bass!, drums!],
       });
     }
   });

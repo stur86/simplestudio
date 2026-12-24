@@ -7,12 +7,12 @@ import type { FlatNote } from "../song/query.ts";
 import { selectArea } from "./edits.ts";
 import type { RollArea } from "./edits.ts";
 import type { PianoRollProps } from "./PianoRoll.tsx";
-import { areaBetween, createChangeDrag, createDrawDrag, pitchAfter } from "./rollDrags.ts";
+import { areaBetween, createChangeDrag, createDrawDrag, createPaintDrag, pitchAfter } from "./rollDrags.ts";
 import type { AreaDrag, EditDrag } from "./rollDrags.ts";
 import { clampPoint, pointAt } from "./rollPoint.ts";
 import type { RollPoint, RollView } from "./rollPoint.ts";
 import { currentRefs, selectPressed, toggleNote } from "./rollSelection.ts";
-import { notesOfTrack } from "./trackView.ts";
+import { drumRows, notesOfTrack } from "./trackView.ts";
 import type { PitchWindow } from "./trackView.ts";
 import { useLatest } from "./useLatest.ts";
 
@@ -82,10 +82,11 @@ export function useRollDrag(
     }
   }
 
-  /** Start a note at a point of the surface, and add it at once. */
+  /** Start a note, or a row of hits, at a point of the surface, and add it at once. */
   function beginDraw(pointerId: number, point: RollPoint): void {
     const { song, trackId, onSelect, onPreviewNote } = latest.current;
-    const { drag: next, start } = createDrawDrag(latest.current, { pointerId, pitches }, point);
+    const createDrag = drumRows(song, trackId) ? createPaintDrag : createDrawDrag;
+    const { drag: next, start } = createDrag(latest.current, { pointerId, pitches }, point);
     const { id, pitch } = next.note;
     begin(next);
     // A click has no move, so the first step must come from the press.

@@ -2,8 +2,8 @@
    roll have the same columns, so that their bars line up: controls, keys, music. */
 
 .ss-song-tab {
-  --controls-width: 196px;
-  --keys-width: 34px;
+  --controls-width: 168px;
+  --keys-width: 74px;
   --lane-height: 16px;
   --ruler-height: 18px;
   --bar-line: light-dark(#aaa69b, #5a5e6a);
@@ -225,17 +225,14 @@
 }
 .ss-track-controls .ss-slider {
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) 2.6rem;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
-/* The input has the same accessible name. */
-.ss-track-controls .ss-slider-label {
-  display: none;
-}
+/* The input gives both to assistive technology, and there is no space for them. */
+.ss-track-controls .ss-slider-label,
 .ss-track-controls .ss-slider-value {
-  font-size: var(--small);
+  display: none;
 }
 .ss-track-controls-mute[aria-pressed="true"] {
   border-color: var(--bad);
@@ -246,6 +243,53 @@
   background: color-mix(in srgb, var(--good) 32%, var(--surface));
 }
 
+.ss-track-controls-name {
+  height: var(--target);
+  padding: 0 5px;
+  font-weight: 600;
+  line-height: var(--target);
+}
+.ss-drum-controls {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-height: 0;
+  margin-top: 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ss-drum-controls-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 18px;
+  gap: 2px;
+}
+.ss-drum-controls-instrument,
+.ss-drum-controls-note,
+.ss-drum-controls-add {
+  min-width: 0;
+  height: var(--target);
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12px;
+}
+.ss-drum-controls-add {
+  color: var(--dim);
+}
+.ss-drum-controls-remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 15px;
+}
+.ss-drum-controls-remove:hover:enabled {
+  color: var(--bad);
+}
+.ss-drum-controls-remove:disabled {
+  opacity: 0.35;
+}
 /* At the bottom of the open track, away from the buttons that are used often. */
 .ss-track-controls-delete {
   display: grid;
@@ -468,6 +512,18 @@
   border-radius: 0 3px 3px 0;
   background: #2b2d34;
 }
+.ss-roll-key.is-drum {
+  display: block;
+  overflow: hidden;
+  padding: 0 5px;
+  border-color: var(--line);
+  background: var(--sunken);
+  color: var(--text);
+  font-size: var(--small);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ss-roll-surface {
   position: relative;
   overflow: clip;
@@ -501,6 +557,20 @@
     0 0,
     0 calc((var(--ss-top-step) - 11) * var(--ss-row-height));
 }
+/* Drums: a line below each row in place of the octaves. */
+.ss-roll.is-drums .ss-roll-surface {
+  background-image:
+    linear-gradient(to right, var(--bar-line) 1px, transparent 1px),
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--line) 50%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) 0);
+  background-size:
+    calc(100% / var(--ss-bars)) 100%,
+    calc(100% / var(--ss-bars) / var(--ss-beats)) 100%,
+    calc(100% / var(--ss-bars) / var(--ss-steps)) 100%,
+    100% var(--ss-row-height);
+  background-position: 0 0;
+}
 .ss-roll.is-draw .ss-roll-surface {
   cursor: cell;
 }
@@ -531,6 +601,11 @@
 }
 .ss-roll.is-read-only .ss-note {
   cursor: default;
+}
+.ss-roll.is-drums .ss-note {
+  min-width: 5px;
+  height: calc(var(--ss-row-height) - 7px);
+  margin-top: 3px;
 }
 .ss-note.is-selected {
   z-index: 1;
@@ -609,15 +684,27 @@
   .ss-track-row.is-selected {
     flex-basis: 300px;
   }
+  .ss-track-row.is-selected:has(.ss-drum-controls) {
+    flex-basis: 400px;
+  }
   .ss-track-controls {
-    flex-direction: row;
+    flex-flow: row wrap;
+  }
+  .ss-track-controls-name {
+    flex: 1;
+  }
+  .ss-drum-controls {
+    order: 1;
+    flex: 1 0 100%;
+    max-height: 100px;
+    margin-top: 0;
   }
   .ss-track-controls-delete {
     margin-top: 0;
   }
   .ss-track-controls-instrument,
   .ss-track-controls-mix {
-    flex: 1 1 50%;
+    flex: 1 1 35%;
     min-width: 0;
   }
 }

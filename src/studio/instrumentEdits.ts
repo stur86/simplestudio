@@ -1,6 +1,7 @@
 // Changes of the song that add instruments and tracks, or change a base sound. Each is
 // one undo step, and selects what it added.
 
+import { getPreset } from "../instruments/catalogue.ts";
 import { changePreset, createInstrument } from "../instruments/instrument.ts";
 import type { Instrument } from "../instruments/model.ts";
 import type { InstrumentTarget } from "../session/actions.ts";
@@ -12,6 +13,30 @@ import { uniqueName } from "../song/instrumentNames.ts";
 export function addTrackWith(session: Session, instrumentId: string): void {
   const trackId = session.newId();
   if (session.send({ type: "addTrack", trackId, instrumentId })) session.selectTrack(trackId);
+}
+
+/** The drums of a new drum track, from the lowest row up. */
+const FIRST_DRUMS = ["kick", "snare", "closed-hat", "open-hat"];
+
+/**
+ * Add a drum track. It uses the instruments of the song that have the sound of a drum,
+ * and makes the missing ones.
+ */
+export function addDrumTrack(session: Session): void {
+  const { instruments } = session.getSong();
+  const commands: SongCommand[] = [];
+  const rows = FIRST_DRUMS.map((presetId) => {
+    const known = instruments.find((instrument) => instrument.presetId === presetId);
+    const { auditionPitch: pitch } = getPreset(presetId);
+    if (known) return { instrumentId: known.id, pitch };
+    const preset = createInstrument(session.newId(), presetId);
+    const instrument = { ...preset, name: uniqueName(preset.name, instrumentNames(session)) };
+    commands.push({ type: "addInstrument", instrument });
+    return { instrumentId: instrument.id, pitch };
+  });
+  const trackId = session.newId();
+  commands.push({ type: "addDrumTrack", trackId, rows });
+  if (session.send(commands)) session.selectTrack(trackId);
 }
 
 /** Add an instrument with a preset, and give it to its target. */
@@ -27,6 +52,11 @@ export function addNewInstrument(
   if (target.kind === "track") {
     const { trackId } = target;
     commands.push({ type: "setTrackInstrument", trackId, instrumentId: instrument.id });
+  } else if (target.kind === "drum-row") {
+    const { trackId, row } = target;
+    const drum = { instrumentId: instrument.id, pitch: getPreset(presetId).auditionPitch };
+    if (row === null) commands.push({ type: "addDrumRow", trackId, row: drum });
+    else commands.push({ type: "setDrumRow", trackId, row, ...drum });
   } else if (target.kind === "new-track") {
     newTrackId = session.newId();
     commands.push({ type: "addTrack", trackId: newTrackId, instrumentId: instrument.id });

@@ -1,9 +1,18 @@
 // The song: the map, the ruler and all tracks, connected to a session.
 
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import type { JSX, MouseEvent as ReactMouseEvent } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { JSX, MouseEvent as ReactMouseEvent, RefObject } from "react";
 import type { Player } from "../player/player.ts";
-import type { ActionHost } from "../session/actions.ts";
+import type { ActionHost, InstrumentTarget } from "../session/actions.ts";
 import type { Session } from "../session/session.ts";
 import { useSession } from "../session/useSession.ts";
 import { SONG_LIMITS } from "../song/model.ts";
@@ -61,9 +70,10 @@ export function SongTab(props: SongTabProps): JSX.Element {
   // The parent can give a new host on each render. The memoized rows must not see that.
   const latestHost = useLatest(host);
   const makeInstrument = useCallback(
-    (trackId: string) => latestHost.current.newInstrument({ kind: "track", trackId }),
+    (target: InstrumentTarget) => latestHost.current.newInstrument(target),
     [latestHost],
   );
+  const rowsRef = useOpenRowInView(selectedTrackId);
 
   return (
     <div ref={tabRef} className="ss-song-tab">
@@ -83,7 +93,7 @@ export function SongTab(props: SongTabProps): JSX.Element {
               playhead={<Playhead player={player} range={range} song={song} />}
             />
           </div>
-          <div className="ss-song-tab-rows">
+          <div ref={rowsRef} className="ss-song-tab-rows">
             {song.tracks.map(({ id }) => (
               <TrackRow
                 key={id}
@@ -119,6 +129,22 @@ export function SongTab(props: SongTabProps): JSX.Element {
       )}
     </div>
   );
+}
+
+/** Scroll the tracks so that a track that opens is visible. Returns the ref for the list. */
+function useOpenRowInView(trackId: string | null): RefObject<HTMLDivElement | null> {
+  const rowsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const rows = rowsRef.current;
+    const row = rows?.querySelector(".ss-track-row.is-selected");
+    if (trackId === null || !rows || !row) return;
+    const view = rows.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    // The top is more important than the bottom when the row is too high.
+    if (bottom > view.bottom) rows.scrollTop += Math.min(bottom - view.bottom, top - view.top);
+    else if (top < view.top) rows.scrollTop += top - view.top;
+  }, [trackId]);
+  return rowsRef;
 }
 
 /** Show the hint about the keys for as long as the user drags a section that exists. */

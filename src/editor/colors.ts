@@ -1,7 +1,7 @@
 // Colours of sections and tracks, as CSS colours.
 
 import { CATEGORIES, getPreset } from "../instruments/catalogue.ts";
-import type { Instrument } from "../instruments/model.ts";
+import type { CategoryId, Instrument } from "../instruments/model.ts";
 import type { Song, Track } from "../song/model.ts";
 import { instrumentOf } from "../song/query.ts";
 
@@ -20,13 +20,17 @@ export const SECTION_COLORS: readonly string[] = [
   "#5f6b76",
 ];
 
-/** Give the colour of a track: that of its instrument. */
+/** Give the colour of a track: that of its instrument, or of all drums. */
 export function trackColor(song: Song, track: Track): string {
-  return instrumentColor(instrumentOf(song, track));
+  return track.rows ? categoryColor("drums") : instrumentColor(instrumentOf(song, track));
 }
 
 /** Give the colour of an instrument: that of the category of its sound. */
 export function instrumentColor({ presetId }: Instrument): string {
-  const { category } = getPreset(presetId);
+  return categoryColor(getPreset(presetId).category);
+}
+
+/** Give the colour of a category of sounds. */
+function categoryColor(category: CategoryId): string {
   return CATEGORIES.find(({ id }) => id === category)?.color ?? "currentColor";
 }

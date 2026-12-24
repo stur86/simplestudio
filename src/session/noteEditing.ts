@@ -4,7 +4,8 @@ import type { NoteRef } from "../editor/edits.ts";
 import { copyNotes, pasteNotes } from "../editor/noteClipboard.ts";
 import type { ClipNote } from "../editor/noteClipboard.ts";
 import { selectTrack as refsOfTrack } from "../editor/rollSelection.ts";
-import type { Song } from "../song/model.ts";
+import type { Song, Track } from "../song/model.ts";
+import { highestPitch } from "../song/query.ts";
 import type { Session } from "./session.ts";
 import { refsAfterPaste } from "./songFacts.ts";
 import type { StateKeeper } from "./stateKeeper.ts";
@@ -26,12 +27,20 @@ export function createNoteEditing(options: NoteEditingOptions): NoteEditing {
   const { getSong, keeper, send, selectNotes, newId } = options;
   const { getState, update, asOneChange } = keeper;
   let clip: ClipNote[] = [];
+  /** The copied notes are hits: their pitches are rows. */
+  let isDrumClip = false;
+
+  /** Find the selected track. */
+  function selectedTrack(): Track | undefined {
+    return getSong().tracks.find(({ id }) => id === getState().trackId);
+  }
 
   /** Copy the selected notes. Without notes, the earlier copy stays. */
   function copy(): void {
     const copied = copyNotes(getSong(), getState().notes);
     if (copied.length === 0) return;
     clip = copied;
+    isDrumClip = selectedTrack()?.rows !== undefined;
     update({ canPaste: true });
   }
 
@@ -51,9 +60,16 @@ export function createNoteEditing(options: NoteEditingOptions): NoteEditing {
 
   /** Put the copied notes on the selected track and select them. */
   function paste(): void {
-    const { trackId, startTick } = getState();
-    if (trackId === null) return;
-    const { commands } = pasteNotes(getSong(), clip, trackId, startTick, newId);
+    const track = selectedTrack();
+    if (!track || clip.length === 0) return;
+    if (isDrumClip !== (track.rows !== undefined)) {
+      const text = "Notes cannot go from a drum track to another type of track, or back.";
+      update({ message: { text, isError: true } });
+      return;
+    }
+    // Another drum track can have fewer rows.
+    const fitting = clip.filter(({ pitch }) => pitch <= highestPitch(track));
+    const { commands } = pasteNotes(getSong(), fitting, track.id, getState().startTick, newId);
     if (commands.length === 0) return;
     asOneChange(() => {
       if (send(commands)) selectNotes(refsAfterPaste(getSong(), commands));

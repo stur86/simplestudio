@@ -6,6 +6,7 @@
 import { memo, useMemo } from "react";
 import type { JSX } from "react";
 import type { Player } from "../player/player.ts";
+import type { InstrumentTarget } from "../session/actions.ts";
 import type { Session, SessionState } from "../session/session.ts";
 import type { Section, Song } from "../song/model.ts";
 import { DropPreview } from "./DropPreview.tsx";
@@ -16,6 +17,7 @@ import type { SectionDrop } from "./sectionDrag.ts";
 import { SectionLane } from "./SectionLane.tsx";
 import { TrackControls } from "./TrackControls.tsx";
 import { TrackStrip } from "./TrackStrip.tsx";
+import { drumRows } from "./trackView.ts";
 
 /** A menu that a right click opened, at a place in pixels of the window. */
 export interface OpenMenu {
@@ -41,7 +43,7 @@ export interface TrackRowProps {
   showDropLabel: boolean;
   onDrop: (drop: SectionDrop | null) => void;
   onMenu: (menu: OpenMenu) => void;
-  onNewInstrument: (trackId: string) => void;
+  onNewInstrument: (target: InstrumentTarget) => void;
 }
 
 /** Show one track. Only the selected one has a roll. */
@@ -52,7 +54,7 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
   if (!track) return null;
   const isSelected = rollState !== null;
 
-  /** Open the instrument of this track on its own tab. */
+  /** Open an instrument of this track on its own tab. */
   function editInstrument(instrumentId: string): void {
     session.selectInstrument(instrumentId);
     session.setTab("instruments");
@@ -66,8 +68,8 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
         selected={isSelected}
         onSelect={() => session.selectTrack(trackId)}
         onCommand={(command) => session.send(command)}
-        onEditInstrument={() => editInstrument(track.instrumentId)}
-        onNewInstrument={() => props.onNewInstrument(trackId)}
+        onEditInstrument={editInstrument}
+        onNewInstrument={props.onNewInstrument}
         onMenu={(position) => onMenu({ kind: "track", position })}
       />
       <div className="ss-track-row-music">
@@ -131,6 +133,15 @@ function rowHeightFor({ from, to }: BarRange): number {
   return to - from <= FEW_BARS ? 20 : 14;
 }
 
+/** Height of one drum in pixels. */
+const DRUM_ROW_HEIGHT = 28;
+
+/** List the tracks to show behind a track. The rows of a drum track are not pitches. */
+function ghostsFor(song: Song, trackId: string): string[] {
+  const melodyIds = song.tracks.filter(({ rows }) => !rows).map(({ id }) => id);
+  return melodyIds.includes(trackId) ? melodyIds : [];
+}
+
 /** What the roll and the strip of a track both need. */
 interface TrackNotesProps {
   session: Session;
@@ -156,12 +167,12 @@ function RollOfTrack(props: RollOfTrackProps): JSX.Element {
       range={range}
       grid={state.grid}
       tool={state.tool}
-      rowHeight={rowHeightFor(range)}
+      rowHeight={drumRows(song, trackId) ? DRUM_ROW_HEIGHT : rowHeightFor(range)}
       selection={state.notes}
       onSelect={session.selectNotes}
       onEdit={session.send}
       onPreviewNote={session.previewNote}
-      ghostTrackIds={state.showOthers ? song.tracks.map(({ id }) => id) : undefined}
+      ghostTrackIds={state.showOthers ? ghostsFor(song, trackId) : undefined}
       markedNoteKeys={markedNoteKeys}
       playhead={<Playhead player={player} range={range} song={song} />}
       newId={session.newId}

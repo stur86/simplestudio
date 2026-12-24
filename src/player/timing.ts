@@ -3,7 +3,7 @@
 import { resolvePatch } from "../instruments/instrument.ts";
 import type { Patch } from "../instruments/model.ts";
 import type { Song, Track } from "../song/model.ts";
-import { flattenSong, instrumentOf } from "../song/query.ts";
+import { flattenSong, soundOfNote } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 
 /**
@@ -23,13 +23,14 @@ export function dueNotes(song: Song, from: number, to: number): FlatNote[] {
 }
 
 /**
- * Give the sound of a track: its instrument at the level of the track.
+ * Give the sound of a note: its instrument at the level of the track.
  *
  * @param track - A track of the song. Its volume must be above 0.
+ * @param pitch - The pitch in the song. It matters only on a drum track.
  * @throws SongError "not-found" if the song does not have its instrument.
  */
-export function trackPatch(song: Song, track: Track): Patch {
-  const patch = resolvePatch(instrumentOf(song, track));
+export function trackPatch(song: Song, track: Track, pitch: number): Patch {
+  const patch = resolvePatch(soundOfNote(song, track, pitch).instrument);
   return { ...patch, trimDb: patch.trimDb + 20 * Math.log10(track.volume) };
 }
 

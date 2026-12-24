@@ -6,18 +6,18 @@ import { SongError } from "./model.ts";
 import type { Song, SongNote } from "./model.ts";
 import { insertNotes, locateNotes, withoutNotes } from "./noteLists.ts";
 import type { LocatedNote } from "./noteLists.ts";
-import { barTicks } from "./query.ts";
+import { barTicks, highestPitch } from "./query.ts";
 
 /** Add notes to a track, or to the sections in which they start. */
 export function addNotes(song: Song, trackId: string, newNotes: NewNote[]): Song {
-  findById(song.tracks, trackId, "track");
+  const maxPitch = highestPitch(findById(song.tracks, trackId, "track"));
   const usedIds = new Set(locateNotes(song).keys());
   const notes = newNotes.map(({ id, pitch, start, length, velocity }) => {
     checkFilledText(id, "id of the note");
     if (usedIds.has(id)) throw invalidData(`The song already has a note with the id "${id}".`);
     usedIds.add(id);
     const note = { id, pitch, start, length, velocity };
-    checkNoteValues(note);
+    checkNoteValues(note, maxPitch);
     return { trackId, note };
   });
   return insertNotes(song, notes);
@@ -33,7 +33,7 @@ export function updateNotes(song: Song, changes: NoteChange[]): Song {
     changedIds.add(noteId);
     const home = getLocated(located, noteId);
     const note = changeNote(home.note, change, placementStart(song, home, change.placementId));
-    checkNoteValues(note);
+    checkNoteValues(note, highestPitch(findById(song.tracks, home.trackId, "track")));
     return { trackId: home.trackId, note };
   });
   return insertNotes(withoutNotes(song, changedIds), notes);
@@ -78,8 +78,8 @@ function changeNote(note: SongNote, change: NoteChange, offset: number): SongNot
 }
 
 /** Check the values of a note. `insertNotes` checks if the start is in the song. */
-function checkNoteValues({ pitch, start, length, velocity }: SongNote): void {
-  checkInteger(pitch, 0, 127, "pitch");
+function checkNoteValues({ pitch, start, length, velocity }: SongNote, maxPitch: number): void {
+  checkInteger(pitch, 0, maxPitch, "pitch");
   if (!Number.isInteger(start)) throw invalidData("The start of a note must be a whole number.");
   if (!Number.isInteger(length) || length < 1) {
     throw invalidData("The length of a note must be a whole number, at least 1.");

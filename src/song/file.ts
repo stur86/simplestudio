@@ -15,14 +15,15 @@ import {
   checkText,
   invalidData,
 } from "./checks.ts";
+import { checkRowCount } from "./drumCommands.ts";
 import { uniqueName } from "./instrumentNames.ts";
 import { SECTION_COLOR_COUNT, SONG_LIMITS } from "./model.ts";
-import type { Placement, Section, SectionPart, Song, SongNote, Track } from "./model.ts";
+import type { DrumRow, Placement, Section, SectionPart, Song, SongNote, Track } from "./model.ts";
 import { sortNotes } from "./noteLists.ts";
-import { barTicks, checkPlacement } from "./query.ts";
+import { barTicks, checkPlacement, highestPitch, instrumentIdsOf } from "./query.ts";
 
 /** Version of the saved format. */
-const FORMAT_VERSION = 2;
+const FORMAT_VERSION = 3;
 
 /** An object from the text. Its fields can have any value. */
 type Data = Record<string, unknown>;
@@ -34,7 +35,8 @@ export function serialiseSong(song: Song): string {
 
 /**
  * Read a song from text. Lists in a wrong order are sorted; extra fields are dropped.
- * It also reads version 1, where each track had its own instrument.
+ * It also reads version 1, where each track had its own instrument, and version 2, which
+ * had no drum tracks.
  *
  * @throws SongError "invalid-data", with a message that a user can read, if the text
  *   is not a valid song.
@@ -47,6 +49,7 @@ export function parseSong(text: string): Song {
   checkUniqueIds(song.placements, "placement");
   checkUniqueIds(allNotes(song), "note");
   checkInstrumentUse(song);
+  checkRowUse(song);
   checkSectionUse(song);
   checkPlacements(song);
   return song;
@@ -61,13 +64,23 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Change data of an old version to the present form. Other data stays. */
+function upgradeData(data: Data): Data {
+  const old = data.version === 1 ? toVersion2(data) : data;
+  if (old.version !== 2) return old;
+  const tracks = readList(old.tracks, "tracks", (value) => {
+    // This field had no meaning before version 3.
+    const { rows: _rows, ...track } = readObject(value, "track");
+    return track;
+  });
+  return { ...old, version: FORMAT_VERSION, tracks };
+}
+
 /**
- * Change data of version 1 to the form of version 2; other data stays. Only the rules
+ * Change data of version 1 to the form of version 2. Only the rules
  * that version 2 does not have are checked here. The reader checks all the others.
  */
-function upgradeData(data: Data): Data {
-  if (data.version !== 1) return data;
-
+function toVersion2(data: Data): Data {
   const instruments: Data[] = [];
   const usedNames: string[] = [];
   const tracks = readList(data.tracks, "tracks", (value) => {
@@ -84,7 +97,7 @@ function upgradeData(data: Data): Data {
     instruments.push({ ...instrument, name });
     return { ...track, instrumentId: track.id };
   });
-  return { ...data, version: FORMAT_VERSION, instruments, tracks };
+  return { ...data, version: 2, instruments, tracks };
 }
 
 /** Read the whole song. The rules between its parts are not checked here. */
@@ -122,20 +135,33 @@ function readSong(data: Data): Song {
 
 /** Read a track with its free notes, which must end at or before `songEnd`. */
 function readTrack(value: unknown, songEnd: number): Track {
-  const { id, instrumentId, volume, muted, solo, notes } = readObject(value, "track");
+  const { id, instrumentId, rows, volume, muted, solo, notes } = readObject(value, "track");
   checkFilledText(id, "id of the track");
-  checkFilledText(instrumentId, "instrument id of the track");
   checkNumber(volume, 0, 1, "volume");
   checkFlag(muted, "mute setting");
   checkFlag(solo, "solo setting");
-  return {
+  const base = {
     id: id as string,
-    instrumentId: instrumentId as string,
     volume: volume as number,
     muted: muted as boolean,
     solo: solo as boolean,
     notes: readNotes(notes, songEnd),
   };
+  if (rows !== undefined) return { ...base, rows: readRows(rows) };
+  checkFilledText(instrumentId, "instrument id of the track");
+  return { ...base, instrumentId: instrumentId as string };
+}
+
+/** Read the rows of a drum track. */
+function readRows(value: unknown): DrumRow[] {
+  const rows = readList(value, "rows of the drum track", (item) => {
+    const { instrumentId, pitch } = readObject(item, "row");
+    checkFilledText(instrumentId, "instrument id of the row");
+    checkInteger(pitch, 0, 127, "note of the row");
+    return { instrumentId: instrumentId as string, pitch: pitch as number };
+  });
+  checkRowCount(rows.length);
+  return rows;
 }
 
 /** Read one instrument. */
@@ -269,8 +295,19 @@ function checkUniqueIds(items: { id: string }[], kind: string): void {
 /** Make sure that each track uses an instrument of the song. */
 function checkInstrumentUse(song: Song): void {
   const instrumentIds = new Set(song.instruments.map(({ id }) => id));
-  if (song.tracks.some(({ instrumentId }) => !instrumentIds.has(instrumentId))) {
+  if (song.tracks.some((track) => instrumentIdsOf(track).some((id) => !instrumentIds.has(id)))) {
     throw invalidData("A track uses an instrument that is not in the song.");
+  }
+}
+
+/** Make sure that each note of a drum track is on one of its rows. */
+function checkRowUse(song: Song): void {
+  const parts = song.sections.flatMap((section) => section.parts);
+  for (const track of song.tracks) {
+    const lists = [track, ...parts.filter(({ trackId }) => trackId === track.id)];
+    if (lists.some(({ notes }) => notes.some(({ pitch }) => pitch > highestPitch(track)))) {
+      throw invalidData("A note is on a row that the drum track does not have.");
+    }
   }
 }
 

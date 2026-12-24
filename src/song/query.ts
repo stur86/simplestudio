@@ -2,7 +2,7 @@
 
 import type { Instrument } from "../instruments/model.ts";
 import { SongError, TICKS_PER_BEAT } from "./model.ts";
-import type { Placement, Section, Song, SongNote, Track } from "./model.ts";
+import type { MelodyTrack, Placement, Section, Song, SongNote, Track } from "./model.ts";
 
 /** One note at one place where it sounds. */
 export interface FlatNote {
@@ -61,12 +61,41 @@ export function flattenSong(song: Song): FlatNote[] {
   return flatNotes;
 }
 
+/** The highest MIDI pitch. The lowest is 0. */
+const HIGHEST_MIDI_PITCH = 127;
+
+/** Give the highest pitch that a note can have on a track: on a drum track, the top row. */
+export function highestPitch({ rows }: Pick<Track, "rows">): number {
+  return rows ? rows.length - 1 : HIGHEST_MIDI_PITCH;
+}
+
+/** List the ids of the instruments that a track uses. One can be there more than once. */
+export function instrumentIdsOf(track: Track): string[] {
+  return track.rows ? track.rows.map(({ instrumentId }) => instrumentId) : [track.instrumentId];
+}
+
 /**
- * Find the instrument that a track uses.
+ * Tell what a note of a track plays: on a drum track, the sound of its row.
+ *
+ * @throws SongError "not-found" if the song does not have the row or the instrument.
+ */
+export function soundOfNote(
+  song: Song,
+  track: Track,
+  pitch: number,
+): { instrument: Instrument; pitch: number } {
+  if (!track.rows) return { instrument: instrumentOf(song, track), pitch };
+  const row = track.rows[pitch];
+  if (!row) throw new SongError("not-found", "This row is not on the track.");
+  return { instrument: instrumentOf(song, row), pitch: row.pitch };
+}
+
+/**
+ * Find the instrument that a track or a row uses.
  *
  * @throws SongError "not-found" if the song does not have it.
  */
-export function instrumentOf(song: Song, track: Pick<Track, "instrumentId">): Instrument {
+export function instrumentOf(song: Song, track: Pick<MelodyTrack, "instrumentId">): Instrument {
   const instrument = song.instruments.find(({ id }) => id === track.instrumentId);
   if (!instrument) throw new SongError("not-found", "This instrument is not in the song.");
   return instrument;

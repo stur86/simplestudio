@@ -42,6 +42,38 @@ export const KeyColumn = memo(function KeyColumn(props: KeyColumnProps): JSX.Ele
   );
 });
 
+/** Properties of `DrumColumn`. */
+export interface DrumColumnProps {
+  /** The names of the drums, from the lowest row up. */
+  names: readonly string[];
+  /** Called with the index of a row. */
+  onPress: (row: number) => void;
+}
+
+/** Show the name of each drum in place of the keys. A press plays it. */
+export function DrumColumn({ names, onPress }: DrumColumnProps): JSX.Element {
+  return (
+    <div className="ss-roll-keys">
+      {names
+        .map((name, row) => (
+          <button
+            key={row}
+            type="button"
+            className="ss-roll-key is-drum"
+            tabIndex={-1}
+            title={name}
+            onPointerDown={(event) => {
+              if (event.button === 0) onPress(row);
+            }}
+          >
+            {name}
+          </button>
+        ))
+        .reverse()}
+    </div>
+  );
+}
+
 /** Tell if a pitch is a black key. */
 function isBlackKey(pitch: number): boolean {
   return BLACK_KEY_STEPS.has(pitch % 12);

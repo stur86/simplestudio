@@ -5,6 +5,7 @@ import type { Instrument } from "../instruments/model.ts";
 import { checkFilledText, checkNewId, findById, invalidData } from "./checks.ts";
 import { SONG_LIMITS, SongError } from "./model.ts";
 import type { Song } from "./model.ts";
+import { instrumentIdsOf } from "./query.ts";
 
 /** Add an instrument at the end of the list. */
 export function addInstrument(song: Song, instrument: Instrument): Song {
@@ -27,7 +28,7 @@ export function updateInstrument(song: Song, instrument: Instrument): Song {
 /** Remove an instrument that no track uses. */
 export function removeInstrument(song: Song, instrumentId: string): Song {
   const instrument = findById(song.instruments, instrumentId, "instrument");
-  if (song.tracks.some((track) => track.instrumentId === instrumentId)) {
+  if (song.tracks.some((track) => instrumentIdsOf(track).includes(instrumentId))) {
     throw new SongError("in-use", "A track uses this instrument.");
   }
   return { ...song, instruments: song.instruments.filter((other) => other !== instrument) };
