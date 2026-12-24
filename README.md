@@ -12,10 +12,9 @@ Run `bun install` first.
 - `bun run dev:site`: start the website.
 - `bun run build:app`: write the standalone program to `dist/app/simple-studio`, as one
   executable for this type of computer. It does not need Bun.
-- `bun run build:site`: write the website to `dist/site/`, for any web server. This includes the
-  downloads: the standalone program for Windows, macOS and Linux, as zip files of about 50 MB each.
-  The first build gets the parts for the other systems from the internet.
-- `bun run build:pages`: write only the pages of the website, without the downloads.
+- `bun run build:site`: write the website to `dist/site/`, for any web server.
+- `bun run build:downloads`: write the standalone program for Windows, macOS and Linux to
+  `dist/downloads/`, as zip files. The first build gets parts for the other systems from the internet.
 - `bun run build`: do both builds.
 - `bun test` and `bun run typecheck`: check the code.
 - `bun run pictures`: make the pictures of the studio on the homepage again.
@@ -27,6 +26,17 @@ the program, so other pages can use them.
 
 `src/app/standaloneStudio.tsx` and `src/app/siteStudio.tsx` start the studio of each product.
 Only the first one imports the connection for agents.
+
+## Releases
+
+The download buttons of the homepage go to the files of the newest release on GitHub. Visitors can
+get them only if the repository is public and has a release. To make one:
+
+1. Set the new `version` in `package.json`, and merge it into `master`.
+2. Push a tag with the same version: `git tag v0.1.0 && git push origin v0.1.0`.
+
+`.github/workflows/release.yml` then runs the tests, builds the programs, starts each one on its own
+system, and makes the release. Do not change the names of the files, because the homepage uses them.
 
 ## Agents
 

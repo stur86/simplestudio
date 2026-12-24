@@ -1,12 +1,18 @@
 // Tests the downloads of the homepage: the buttons, and the zip files.
 import { expect, test } from "bun:test";
 import { crc32, inflateRawSync } from "node:zlib";
-import { DOWNLOADS, zipProgram } from "../../scripts/build-downloads.ts";
+import { DOWNLOADS, RELEASE_URL, zipProgram } from "../../scripts/build-downloads.ts";
 
 test("the homepage has a button for each program, and no other downloads", async () => {
   const home = await Bun.file(`${import.meta.dir}/../../index.html`).text();
-  const links = [...home.matchAll(/href="\.\/downloads\/([^"]+)"/g)].map(([, file]) => file!);
-  expect(links.sort()).toEqual(DOWNLOADS.map(({ zip }) => zip as string).sort());
+  const links = [...home.matchAll(/href="([^"]+\.zip)"/g)].map(([, link]) => link!);
+  expect(links.sort()).toEqual(DOWNLOADS.map(({ zip }) => RELEASE_URL + zip).sort());
+});
+
+test("the release workflow starts each program", async () => {
+  const workflow = await Bun.file(`${import.meta.dir}/../../.github/workflows/release.yml`).text();
+  const started = [...workflow.matchAll(/zip: (simple-studio[\w-]+)/g)].map(([, name]) => `${name}.zip`);
+  expect(started.sort()).toEqual(DOWNLOADS.map(({ zip }) => zip as string).sort());
 });
 
 test("a zip file has the program, and the permission to run it", async () => {

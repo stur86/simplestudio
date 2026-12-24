@@ -1,5 +1,6 @@
-// Builds the standalone program for each type of computer, for the download buttons of the
-// website: `bun run build:downloads`. Each one is a zip file in `dist/site/downloads`.
+// Builds the standalone program for each type of computer: `bun run build:downloads`. Each one is
+// a zip file in `dist/downloads`. The release workflow puts them in a release on GitHub, and the
+// homepage links to the newest one.
 
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,7 +8,10 @@ import { promisify } from "node:util";
 import { crc32, deflateRaw } from "node:zlib";
 
 const ROOT = join(import.meta.dir, "..");
-const FOLDER = join(ROOT, "dist/site/downloads");
+const FOLDER = join(ROOT, "dist/downloads");
+
+/** The address of the files of the newest release. */
+export const RELEASE_URL = "https://github.com/stur86/simplestudio/releases/latest/download/";
 
 /** The programs that the homepage offers. The target is the name that Bun has for the computer. */
 export const DOWNLOADS = [
