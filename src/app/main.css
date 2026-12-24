@@ -1,0 +1,6 @@
+/* All styles of the program. The later files change rules of the earlier ones, so the order
+   matters. The dev server keeps the order only of imports in one style sheet. */
+@import "./base.css";
+@import "./applets.css";
+@import "./editor.css";
+@import "./studio.css";

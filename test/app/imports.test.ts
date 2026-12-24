@@ -23,3 +23,12 @@ test("outside src/engine, only the engine interface and the Web Audio engine are
   const users = await importers(/engine\/(?!engine\.ts$|webAudio\.ts$)/);
   expect(users.filter((path) => !path.startsWith("engine/"))).toEqual([]);
 });
+
+test("each page loads one style sheet, because the dev server changes the order of several", async () => {
+  const main = await Bun.file(new URL("../../src/app/main.tsx", import.meta.url)).text();
+  const home = await Bun.file(new URL("../../index.html", import.meta.url)).text();
+  const studio = await Bun.file(new URL("../../studio.html", import.meta.url)).text();
+  expect(main.match(/import "[^"]*\.css"/g)).toEqual(['import "./main.css"']);
+  expect(home.match(/rel="stylesheet"/g)).toHaveLength(1);
+  expect(studio).not.toContain('rel="stylesheet"');
+});

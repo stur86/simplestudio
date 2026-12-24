@@ -12,10 +12,7 @@ import { loadAutosave, startAutosave } from "./autosave.ts";
 import { downloadText } from "./downloadText.ts";
 import { createExampleSong } from "./exampleSong.ts";
 import { createPagePlayer } from "./pagePlayer.ts";
-import "./base.css";
-import "./applets.css";
-import "./editor.css";
-import "./studio.css";
+import "./main.css";
 
 // All of these live as long as the page, so nothing closes them.
 const engine = createWebAudioEngine();

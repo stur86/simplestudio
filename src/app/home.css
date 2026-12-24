@@ -1,4 +1,5 @@
-/* The homepage. */
+/* The homepage, with the common styles before its own. */
+@import "./base.css";
 
 .ss-home {
   display: grid;
