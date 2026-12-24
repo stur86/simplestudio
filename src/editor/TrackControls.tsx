@@ -1,4 +1,4 @@
-// The instrument and the mix of one track, at the left of its notes.
+// The name, the instrument and the mix of one track, at the left of its notes.
 
 import type {
   FocusEvent as ReactFocusEvent,
@@ -9,6 +9,7 @@ import type {
 import type { SongCommand } from "../song/commands.ts";
 import type { InstrumentTarget } from "../session/actions.ts";
 import type { MelodyTrack, Song, Track } from "../song/model.ts";
+import { CommitField } from "../ui/CommitField.tsx";
 import { Slider } from "../ui/Slider.tsx";
 import { trackColor } from "./colors.ts";
 import { DrumControls } from "./DrumControls.tsx";
@@ -23,7 +24,13 @@ export interface TrackControlsProps {
   /** A track of the song. */
   track: Track;
   selected: boolean;
+  /** The track shows its roll. Only the selected track can be open. */
+  open: boolean;
+  /** Select the track. It does not open if all tracks are closed. */
   onSelect: () => void;
+  /** Select the track and show its roll. */
+  onOpen: () => void;
+  onClose: () => void;
   onCommand: (command: SongCommand) => void;
   /** Open an instrument of this track. */
   onEditInstrument: (instrumentId: string) => void;
@@ -35,20 +42,23 @@ export interface TrackControlsProps {
 
 /** Let the user choose the sounds and the mix of one track. */
 export function TrackControls(props: TrackControlsProps): JSX.Element {
-  const { song, track, selected, onSelect, onMenu } = props;
+  const { song, track, selected, open, onSelect, onOpen, onMenu } = props;
 
   /**
-   * Select the track for a press beside the buttons. The track then opens and the layout
+   * Open the track for a press beside the buttons. The layout then
    * moves, so with a press on a button the release would come at another place.
    */
   function handlePointerDown(event: ReactPointerEvent): void {
     const isControl = (event.target as Element).closest("button, input, select") !== null;
-    if (!selected && !isControl) onSelect();
+    if (event.button === 0 && !open && !isControl) onOpen();
   }
 
   /** Select the track when the user goes to one of its controls with the keyboard. */
   function handleFocus(event: ReactFocusEvent): void {
-    if (!selected && event.target.matches(":focus-visible")) onSelect();
+    // The focus of a text field is always visible, also after a press with the mouse. And the
+    // arrow does the opening itself.
+    const isOwnFocus = event.target.closest(".ss-track-controls-head") !== null;
+    if (!selected && !isOwnFocus && event.target.matches(":focus-visible")) onSelect();
   }
 
   /** Open the menu of the track in place of the menu of the browser. */
@@ -68,19 +78,52 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
       onFocus={handleFocus}
       onContextMenu={handleContextMenu}
     >
-      {track.rows ? (
-        <span className="ss-track-controls-name">{trackName(song, track)}</span>
-      ) : (
-        <TrackInstrument {...props} track={track} />
-      )}
+      <TrackHead {...props} />
+      {!track.rows && <TrackInstrument {...props} track={track} />}
       <MixControls {...props} />
-      {selected &&
+      {open &&
         (track.rows ? (
           <DrumControls {...props} track={track} />
         ) : (
           <ScaleControls track={track} onCommand={props.onCommand} />
         ))}
-      {selected && <DeleteButton {...props} />}
+      {open && <DeleteButton {...props} />}
+    </div>
+  );
+}
+
+/** Show the arrow that opens and closes the track, and the name, which the user can change. */
+function TrackHead({ song, track, open, onOpen, onClose, onCommand }: TrackControlsProps): JSX.Element {
+  const number = trackNumber(song, track);
+  const { id: trackId, name = "" } = track;
+  const label = `${open ? "Close" : "Open"} track ${number}`;
+
+  /** Give the track another name. An empty one removes the name. */
+  function rename(text: string): void {
+    const next = text.trim();
+    if (next !== name) onCommand({ type: "renameTrack", trackId, name: next });
+  }
+
+  return (
+    <div className="ss-track-controls-head">
+      <button
+        type="button"
+        className="ss-track-controls-toggle"
+        aria-label={label}
+        aria-expanded={open}
+        title={label}
+        onClick={open ? onClose : onOpen}
+      >
+        <svg className="ss-track-controls-arrow" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M4 2l4 4-4 4" />
+        </svg>
+      </button>
+      <CommitField
+        label={`Name of track ${number}`}
+        value={name}
+        placeholder={track.rows ? "Drums" : `Track ${number}`}
+        onCommit={rename}
+      />
     </div>
   );
 }

@@ -4,8 +4,9 @@ import { noteName } from "../music/notes.ts";
 import type { Placement, Song, Track } from "../song/model.ts";
 import { instrumentOf } from "../song/query.ts";
 
-/** Give the name of a track: the name of its instrument, or "Drums". */
+/** Give the name of a track. Without its own name, it is that of its instrument, or "Drums". */
 export function trackName(song: Song, track: Track): string {
+  if (track.name !== undefined) return track.name;
   return track.rows ? "Drums" : instrumentOf(song, track).name;
 }
 

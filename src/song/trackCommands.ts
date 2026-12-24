@@ -6,6 +6,7 @@ import {
   checkInteger,
   checkNewId,
   checkNumber,
+  checkText,
   findById,
   invalidData,
 } from "./checks.ts";
@@ -56,6 +57,13 @@ export function moveTrack(song: Song, trackId: string, toIndex: number): Song {
   tracks.splice(toIndex, 0, track);
   const sections = mapShared(song.sections, (section) => withPartsInOrder(section, tracks));
   return { ...song, tracks, sections };
+}
+
+/** Give a track a name; an empty one removes the name that it has. */
+export function renameTrack(song: Song, trackId: string, name: string): Song {
+  const { name: _old, ...plain } = findById(song.tracks, trackId, "track");
+  checkText(name, "name of the track");
+  return replaceTrack(song, name === "" ? plain : { ...plain, name });
 }
 
 /** Let a track use another instrument of the song. */

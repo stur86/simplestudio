@@ -18,6 +18,7 @@ const FIRST_STATE: SessionState = {
   range: { from: 0, to: 8 },
   showOthers: false,
   follow: true,
+  isTrackOpen: true,
   trackId: null,
   instrumentId: null,
   notes: [],

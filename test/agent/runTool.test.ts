@@ -203,6 +203,18 @@ describe("tracks", () => {
     expect(await errorOf("change_track", { track: "lead", scale: { ...scale, root: "H" } })).toContain('"H"');
   });
 
+  test("a track gets a name when it is new or later, and get_song tells it", async () => {
+    await run("add_track", { sound: "tom", name: "Toms" });
+    await run("add_drum_track", { name: "Beat" });
+    await run("change_track", { track: "lead", name: "Melody" });
+    const names = song().tracks.map(({ name }) => name);
+    expect(names[0]).toBe("Melody");
+    expect(names.slice(-2)).toEqual(["Toms", "Beat"]);
+    expect(JSON.stringify(await run("get_song"))).toContain("Melody");
+    await run("change_track", { track: "lead", name: "" });
+    expect(song().tracks[0]!.name).toBeUndefined();
+  });
+
   test("remove_track removes it", async () => {
     await run("remove_track", { track: "lead" });
     expect(song().tracks.map(({ id }) => id)).toEqual(["bass"]);

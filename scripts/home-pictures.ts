@@ -73,7 +73,8 @@ interface Picture {
 /** The tracks of the example, from top to bottom. */
 const ROWS = { drums: 0, chords: 1, bass: 2, melody: 3 } as const;
 const row = (part: keyof typeof ROWS) => (page: Page) => page.locator(".ss-track-row").nth(ROWS[part]);
-const openRow = (part: keyof typeof ROWS) => (page: Page) => row(part)(page).click({ position: { x: 110, y: 5 } });
+const openRow = (part: keyof typeof ROWS) => (page: Page) =>
+  row(part)(page).getByRole("button", { name: /^Open track/ }).click();
 
 const PICTURES: readonly Picture[] = [
   { name: "studio", song: linkedSong(), size: { width: 1280, height: 760 }, prepare: openRow("melody") },

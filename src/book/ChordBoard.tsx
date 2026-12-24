@@ -16,6 +16,8 @@ import { randomId } from "../editor/randomId.ts";
 import { CHORD_PATTERNS, patternOf, writeChords } from "./accompaniment.ts";
 import { AppletFrame, PlayButton, useIsPlaying } from "./AppletFrame.tsx";
 import type { Book, Demo } from "./book.ts";
+import type { ChordRollProps } from "./ChordRoll.tsx";
+import { ChordRoll } from "./ChordRoll.tsx";
 import { Choice, ErrorMessage, HistoryButtons, IdeaPicker, playBars, SectionButtons } from "./EditTools.tsx";
 import { chordName, chordsOfScale, FIRST_SCALE, readChords, readerScale, setReaderScale, voicing } from "./harmony.ts";
 import type { BarChord, KeyChord } from "./harmony.ts";
@@ -112,6 +114,18 @@ function ChordSlots(props: ChordSlotsProps): JSX.Element {
   );
 }
 
+/** What the reader can see on the roll below the slots. */
+const SHARED_NOTES = "When a band runs on into the next bar, both chords have that note.";
+
+/** Show where the notes of the chords are on the piano. */
+function ProgressionRoll(props: ChordRollProps): JSX.Element {
+  return (
+    <div className="ss-book-roll is-chords">
+      <ChordRoll {...props} />
+    </div>
+  );
+}
+
 /** Make the commands that change the chord of one bar, and keep the way in which it is played. */
 function chordCommands(
   song: Song,
@@ -177,7 +191,8 @@ export function ProgressionDemo({ demo }: { demo: Demo }): JSX.Element {
           if (chord) hearChord(engine, player, store.getSong(), chord);
         }}
       />
-      <p className="ss-book-small">Choose a bar, then choose the chord for it.</p>
+      <ProgressionRoll song={song} player={player} range={bars} />
+      <p className="ss-book-small">Choose a bar, then choose the chord for it. {SHARED_NOTES}</p>
     </AppletFrame>
   );
 }
@@ -258,6 +273,8 @@ export function YourChords({ book, title, onlyHome = false }: YourChordsProps): 
       <ChordSlots chords={chords} bars={bars} scale={scale} playingBar={playingBar} onChange={choose} />
       {!onlyHome && (
         <>
+          <ProgressionRoll song={song} player={player} range={bars} />
+          <p className="ss-book-small">{SHARED_NOTES}</p>
           <div className="ss-book-tools">
             <IdeaPicker ideas={progressionsFor(scale)} onUse={write} />
             {region.to - region.from > 4 && (

@@ -16,6 +16,8 @@ type Row = readonly string[];
 
 /** What the mouse does, by the place of the pointer. */
 const MOUSE_ROWS: readonly Row[] = [
+  ["Track", "Click the arrow", "Open or close the track"],
+  ["Track", "Click the name", "Change it"],
   ["Lane", "Drag an empty place", "Make a new section"],
   ["Lane", "Click a section", "Select it"],
   ["Lane", "Double click a section", "Show only its bars"],

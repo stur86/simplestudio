@@ -154,8 +154,8 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
-/* The rows take the free height, for the roll of the selected track. */
-.ss-song-tab-rows:has(> .is-selected) {
+/* The rows take the free height, for the roll of the open track. */
+.ss-song-tab-rows:has(> .is-open) {
   flex: 1 1 0;
 }
 .ss-track-row {
@@ -163,10 +163,10 @@
   flex: 0 0 auto;
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: var(--controls-width) minmax(0, 1fr);
-  height: calc(2 * var(--target) + 14px);
+  height: calc(3 * var(--target) + 18px);
   border-top: 1px solid var(--line);
 }
-.ss-track-row.is-selected {
+.ss-track-row.is-open {
   flex: 1 0 240px;
 }
 .ss-track-row-music {
@@ -230,11 +230,65 @@
   background: color-mix(in srgb, var(--good) 32%, var(--surface));
 }
 
-.ss-track-controls-name {
-  height: var(--target);
-  padding: 0 5px;
-  font-weight: 600;
-  line-height: var(--target);
+.ss-track-controls-head {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.ss-track-controls-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+}
+.ss-track-controls-toggle:hover {
+  color: var(--text);
+}
+.ss-track-controls-arrow {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.ss-track-controls-toggle[aria-expanded="true"] .ss-track-controls-arrow {
+  transform: rotate(90deg);
+}
+/* The name looks like a text until the pointer or the focus is on it. */
+.ss-track-controls-head .ss-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.ss-track-controls-head .ss-field-input {
+  width: 100%;
+  padding: 0 4px;
+  border-color: transparent;
+  background: none;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.ss-track-controls-head .ss-field-input:hover,
+.ss-track-controls-head .ss-field-input:focus {
+  border-color: var(--line);
+  background: var(--surface);
+}
+.ss-track-controls-head .ss-field-input::placeholder {
+  color: var(--dim);
+  font-weight: 400;
+  opacity: 1;
+}
+/* Only for assistive technology: there is no space for it. */
+.ss-track-controls-head .ss-field-label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 .ss-scale-controls {
   display: grid;
@@ -684,17 +738,18 @@
     grid-template-columns: minmax(0, 1fr);
     height: calc(var(--target) + var(--lane-height) + 44px);
   }
-  .ss-track-row.is-selected {
+  .ss-track-row.is-open {
     flex-basis: 300px;
   }
-  .ss-track-row.is-selected:has(.ss-drum-controls) {
+  .ss-track-row.is-open:has(.ss-drum-controls) {
     flex-basis: 400px;
   }
   .ss-track-controls {
     flex-flow: row wrap;
   }
-  .ss-track-controls-name {
-    flex: 1;
+  .ss-track-controls-head {
+    flex: 1 1 25%;
+    min-width: 0;
   }
   .ss-scale-controls {
     order: 1;

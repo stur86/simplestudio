@@ -38,6 +38,8 @@ export interface SessionState {
   readonly showOthers: boolean;
   /** The view goes on with the playback. */
   readonly follow: boolean;
+  /** The selected track shows its roll. If false, all tracks are closed. */
+  readonly isTrackOpen: boolean;
   /** The selected track; null only if the song has none. */
   readonly trackId: string | null;
   /** The instrument on the Instruments tab; null only if the song has none. */
@@ -85,7 +87,12 @@ export interface Session {
   /** Move the visible range only as far as necessary to show these bars. */
   reveal(bars: BarRange): void;
 
+  /** Select a track. It then shows its roll, unless all tracks are closed. */
   selectTrack(trackId: string): void;
+  /** Select a track and show its roll. */
+  openTrack(trackId: string): void;
+  /** Close the roll, so that all tracks are small. The track stays selected, but not its notes. */
+  closeTrack(): void;
   selectInstrument(instrumentId: string): void;
   selectNotes(refs: readonly NoteRef[]): void;
   /** Select a copy of a section and show its bars. */
@@ -193,6 +200,14 @@ export function createSession(options: SessionOptions): Session {
   function selectTrack(trackId: string): void {
     const isKnown = getSong().tracks.some(({ id }) => id === trackId);
     if (isKnown && trackId !== getState().trackId) update({ trackId, notes: [] });
+  }
+
+  /** Select a track and show its roll. */
+  function openTrack(trackId: string): void {
+    asOneChange(() => {
+      selectTrack(trackId);
+      if (getState().trackId === trackId) update({ isTrackOpen: true });
+    });
   }
 
   /** Select the instrument for the Instruments tab. */
@@ -312,6 +327,8 @@ export function createSession(options: SessionOptions): Session {
     setRange: (range) => update({ range: clampRange(range, getSong().bars) }),
     reveal,
     selectTrack,
+    openTrack,
+    closeTrack: () => update({ isTrackOpen: false, notes: [] }),
     selectInstrument,
     selectNotes,
     selectPlacement,

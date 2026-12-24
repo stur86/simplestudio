@@ -13,7 +13,7 @@ import { FIRST_DRUMS, newInstrument, rowsWithSounds } from "../song/newInstrumen
 /** Add a track that uses an instrument of the song. */
 export function addTrackWith(session: Session, instrumentId: string): void {
   const trackId = session.newId();
-  if (session.send({ type: "addTrack", trackId, instrumentId })) session.selectTrack(trackId);
+  if (session.send({ type: "addTrack", trackId, instrumentId })) session.openTrack(trackId);
 }
 
 /**
@@ -24,7 +24,7 @@ export function addDrumTrack(session: Session): void {
   const { rows, commands } = rowsWithSounds(session.getSong(), FIRST_DRUMS, session.newId);
   const trackId = session.newId();
   commands.push({ type: "addDrumTrack", trackId, rows });
-  if (session.send(commands)) session.selectTrack(trackId);
+  if (session.send(commands)) session.openTrack(trackId);
 }
 
 /** Add an instrument with a preset, and give it to its target. */
@@ -51,7 +51,7 @@ export function addNewInstrument(
 
   if (!session.send(commands)) return;
   session.selectInstrument(instrument.id);
-  if (newTrackId !== null) session.selectTrack(newTrackId);
+  if (newTrackId !== null) session.openTrack(newTrackId);
 }
 
 /** Add copies of instruments from another song. */

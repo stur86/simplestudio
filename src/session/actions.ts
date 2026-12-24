@@ -108,10 +108,11 @@ function helpItems(host: ActionHost): MenuItem[] {
 
 /** The items of the Edit menu. */
 function editItems(session: Session): MenuItem[] {
-  const { canUndo, canRedo, canPaste, notes, placementId, trackId } = session.getState();
+  const { canUndo, canRedo, canPaste, notes, placementId, trackId, isTrackOpen } = session.getState();
   const isHidden = isSongHidden(session);
   const noNotes = isHidden || notes.length === 0;
-  const noTrack = isHidden || trackId === null;
+  // These change or select notes, which a closed track does not let the user edit.
+  const noTrack = isHidden || trackId === null || !isTrackOpen;
   const noSelection = noNotes && (isHidden || placementId === null);
   return [
     { label: "Undo", shortcut: "Ctrl+Z", disabled: !canUndo, run: () => session.undo() },

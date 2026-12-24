@@ -111,6 +111,7 @@ const FIRST_STATE: SessionState = {
   chord: "single",
   range: { from: 0, to: 8 },
   showOthers: false,
+  isTrackOpen: true,
   follow: true,
   trackId: "lead",
   instrumentId: "lead",
@@ -286,6 +287,19 @@ describe("selection", () => {
     expect(state().notes).toEqual([free("a")]);
     session.selectTrack("bass");
     expect(state().notes).toEqual([]);
+  });
+
+  test("a closed track keeps the selection of the track, but not of its notes", () => {
+    const { session, state } = setUp();
+    session.selectNotes([free("a")]);
+    session.closeTrack();
+    expect(state()).toMatchObject({ trackId: "lead", notes: [], isTrackOpen: false });
+    session.selectTrack("bass");
+    expect(state()).toMatchObject({ trackId: "bass", isTrackOpen: false });
+    session.openTrack("nobody");
+    expect(state().isTrackOpen).toBe(false);
+    session.openTrack("bass");
+    expect(state()).toMatchObject({ trackId: "bass", isTrackOpen: true });
   });
 
   test("a copy of a section clears the notes and shows its bars, but keeps the track", () => {

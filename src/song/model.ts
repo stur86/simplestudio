@@ -41,6 +41,8 @@ export interface SongNote {
 /** What all tracks have. */
 interface TrackBase {
   id: string;
+  /** The user's own name for the track, not empty. Absent if it has none. */
+  name?: string;
   /** 0..1. */
   volume: number;
   muted: boolean;

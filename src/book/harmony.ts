@@ -93,7 +93,7 @@ export function chordSteps({ root, chord }: KeyChord): number[] {
 }
 
 /** The lowest note of a chord in the accompaniment: G3. */
-const LOWEST_VOICE = 55;
+export const LOWEST_VOICE = 55;
 
 /**
  * Place a chord in one fixed octave, from the lowest note up. Thus the notes of two chords

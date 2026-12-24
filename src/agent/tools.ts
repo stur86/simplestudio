@@ -43,6 +43,7 @@ const beatsPerBar = z.union([z.literal(2), z.literal(3), z.literal(4)]);
 const bars = z.number().int().min(1).max(SONG_LIMITS.bars.max).describe("Length of the song");
 
 const track = z.string().describe("Id of a track");
+const trackLabel = z.string().describe('Name of the track, for example "Melody"');
 const instrument = z.string().describe("Id or name of an instrument of the song");
 const sound = z.string().describe("Id of a sound from list_sounds");
 const section = z.string().describe("Id or name of a section");
@@ -178,6 +179,7 @@ export const TOOLS = {
     input: z.strictObject({
       instrument: instrument.optional(),
       sound: sound.optional(),
+      name: trackLabel.optional(),
       volume: volume.optional().describe("Default 0.8"),
       scale: scale.optional(),
     }),
@@ -193,13 +195,15 @@ export const TOOLS = {
         .max(SONG_LIMITS.drumRows.max)
         .optional()
         .describe("From the bottom row up. Each has a sound or an instrument"),
+      name: trackLabel.optional(),
       volume: volume.optional().describe("Default 0.8"),
     }),
   },
   change_track: {
-    description: "Change the instrument, mix, scale or place of a track.",
+    description: "Change the name, instrument, mix, scale or place of a track.",
     input: z.strictObject({
       track,
+      name: trackLabel.optional().describe("New name; empty to use the name of the instrument"),
       instrument: instrument.optional().describe("Not for a drum track"),
       volume: volume.optional(),
       muted: z.boolean().optional(),

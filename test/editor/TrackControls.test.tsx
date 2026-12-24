@@ -26,17 +26,19 @@ const SONG = COMMANDS.reduce(applyCommand, createSong());
 const TRACK = SONG.tracks[1] as MelodyTrack;
 
 /** Render the controls of track 2, with changes of the track, and record all calls. */
-function setUp(trackChanges: Partial<MelodyTrack> = {}, selected = false) {
+function setUp(trackChanges: Partial<MelodyTrack> = {}, selected = false, open = selected) {
   const track = { ...TRACK, ...trackChanges };
   const song = { ...SONG, tracks: [SONG.tracks[0]!, track] };
   const calls = {
     onSelect: mock(() => {}),
+    onOpen: mock(() => {}),
+    onClose: mock(() => {}),
     onCommand: mock((_command: SongCommand) => {}),
     onEditInstrument: mock(() => {}),
     onNewInstrument: mock(() => {}),
     onMenu: mock((_position: { x: number; y: number }) => {}),
   } satisfies Partial<TrackControlsProps>;
-  render(<TrackControls song={song} track={track} selected={selected} {...calls} />);
+  render(<TrackControls song={song} track={track} selected={selected} open={open} {...calls} />);
   return { song, track, ...calls };
 }
 
@@ -175,10 +177,12 @@ function focusIn(element: HTMLElement, isVisible: boolean): void {
 }
 
 describe("TrackControls selection", () => {
-  test("a press beside the controls selects the track", () => {
-    const { onSelect } = setUp();
+  test.each([true, false])("a press beside the controls opens a closed track, with selected = %p", (selected) => {
+    const { onOpen } = setUp({}, selected, false);
+    fireEvent.pointerDown(getGroup(), { button: 2 });
+    expect(onOpen).not.toHaveBeenCalled();
     fireEvent.pointerDown(getGroup(), { button: 0 });
-    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   test.each(PARTS)("a press on %s does not select the track, because the layout would move", (_name, get) => {
@@ -200,6 +204,51 @@ describe("TrackControls selection", () => {
     fireEvent.pointerDown(getSelect(), { button: 0 });
     fireEvent.focus(getSelect());
     expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
+describe("TrackControls head", () => {
+  const getName = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Name of track 2" });
+  /** Type a name and leave the field. */
+  function type(text: string): void {
+    fireEvent.change(getName(), { target: { value: text } });
+    fireEvent.blur(getName());
+  }
+
+  test("the arrow opens a closed track and closes an open one", () => {
+    const closed = setUp({}, true, false);
+    expect(screen.queryByRole("button", { name: "Delete track 2" })).toBeNull();
+    fireEvent.click(getButton("Open track 2"));
+    expect(closed.onOpen).toHaveBeenCalledTimes(1);
+    cleanup();
+    const opened = setUp({}, true, true);
+    fireEvent.click(getButton("Close track 2"));
+    expect(opened.onClose).toHaveBeenCalledTimes(1);
+    expect(opened.onOpen).not.toHaveBeenCalled();
+  });
+
+  test("a new name goes to the track, without the spaces around it", () => {
+    const { onCommand } = setUp();
+    type("  Melody ");
+    expect(onCommand.mock.calls).toEqual([[{ type: "renameTrack", trackId: "second", name: "Melody" }]]);
+  });
+
+  test("the name shows, and an empty field removes it", () => {
+    const { onCommand } = setUp({ name: "Lead" });
+    expect(screen.getByRole("group", { name: "Track 2: Lead" })).toBeDefined();
+    expect(getName().value).toBe("Lead");
+    type(" Lead ");
+    expect(onCommand).not.toHaveBeenCalled();
+    type("");
+    expect(onCommand.mock.calls).toEqual([[{ type: "renameTrack", trackId: "second", name: "" }]]);
+  });
+
+  test("the focus in the name does not open the track, because the layout would move", () => {
+    const { onSelect, onOpen } = setUp();
+    fireEvent.pointerDown(getName(), { button: 0 });
+    focusIn(getName(), true);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });
 
