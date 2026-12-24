@@ -12,6 +12,10 @@ export interface KeyboardProps {
   to: number;
   /** Pitches to show as pressed. The parent owns this. */
   pressed: ReadonlySet<number>;
+  /** Semitones above C, 0..11, of the keys to mark in each octave. Default: none. */
+  marked?: ReadonlySet<number>;
+  /** The one of them to mark more strongly. */
+  root?: number;
   onPress: (pitch: number) => void;
   onRelease: (pitch: number) => void;
 }
@@ -25,9 +29,10 @@ function pitchRange(from: number, to: number): number[] {
 }
 
 /** Give the CSS classes of one key. */
-function keyClassName(pitch: number, isPressed: boolean): string {
+function keyClassName(pitch: number, isPressed: boolean, mark: "root" | "in" | null): string {
   const classes = ["ss-key"];
   if (BLACK_KEY_STEPS.has(pitch % 12)) classes.push("is-black");
+  if (mark !== null) classes.push(mark === "root" ? "is-marked is-root" : "is-marked");
   if (isPressed) classes.push("is-pressed");
   return classes.join(" ");
 }
@@ -116,7 +121,7 @@ function useKeyPointers(
  * same time, and each can slide from key to key.
  */
 export function Keyboard(props: KeyboardProps): JSX.Element {
-  const { from, to, pressed, onPress, onRelease } = props;
+  const { from, to, pressed, marked, root, onPress, onRelease } = props;
   const { handleDown, handleOver } = useKeyPointers(onPress, onRelease);
 
   return (
@@ -125,11 +130,12 @@ export function Keyboard(props: KeyboardProps): JSX.Element {
         const name = noteName(pitch);
         const isPressed = pressed.has(pitch);
         const isC = pitch % 12 === 0;
+        const mark = !marked?.has(pitch % 12) ? null : pitch % 12 === root ? "root" : "in";
         return (
           <button
             key={pitch}
             type="button"
-            className={keyClassName(pitch, isPressed)}
+            className={keyClassName(pitch, isPressed, mark)}
             tabIndex={-1}
             aria-label={name}
             aria-pressed={isPressed}

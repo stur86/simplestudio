@@ -52,13 +52,12 @@
 .ss-home-link:hover {
   background: color-mix(in srgb, var(--action) 88%, #000);
 }
-.ss-home-link.is-later {
-  border-color: var(--line);
+.ss-home-link.is-second {
   background: none;
-  color: var(--dim);
+  color: var(--text);
 }
-.ss-home-link.is-later:hover {
-  border-color: var(--dim);
+.ss-home-link.is-second:hover {
+  background: color-mix(in srgb, var(--action) 12%, transparent);
 }
 .ss-home-link-name {
   font-size: 19px;

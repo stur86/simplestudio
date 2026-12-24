@@ -5,6 +5,7 @@ import { Playhead } from "../editor/Playhead.tsx";
 import { TrackStrip } from "../editor/TrackStrip.tsx";
 import type { Player } from "../player/player.ts";
 import type { Song } from "../song/model.ts";
+import { flattenSong } from "../song/query.ts";
 import { findPart, PARTS } from "./parts.ts";
 import type { PartId } from "./parts.ts";
 
@@ -12,19 +13,26 @@ import type { PartId } from "./parts.ts";
 export interface PartListProps {
   song: Song;
   player: Player;
-  onMute: (id: PartId, muted: boolean) => void;
+  /** The parts to show. Default: all. */
+  parts?: readonly PartId[];
+  /** Absent for a list without switches. */
+  onMute?: (id: PartId, muted: boolean) => void;
 }
 
-/** Show all parts of the book. A part that the song does not have is empty. */
-export function PartList({ song, player, onMute }: PartListProps): JSX.Element {
+/** Show the parts of a song. A part that the song does not have is empty. */
+export function PartList({ song, player, parts, onMute }: PartListProps): JSX.Element {
+  // A part can be there without notes: it then only keeps its sound and its scale.
+  const noted = new Set(flattenSong(song).map(({ trackId }) => trackId));
+  const shown = parts ? parts.map((wanted) => PARTS.find(({ id }) => id === wanted)!) : PARTS;
   const range = { from: 0, to: song.bars };
   return (
     <ul className="ss-book-parts">
-      {PARTS.map(({ id, name }) => {
+      {shown.map(({ id, name }) => {
         const track = findPart(song, id);
+        const hasNotes = noted.has(id);
         return (
           <li key={id} className="ss-book-part">
-            {track ? (
+            {track && hasNotes && onMute ? (
               <label className="ss-book-check">
                 <input
                   type="checkbox"
@@ -34,10 +42,10 @@ export function PartList({ song, player, onMute }: PartListProps): JSX.Element {
                 {name}
               </label>
             ) : (
-              <span className="ss-book-part-name">{name}</span>
+              <span className={hasNotes ? undefined : "ss-book-part-name"}>{name}</span>
             )}
             <div className="ss-book-part-music">
-              {track ? (
+              {hasNotes ? (
                 <TrackStrip
                   song={song}
                   trackId={id}

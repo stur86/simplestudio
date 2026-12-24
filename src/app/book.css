@@ -53,9 +53,6 @@
 .ss-book-contents li {
   margin-bottom: 12px;
 }
-.ss-book-contents .is-later {
-  color: var(--dim);
-}
 
 .ss-book-pages {
   display: flex;
@@ -220,4 +217,218 @@
   padding-left: 8px;
   font-size: 13px;
   line-height: 36px;
+}
+
+/* ---- Notes: the roll and its chords ----------------------------------- */
+.ss-book-roll.is-tall {
+  --keys-width: 48px;
+}
+.ss-book-roll.is-tall .ss-roll {
+  overflow-y: scroll;
+  height: 374px;
+  scrollbar-width: thin;
+}
+/* The rows stay under the scroll bar, so the beats above them need the same space. */
+.ss-book-roll.is-tall .ss-book-beats {
+  overflow-y: scroll;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+/* The marks are above the rows of the scale and below the notes. */
+.ss-book-roll .ss-roll-surface {
+  isolation: isolate;
+}
+.ss-book-chord-marks {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+.ss-book-chord-mark {
+  position: absolute;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  width: var(--ss-w);
+  height: var(--ss-h);
+  border-block: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.ss-key.is-marked {
+  background: #bcd6f5;
+  color: #23242a;
+}
+.ss-key.is-marked.is-root {
+  background: #7fb2ee;
+}
+.ss-key.is-black.is-marked {
+  background: #3b6ea8;
+}
+.ss-key.is-black.is-marked.is-root {
+  background: #5a96dc;
+}
+.ss-key.is-marked.is-pressed {
+  background: #4e8fdb;
+}
+
+/* ---- Chords and sections ---------------------------------------------- */
+.ss-book-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ss-book-slot {
+  display: grid;
+  gap: 2px;
+  padding: 6px 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sunken);
+  font-size: 18px;
+  font-weight: 600;
+}
+.ss-book-slot-bar {
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ss-book-slot[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ss-book-slot.is-playing {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+}
+.ss-book-chord {
+  min-width: 48px;
+}
+.ss-book-chord small {
+  color: var(--dim);
+  font-size: 11px;
+}
+.ss-book-blocks {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.ss-book-block {
+  height: 46px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--ss-section);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.ss-book-block[aria-pressed="true"] {
+  border-color: var(--text);
+}
+.ss-book-block.is-playing {
+  box-shadow: 0 5px 0 -1px var(--text);
+}
+.ss-book-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--bad);
+  border-radius: 6px;
+}
+.ss-book-question p {
+  flex: 1 1 240px;
+}
+
+/* ---- Sounds ----------------------------------------------------------- */
+.ss-book-sounds {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.ss-book-sound {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 200px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.ss-book-sound .ss-slider {
+  grid-template-columns: minmax(0, 1fr) 3rem;
+}
+/* The name of the part is at the start of the row, and the input has its own label. */
+.ss-book-sound .ss-slider-label {
+  display: none;
+}
+@media (max-width: 560px) {
+  .ss-book-sound {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .ss-book-sound .ss-slider {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- Reference pages -------------------------------------------------- */
+.ss-book-table {
+  overflow-x: auto;
+}
+.ss-book-table table {
+  min-width: 520px;
+  margin: 0;
+  font-size: 14px;
+}
+.ss-book-table .ss-book-group {
+  padding-top: 18px;
+  color: var(--dim);
+  font-weight: 600;
+}
+.ss-book-notes {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ss-book-chords {
+  white-space: nowrap;
+}
+.ss-book-hear {
+  width: 34px;
+  padding: 0;
+}
+.ss-book-hear.is-playing {
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
+}
+.ss-book-pattern {
+  display: grid;
+  gap: 3px;
+}
+.ss-book-pattern-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ss-book-pattern-name {
+  width: 74px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.ss-book-step {
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.ss-book-step.is-beat {
+  border-color: var(--bar-line);
+}
+.ss-book-step.is-hit {
+  background: var(--accent);
+}
+.ss-book dt {
+  margin-top: 14px;
+  font-weight: 600;
+}
+.ss-book dd {
+  margin: 0;
 }

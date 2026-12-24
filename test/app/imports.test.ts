@@ -30,13 +30,18 @@ test("only the standalone program imports the connection for agents", async () =
   expect(pages).toEqual(["app/standaloneStudio.tsx"]);
 });
 
+/** The pages of the book, as paths from the root of the project. */
+async function bookPages(): Promise<string[]> {
+  return (await Array.fromAsync(new Glob("book/*.html").scan(`${SRC}/..`))).sort();
+}
+
 /** Read a file of the project. */
 const read = (path: string) => Bun.file(`${SRC}/../${path}`).text();
 
 test("each page loads one style sheet, because the dev server changes the order of several", async () => {
   const start = await read("src/app/startStudio.tsx");
   expect(start.match(/import "[^"]*\.css"/g)).toEqual(['import "./main.css"']);
-  for (const page of ["index.html", "tutorial.html", "book/parts.html", "book/tempo.html", "book/drums.html"]) {
+  for (const page of ["index.html", "tutorial.html", ...(await bookPages())]) {
     expect((await read(page)).match(/rel="stylesheet"/g)).toHaveLength(1);
   }
   for (const [page, entry] of [["studio.html", "siteStudio"], ["standalone.html", "standaloneStudio"]]) {
@@ -46,4 +51,18 @@ test("each page loads one style sheet, because the dev server changes the order 
     expect(await read(`src/app/${entry}.tsx`)).not.toContain(".css");
   }
   expect(await read("src/app/book.tsx")).not.toContain(".css");
+});
+
+test("each page of the book is on the server and in the contents, and its links go to a page", async () => {
+  const pages = await bookPages();
+  const server = await read("src/siteServer.ts");
+  const contents = await read("tutorial.html");
+  expect(pages.length).toBeGreaterThan(10);
+  for (const page of pages) {
+    expect(server).toContain(`"/${page}": `);
+    expect(contents).toContain(`href="./${page}"`);
+    for (const [, link] of (await read(page)).matchAll(/href="\.\/([^"]+)"/g)) {
+      expect(pages).toContain(`book/${link}`);
+    }
+  }
 });

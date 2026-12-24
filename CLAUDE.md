@@ -75,27 +75,19 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 
 ## The tutorial book
 
-`docs/book-plan.md` has the full plan and its status. The text of a chapter is in `book/`. An
-element with `data-applet="name"` gets the applet of that name from `src/book/applets.tsx`.
-Add each new page to `src/siteServer.ts` and to `tutorial.html`.
+A book with interactive applets for people who are not musicians, for example to compose a loop
+for a game. It has ten chapters and five reference pages. `docs/book-plan.md` has the rules for
+the text, the design and what is left to do.
 
-All chapters work on one song, which `src/app/bookSong.ts` saves. Each part of it is a track with
-a fixed id (`src/book/parts.ts`), so that a later chapter finds it. Do not change these ids.
-
-This is a plan for the coming tutorial book; update this section once it's done.
-
-The core idea is a book with interactive applets (using the components of Simple Studio) that teaches the basics of composition/music theory and lets the user build a small song.
-
-Most important: the style should be simple, direct, basic. This is aimed at non-professionals aiming to e.g. compose a bit of music for a game, not actual aspiring composers.
-
-It should cover the core ideas in general, though pointing at Simple Studio for examples. I'm no expert so I don't know the exact key concepts but I can imagine something going about:
-
-- tempo, bars, beat
-- core melody
-- accompainment
-- scales, how to pick one, how to use it
-- chords, how/when to pick them
-- chord progressions
-- drumline
-
-Particularly useful would also be to have reference pages/table listing all the scales and chords supported by SimpleStudio and a guide to how/when to use them (mood etc).
+- The text is in `book/`, one HTML file for each page. An element with `data-applet="name"` gets
+  the applet of that name from `src/book/applets.tsx`.
+- Add each new page to `src/siteServer.ts` and to `tutorial.html`. A test checks this.
+- All chapters work on one song, which `src/app/bookSong.ts` saves. Each part of it is a track with
+  a fixed id (`src/book/parts.ts`), so that a later chapter finds it. Do not change these ids.
+- A chapter must also work if the reader skipped the ones before it.
+- After chapter 9, the song can have sections. Write notes only in the bars that `regionAt`
+  (`src/book/writing.ts`) gives. Otherwise linked copies get the same notes two times.
+- `src/book/harmony.ts` calculates the chords of each scale, and reads the reader's chords from the
+  notes. `src/book/guides.ts` has the moods. A new scale or chord needs a text there, and a scale
+  without seven notes also needs an entry in `CHORD_SOURCES`.
+- Ask with `useQuestion`, not with `confirm`, before an applet removes work of the reader.

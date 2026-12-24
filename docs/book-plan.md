@@ -1,6 +1,8 @@
 # Plan for the tutorial book
 
-Status: chapters 1 to 3 are built, with the song that all chapters share. The rest is a plan.
+Status: all ten chapters and the reference pages are built. Two checks remain, and only people can
+do them: a reader who knows no music (step 5), and a musician who listens to the examples and
+reads the mood tables.
 
 ## Goal
 
@@ -73,10 +75,11 @@ but the reader can put a note anywhere.
 All 19 scales are permitted, but the advice for chords must work for each of them:
 
 - In scales with seven notes, make the chords from every other note of the scale.
-- Pentatonic and blues scales do not have enough notes for this. Recommend the chords of the major or
-  minor scale on the same root, and use the small scale for the melody.
-- For the other five-note scales, recommend a held root or a power chord if it fits. Tell the
-  reader that these scales are more difficult, and give a link to the reference page.
+- Smaller scales do not have enough notes for this. Take the chords from a seven-note scale on the
+  same root that contains the small one: major, minor, Phrygian or Locrian (`CHORD_SOURCES`). Only
+  the extra note of the blues scale is in none of them. Use the small scale for the melody.
+- Tell the reader that the more exotic scales are more difficult, and give a link to the
+  reference page.
 
 ## Reference pages
 
@@ -137,9 +140,9 @@ of that scale.
 
 ### Other pages
 
-- **Progressions:** 8 to 10 examples for common moods, each with a play button. This helps
+- **Progressions:** 14 examples for common moods, each with a play button. This helps
   beginners more than the list of chords.
-- **Drum patterns:** about 6, for example rock, dance, slow, march and waltz.
+- **Drum patterns:** 8, for example rock, dance, slow, march and waltz.
 - **Words:** one line for each term in the book.
 
 ## How to build it
@@ -174,10 +177,11 @@ of that scale.
 - "Your song so far" is in each chapter. It shows and plays all parts together.
 - When another tab, or the Back button, shows an old page of the book, the page takes the newest
   saved song (`src/app/bookSong.ts`).
-- Chapter 9 adds sections. The drum tools (ideas, copy bars) must then not write the same hits
-  into linked copies two times. Solve this in chapter 9.
+- Chapter 9 adds sections, all of the same length and with all four parts. The tools (ideas, copy
+  bars) then write only in one copy of a section, so that they do not write the same notes into
+  linked copies two times.
 - It starts empty, and the same song goes through all chapters. Each task shows only the part that
-  it needs.
+  it needs. The choice of a scale also starts the three parts with pitches, because a track holds it.
 - It stays in `localStorage` with its own key, so it never changes the song of the studio.
 - "Open in the studio" gives the song to `studio.html`. If the studio has a song, it must ask
   before it replaces it, as "Open..." does now, because this also clears the undo history.
@@ -190,11 +194,10 @@ of that scale.
 
 1. **Test the method (done).** Build chapter 3 (drums) complete, with the frame, the saved song, the
    hints and "Open in the studio". Then decide if the style and the length are correct, before more chapters are written.
-2. **Reference pages.** They are useful without the chapters, and they need few new parts.
-3. **Chapters 1, 2 (built), 4, 5 and 6.**
-4. **Chapters 7 to 10.** Then a reader can make a complete song.
-5. **Test with a reader** who knows no music. Correct the places where they stop. Then update
-   `CLAUDE.md` and `README.md`.
+2. **Reference pages (done).**
+3. **Chapters 1, 2, 4, 5 and 6 (done).**
+4. **Chapters 7 to 10 (done).** A reader can make a complete song.
+5. **Test with a reader** who knows no music. Correct the places where they stop.
 
 A person who knows music must listen to the examples and check the mood tables. Tests cannot tell
 if music sounds good.
