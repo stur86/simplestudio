@@ -13,7 +13,10 @@ Use Bun, not Node, npm or Vite.
   presets. It needs Chromium from Playwright, or `CHROMIUM_PATH`.
 - `bun run dev`: the standalone program. `bun run dev:site`: the website. Both use port 3000;
   set `PORT` to run them together.
-- `bun run build`: build both, to `dist/app` and `dist/site`.
+- `bun run build`: build both, to `dist/app` and `dist/site`. `bun run build:pages` builds only the
+  pages of the website, without the programs to download.
+- `bun run pictures`: run after a visible change of the studio. It makes the pictures of the
+  homepage again, in `src/app/pictures`. It needs Chromium, as `check:sound` does.
 
 ## Two products
 
@@ -53,6 +56,8 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 - `src/editor` and `src/applets` must not import `src/studio`.
 - Each page loads one style sheet, because the dev server changes the order of several. Add new
   style files to `src/app/main.css` (studio) or `src/app/book.css` (book) with `@import`. The order matters.
+- The programs to download are in `scripts/build-downloads.ts`, and `index.html` has a button for
+  each. A test checks this.
 - Links between pages are relative, so that the website also works in a subfolder.
 - The MCP endpoint and the page connection accept only requests from the same computer
   (`src/server/localOnly.ts`). Keep this check on each new agent route.

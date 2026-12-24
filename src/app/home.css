@@ -1,64 +1,373 @@
-/* The homepage, with the common styles before its own. */
+/* The homepage, with the common styles before its own. The colours of the pictures are those of
+   the tracks and sections in the studio. */
 @import "./base.css";
 
-.ss-home {
-  display: grid;
-  gap: 24px;
-  max-width: 720px;
-  min-height: 100dvh;
-  margin: 0 auto;
-  padding: 32px 20px;
-  align-content: center;
+:root {
+  --hero: light-dark(#2f6db5, #1d4678);
+  --hero-row: light-dark(#2c68ae, #1b4272);
+  --melody: #4eae70;
+  --drums: #8b8f9a;
+  --sections: #c2571a;
+  --instruments: #5a6fc0;
+  scroll-behavior: smooth;
 }
-.ss-home-title {
-  margin: 0;
-  font-size: 40px;
-  line-height: 1.1;
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
 }
-.ss-home-text {
-  margin: -14px 0 0;
-  color: var(--dim);
+
+body {
   font-size: 17px;
+  line-height: 1.55;
 }
-.ss-home-picture {
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2 {
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(36px, 5.4vw, 64px);
+}
+h2 {
+  font-size: clamp(29px, 3.8vw, 44px);
+}
+h3 {
+  font-size: 23px;
+  line-height: 1.2;
+}
+picture {
+  display: block;
+}
+img {
   display: block;
   width: 100%;
-  padding: 12px 0;
-  border-block: 1px solid var(--line);
+  height: auto;
 }
-.ss-home-melody {
-  fill: #4eae70;
-}
-.ss-home-chords {
-  fill: #5a8dee;
-}
-.ss-home-links {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-  font-size: 15px;
-}
-.ss-home-link {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding: 18px 20px;
-  border: 1px solid var(--action);
-  border-radius: 8px;
-  background: var(--action);
-  color: #fff;
+
+/* ---- Links that look like buttons -------------------------------------- */
+.ss-home-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 20px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: inherit;
+  font-weight: 600;
   text-decoration: none;
 }
-.ss-home-link:hover {
-  background: color-mix(in srgb, var(--action) 88%, #000);
+.ss-home-button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.ss-home-link.is-second {
-  background: none;
-  color: var(--text);
+.ss-home-button small {
+  font-size: 14px;
+  font-weight: 400;
 }
-.ss-home-link.is-second:hover {
-  background: color-mix(in srgb, var(--action) 12%, transparent);
+.ss-home-button.is-main {
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
 }
-.ss-home-link-name {
+.ss-home-button.is-main:hover {
+  background: color-mix(in srgb, var(--action) 86%, #000);
+}
+.ss-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* ---- Top of the page --------------------------------------------------- */
+.ss-home-hero,
+.ss-home-band,
+.ss-home-footer {
+  padding-inline: max(20px, calc((100% - 1160px) / 2));
+}
+/* The rows of a piano roll, up to the middle of the picture of the studio. */
+.ss-home-hero {
+  background:
+    linear-gradient(transparent calc(100% - clamp(70px, 14vw, 200px)), var(--bg) 0),
+    repeating-linear-gradient(var(--hero) 0 28px, var(--hero-row) 28px 56px);
+  color: #fff;
+}
+.ss-home-hero :focus-visible {
+  outline-color: #fff;
+}
+.ss-home-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding-block: 18px;
+  font-size: 16px;
+}
+.ss-home-nav strong {
+  margin-right: auto;
   font-size: 19px;
+}
+.ss-home-nav a {
+  padding-block: 6px;
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.ss-home-nav a:not(:hover) {
+  text-decoration: none;
+}
+.ss-home-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px 56px;
+  align-items: end;
+  padding-block: clamp(28px, 5vw, 64px) clamp(28px, 4vw, 48px);
+}
+.ss-home-intro p:first-child {
+  font-size: 18px;
+}
+.ss-home-hero .ss-home-button.is-main {
+  border-color: #fff;
+  background: #fff;
+  color: #1d4678;
+}
+.ss-home-hero .ss-home-button.is-main:hover {
+  background: #e3ecf7;
+}
+.ss-home-screen img {
+  border-radius: 8px;
+  box-shadow: 0 18px 50px rgb(10 25 50 / 0.35);
+}
+
+/* ---- The parts of the page --------------------------------------------- */
+.ss-home-band {
+  padding-block: clamp(56px, 8vw, 104px);
+}
+.ss-home-lead {
+  max-width: 660px;
+  margin-top: 14px;
+  font-size: 19px;
+}
+
+/* ---- What the studio does ---------------------------------------------- */
+.ss-home-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 20px 56px;
+  align-items: center;
+  margin-top: clamp(36px, 5vw, 64px);
+}
+.ss-home-feature:nth-of-type(even) > div {
+  order: 1;
+}
+.ss-home-feature:nth-of-type(even) {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+}
+.ss-home-feature p {
+  margin-top: 10px;
+}
+/* The picture lies on a field in the colour of its part of the studio. */
+.ss-home-feature picture {
+  padding: clamp(16px, 3vw, 36px);
+  border-radius: 8px;
+  background: var(--field);
+}
+.ss-home-feature img {
+  border-radius: 4px;
+}
+.ss-home-feature.is-melody {
+  --field: var(--melody);
+}
+.ss-home-feature.is-drums {
+  --field: var(--drums);
+}
+.ss-home-feature.is-sections {
+  --field: var(--sections);
+}
+.ss-home-feature.is-instruments {
+  --field: var(--instruments);
+}
+.ss-home-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 24px 48px;
+  margin-top: clamp(48px, 6vw, 80px);
+}
+.ss-home-facts dt {
+  margin-bottom: 4px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* ---- The book ---------------------------------------------------------- */
+.ss-home-band.is-book {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 36px 72px;
+  align-items: center;
+  background: var(--surface);
+}
+.is-book p {
+  margin-top: 16px;
+}
+.ss-home-cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 3 / 4;
+  padding: 11% 10% 9% 14%;
+  border-radius: 3px 8px 8px 3px;
+  /* The fold beside the back of the book. */
+  background: linear-gradient(90deg, #1a3f6d 5%, #2f6db5 5%);
+  box-shadow: 0 16px 36px rgb(10 25 50 / 0.3);
+  color: #fff;
+  font-size: 16px;
+  text-decoration: none;
+}
+.ss-home-cover span:first-child {
+  font-size: clamp(28px, 3.4vw, 40px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.ss-home-cover svg {
+  fill: none;
+  stroke-width: 5;
+}
+.ss-home-cover .is-chords {
+  stroke: #9cc3f0;
+}
+.ss-home-cover .is-melody {
+  stroke: #fff;
+}
+.ss-home-chapters {
+  margin-top: 20px;
+  padding-left: 1.6em;
+  columns: 2 230px;
+  column-gap: 40px;
+}
+.ss-home-chapters li {
+  break-inside: avoid;
+  padding-block: 3px;
+}
+.ss-home-chapters li::marker {
+  color: var(--dim);
+}
+.ss-home-chapters a {
+  color: var(--accent);
+}
+
+/* ---- The download ------------------------------------------------------ */
+.ss-home-systems,
+.ss-home-notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 48px;
+  margin-top: 36px;
+}
+.ss-home-systems ul {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+.ss-home-systems .ss-home-button {
+  width: 100%;
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
+}
+.ss-home-systems .ss-home-button:hover {
+  background: color-mix(in srgb, var(--action) 86%, #000);
+}
+.ss-home-notes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 52px;
+  font-size: 16px;
+}
+.ss-home-notes ol {
+  padding-left: 1.4em;
+}
+.ss-home-notes li,
+.ss-home-notes p,
+.ss-home-notes pre {
+  margin: 10px 0 0;
+}
+.ss-home-notes pre {
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ss-home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  padding-block: 28px;
+  background: var(--hero);
+  color: #fff;
+}
+.ss-home-footer strong {
+  margin-right: auto;
+}
+.ss-home-footer a {
+  padding-block: 6px;
+  color: inherit;
+}
+.ss-home-footer :focus-visible {
+  outline-color: #fff;
+}
+
+/* ---- Narrow windows ---------------------------------------------------- */
+@media (max-width: 820px) {
+  .ss-home-intro,
+  .ss-home-feature,
+  .ss-home-feature:nth-of-type(even),
+  .ss-home-band.is-book,
+  .ss-home-systems,
+  .ss-home-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ss-home-feature:nth-of-type(even) > div {
+    order: 0;
+  }
+  .ss-home-cover {
+    width: min(100%, 250px);
+  }
+}
+@media (max-width: 560px) {
+  .ss-home-nav strong {
+    width: 100%;
+  }
+  /* The whole window would be too small to read, so show its left part. */
+  .ss-home-screen img {
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: left bottom;
+  }
+  .ss-home-feature:not(.is-instruments) img {
+    aspect-ratio: 2;
+    object-fit: cover;
+    object-position: right;
+  }
+  .ss-home-intro br {
+    display: none;
+  }
 }

@@ -12,9 +12,13 @@ Run `bun install` first.
 - `bun run dev:site`: start the website.
 - `bun run build:app`: write the standalone program to `dist/app/simple-studio`, as one
   executable for this type of computer. It does not need Bun.
-- `bun run build:site`: write the website to `dist/site/`, for any web server.
+- `bun run build:site`: write the website to `dist/site/`, for any web server. This includes the
+  downloads: the standalone program for Windows, macOS and Linux, as zip files of about 50 MB each.
+  The first build gets the parts for the other systems from the internet.
+- `bun run build:pages`: write only the pages of the website, without the downloads.
 - `bun run build`: do both builds.
 - `bun test` and `bun run typecheck`: check the code.
+- `bun run pictures`: make the pictures of the studio on the homepage again.
 - `bun run check:sound`: check the sound in a headless Chromium (from Playwright).
 
 `src/studio` is the program around one `Session` (`src/session`), which holds the open

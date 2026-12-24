@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Simple Studio</title>
+    <meta
+      name="description"
+      content="Write music with notes, drums, sections and your own instruments, in the browser or on your computer. With a tutorial book for people who have never written a song."
+    />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232f6db5'/%3E%3Cpath d='M3 11h4M6 8h4M9 5h4' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E"
@@ -11,58 +15,194 @@
     <link rel="stylesheet" href="./src/app/home.css" />
   </head>
   <body>
-    <main class="ss-home">
-      <h1 class="ss-home-title">Simple Studio</h1>
-      <p class="ss-home-text">Write music with notes, sections and your own instruments.</p>
-      <!-- The first bars of the example song. -->
-      <svg class="ss-home-picture" viewBox="0 0 720 188" aria-hidden="true">
-        <rect class="ss-home-chords" x="1" y="171" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="1" y="135" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="1" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="91" y="171" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="91" y="135" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="91" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="181" y="180" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="181" y="153" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="181" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="271" y="180" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="271" y="153" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="271" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="361" y="171" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="361" y="135" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="361" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="451" y="171" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="451" y="135" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="451" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="541" y="180" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="541" y="153" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="541" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="631" y="180" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="631" y="153" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-chords" x="631" y="108" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-melody" x="1" y="45" width="43" height="8" rx="2" />
-        <rect class="ss-home-melody" x="46" y="27" width="43" height="8" rx="2" />
-        <rect class="ss-home-melody" x="91" y="9" width="88" height="8" rx="2" />
-        <rect class="ss-home-melody" x="181" y="27" width="43" height="8" rx="2" />
-        <rect class="ss-home-melody" x="226" y="45" width="43" height="8" rx="2" />
-        <rect class="ss-home-melody" x="271" y="90" width="88" height="8" rx="2" />
-        <rect class="ss-home-melody" x="361" y="72" width="65.5" height="8" rx="2" />
-        <rect class="ss-home-melody" x="428.5" y="54" width="20.5" height="8" rx="2" />
-        <rect class="ss-home-melody" x="451" y="45" width="88" height="8" rx="2" />
-        <rect class="ss-home-melody" x="541" y="9" width="43" height="8" rx="2" />
-        <rect class="ss-home-melody" x="586" y="27" width="43" height="8" rx="2" />
-        <rect class="ss-home-melody" x="631" y="27" width="88" height="8" rx="2" />
-      </svg>
-      <nav class="ss-home-links" aria-label="Parts of Simple Studio">
-        <a class="ss-home-link" href="./studio.html">
-          <strong class="ss-home-link-name">Open the studio</strong>
-          <span>Write and play your own songs.</span>
-        </a>
-        <a class="ss-home-link is-second" href="./tutorial.html">
-          <strong class="ss-home-link-name">Tutorial book</strong>
-          <span>Compose your first song, step by step.</span>
-        </a>
+    <header class="ss-home-hero">
+      <nav class="ss-home-nav" aria-label="Main">
+        <strong>Simple Studio</strong>
+        <a href="#studio">The studio</a>
+        <a href="#book">The book</a>
+        <a href="#download">Download</a>
       </nav>
+      <div class="ss-home-intro">
+        <h1>Write your own music, <br />one note at a time</h1>
+        <div>
+          <p>
+            Simple Studio is a small program for composing songs. Draw notes on a grid, add a beat,
+            pick the instruments and listen. It runs in your browser, with nothing to install.
+          </p>
+          <p class="ss-home-actions">
+            <a class="ss-home-button is-main" href="./studio.html">Open the studio</a>
+            <a class="ss-home-button" href="#download">Download</a>
+          </p>
+        </div>
+      </div>
+      <div class="ss-home-screen">
+        <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/studio-dark.webp" />
+            <img src="./src/app/pictures/studio-light.webp" width="1280" height="760" alt="The studio with a song of four tracks: drums, electric piano, bass, and a flute melody that is open for changes." />
+          </picture>
+      </div>
+    </header>
+
+    <main>
+      <section class="ss-home-band" id="studio" aria-labelledby="studio-title">
+        <h2 id="studio-title">Everything a song needs, and not much else</h2>
+        <article class="ss-home-feature is-melody">
+          <div>
+            <h3>Draw the notes</h3>
+            <p>Click to add a note, and drag to make it longer. Choose a scale, and the notes that belong to it are shaded, so it is easy to find ones that sound right together. One click can also place a whole chord.</p>
+          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/notes-dark.webp" />
+            <img src="./src/app/pictures/notes-light.webp" width="750" height="240" alt="A flute melody on a grid of notes, with the notes of A minor shaded." loading="lazy" />
+          </picture>
+        </article>
+        <article class="ss-home-feature is-drums">
+          <div>
+            <h3>Build a beat</h3>
+            <p>Drums have their own track, with one row for each drum. Fill in the squares, and add or change drums whenever you like.</p>
+          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/drums-dark.webp" />
+            <img src="./src/app/pictures/drums-light.webp" width="750" height="240" alt="A drum track with rows for the open hat, closed hat, snare and kick." loading="lazy" />
+          </picture>
+        </article>
+        <article class="ss-home-feature is-sections">
+          <div>
+            <h3>Turn a loop into a song</h3>
+            <p>Mark some bars as a section, then place copies of it. The copies are linked: improve one, and all of them change. Make a copy independent when you want it to go its own way.</p>
+          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/sections-dark.webp" />
+            <img src="./src/app/pictures/sections-light.webp" width="750" height="186" alt="Three tracks with the sections A, A, B and A, one after the other. The drums are silent in section B." loading="lazy" />
+          </picture>
+        </article>
+        <article class="ss-home-feature is-instruments">
+          <div>
+            <h3>Shape the sound</h3>
+            <p>Start from 42 instruments and 6 drums, from flutes and pianos to the sounds of old game consoles. Then change how they start, fade, shine and wobble, and try them on the keyboard.</p>
+          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/instruments-dark.webp" />
+            <img src="./src/app/pictures/instruments-light.webp" width="736" height="447" alt="The settings of a flute: envelope, brightness, vibrato and arpeggio, above a piano keyboard." loading="lazy" />
+          </picture>
+        </article>
+        <dl class="ss-home-facts">
+          <div>
+            <dt>Sound files</dt>
+            <dd>Export the song, or only some bars of it, as a WAV file for your game or video.</dd>
+          </div>
+          <div>
+            <dt>Nothing gets lost</dt>
+            <dd>The studio saves your song as you work, and you can undo each step.</dd>
+          </div>
+          <div>
+            <dt>Your songs are yours</dt>
+            <dd>There is no account, and the studio does not upload your music. Save a song as a file to keep it or share it.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="ss-home-band is-book" id="book" aria-labelledby="book-title">
+        <a class="ss-home-cover" href="./tutorial.html" aria-hidden="true" tabindex="-1">
+          <span>Compose your first song</span>
+          <svg viewBox="0 0 120 84">
+            <g class="is-chords">
+              <path d="M4 78h24M4 66h24M4 57h24M32 78h24M32 66h24M32 54h24M60 75h24M60 66h24M60 57h24M88 75h24M88 63h24M88 54h24" />
+            </g>
+            <path class="is-melody" d="M4 36h10M18 27h10M32 15h22M60 18h16M78 15h6M88 27h22" />
+          </svg>
+          <span>Simple Studio</span>
+        </a>
+        <div>
+          <h2 id="book-title">Never written a song? Start with the book</h2>
+          <p>
+            A free, practical guide for people who need a piece of music and have never studied how
+            it works. Each chapter introduces one idea, lets you hear it, and has you use it in a
+            song of your own. By the end you have a finished piece, which you can open in the studio.
+          </p>
+          <ol class="ss-home-chapters">
+            <li><a href="./book/parts.html">What is in a song</a></li>
+            <li><a href="./book/tempo.html">Beat, bar and tempo</a></li>
+            <li><a href="./book/drums.html">A drum line</a></li>
+            <li><a href="./book/notes.html">Notes and scales</a></li>
+            <li><a href="./book/chords.html">Chords</a></li>
+            <li><a href="./book/progressions.html">Chord progressions</a></li>
+            <li><a href="./book/melody.html">A melody</a></li>
+            <li><a href="./book/accompaniment.html">Accompaniment and bass</a></li>
+            <li><a href="./book/sections.html">From a loop to a piece</a></li>
+            <li><a href="./book/sounds.html">Sounds and the finish</a></li>
+          </ol>
+          <p class="ss-home-actions">
+            <a class="ss-home-button is-main" href="./tutorial.html">Read the book</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="ss-home-band" id="download" aria-labelledby="download-title">
+        <h2 id="download-title">Keep the studio on your computer</h2>
+        <p class="ss-home-lead">
+          The downloaded program is the same studio. It works without an internet connection, and AI
+          agents can work on your songs with you.
+        </p>
+        <div class="ss-home-systems">
+          <div>
+            <h3>Windows</h3>
+            <ul>
+              <li><a class="ss-home-button" href="./downloads/simple-studio-windows.zip" download>Download for Windows <small>56 MB</small></a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>macOS</h3>
+            <ul>
+              <li><a class="ss-home-button" href="./downloads/simple-studio-mac-apple.zip" download>Download for Apple chips <small>42 MB</small></a></li>
+              <li><a class="ss-home-button" href="./downloads/simple-studio-mac-intel.zip" download>Download for Intel chips <small>45 MB</small></a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Linux</h3>
+            <ul>
+              <li><a class="ss-home-button" href="./downloads/simple-studio-linux.zip" download>Download for x64 <small>53 MB</small></a></li>
+              <li><a class="ss-home-button" href="./downloads/simple-studio-linux-arm.zip" download>Download for ARM64 <small>53 MB</small></a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="ss-home-notes">
+          <div>
+            <h3>How to start it</h3>
+            <ol>
+              <li>Unpack the zip file and run <code>simple-studio</code>. A window with some text opens. On
+                Linux, run it in a terminal.</li>
+              <li>Open the address in that text, usually <code>http://localhost:3000</code>, in your browser.</li>
+              <li>Keep the window open while you work. Close it to stop the program.</li>
+            </ol>
+            <p>
+              The program is not signed by a registered developer, so your system can warn you the
+              first time. On Windows, choose <b>More info</b> and then <b>Run anyway</b>. On macOS, go
+              to <b>System Settings</b>, <b>Privacy &amp; Security</b>, and choose <b>Open Anyway</b>.
+            </p>
+          </div>
+          <div>
+            <h3>Compose with an AI agent</h3>
+            <p>
+              An agent on your computer can read the open song, write notes, change instruments and
+              export the sound. You see each change as it happens, and can undo it. For example, to
+              connect Claude Code while the program runs:
+            </p>
+            <pre><code>claude mcp add --transport http simple-studio http://localhost:3000/mcp</code></pre>
+            <p>
+              Other agents that support MCP can use the same address. In the program, <b>Help</b> and
+              then <b>Connect an agent</b> shows it.
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <footer class="ss-home-footer">
+      <strong>Simple Studio</strong>
+      <a href="./studio.html">Open the studio</a>
+      <a href="./tutorial.html">Tutorial book</a>
+      <a href="#download">Download</a>
+    </footer>
   </body>
 </html>
