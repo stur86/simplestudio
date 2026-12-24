@@ -57,6 +57,9 @@
   background: none;
   color: var(--dim);
 }
+.ss-home-link.is-later:hover {
+  border-color: var(--dim);
+}
 .ss-home-link-name {
   font-size: 19px;
 }

@@ -28,9 +28,10 @@ export interface ActionHost {
   /** Rename the selected section. */
   renameSection(): void;
   showHelp(): void;
-  /** Tell how to connect an AI agent. */
-  showAgentHelp(): void;
-  goHome(): void;
+  /** Tell how to connect an AI agent; null if agents cannot use this page. */
+  showAgentHelp: (() => void) | null;
+  /** Leave the program; null if there is no homepage. */
+  goHome: (() => void) | null;
 }
 
 /** One menu of the menu bar. */
@@ -75,13 +76,7 @@ export function createActions(session: Session, host: ActionHost): Actions {
     { label: "Track", items: trackMenu },
     { label: "Section", items: sectionMenu },
     { label: "Play", items: playItems(session) },
-    {
-      label: "Help",
-      items: [
-        { label: "Mouse and keys", run: () => host.showHelp() },
-        { label: "Connect an agent...", run: () => host.showAgentHelp() },
-      ],
-    },
+    { label: "Help", items: helpItems(host) },
   ];
   const items = menus.flatMap((menu) => menu.items);
   return { menus, trackMenu, sectionMenu, handleKey: (event) => runShortcut(items, event) };
@@ -89,6 +84,8 @@ export function createActions(session: Session, host: ActionHost): Actions {
 
 /** The items of the File menu. */
 function fileItems(host: ActionHost): MenuItem[] {
+  const { goHome } = host;
+  const homeItems: MenuItem[] = goHome ? ["separator", { label: "Homepage", run: goHome }] : [];
   return [
     { label: "New song", run: () => host.newSong() },
     { label: "Open...", shortcut: "Ctrl+O", run: () => host.openSong() },
@@ -96,8 +93,16 @@ function fileItems(host: ActionHost): MenuItem[] {
     { label: "Export audio...", run: () => host.exportAudio() },
     "separator",
     { label: "Import instruments...", run: () => host.importInstruments() },
-    "separator",
-    { label: "Homepage", run: () => host.goHome() },
+    ...homeItems,
+  ];
+}
+
+/** The items of the Help menu. */
+function helpItems(host: ActionHost): MenuItem[] {
+  const { showAgentHelp } = host;
+  return [
+    { label: "Mouse and keys", run: () => host.showHelp() },
+    ...(showAgentHelp ? [{ label: "Connect an agent...", run: showAgentHelp }] : []),
   ];
 }
 

@@ -64,8 +64,10 @@ const WITH_SECTION = applyCommand(TWO_TRACKS, {
 });
 const OTHER_SONG = applyCommand(createSong({ title: "Other", tempo: 90 }), instrument("o", "tom"));
 
+const AGENT_URL = "http://localhost:3000/mcp";
+
 /** Show the program for a song. */
-function setUp(song: Song = TWO_TRACKS) {
+function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null = AGENT_URL) {
   const engine = createFakeEngine();
   const store = createSongStore(song);
   const player = createPlayer({ engine, store, every: () => () => {} });
@@ -78,7 +80,7 @@ function setUp(song: Song = TWO_TRACKS) {
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ session, player, newSong, saveFile, renderAudio, goHome, agentUrl: "http://localhost:3000/mcp" }} />
+      <StudioApp {...{ session, player, newSong, saveFile, renderAudio, agentUrl, goHome: hasHome ? goHome : null }} />
     </EngineProvider>,
   );
   return { session, saveFile, renderAudio, goHome, unmount };
@@ -765,6 +767,15 @@ describe("Help and Homepage", () => {
     const { goHome } = setUp();
     chooseMenu("File", "Homepage");
     expect(goHome).toHaveBeenCalledTimes(1);
+  });
+
+  test("without a homepage and an address for agents, the menus do not have their items", () => {
+    setUp(TWO_TRACKS, false, null);
+    const bar = screen.getByRole("menubar");
+    fireEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
+    expect(menuTexts("File").at(-1)).toStartWith("Import instruments...");
+    fireEvent.click(within(bar).getByRole("menuitem", { name: "Help" }));
+    expect(menuTexts("Help")).toHaveLength(1);
   });
 });
 

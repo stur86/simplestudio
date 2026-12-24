@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "bun --hot ./src/server.ts",
     "start": "bun ./src/server.ts",
-    "build": "bun build ./index.html ./studio.html --outdir ./dist --target browser",
+    "dev:site": "bun --hot ./src/siteServer.ts",
+    "build": "bun run build:site && bun run build:app",
+    "build:site": "rm -rf ./dist/site && bun build ./index.html ./studio.html ./tutorial.html --outdir ./dist/site --target browser --production",
+    "build:app": "bun build --compile --production --no-compile-autoload-dotenv --no-compile-autoload-bunfig ./src/server.ts --outfile ./dist/app/simple-studio",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "check:sound": "bun scripts/check-sound.ts"

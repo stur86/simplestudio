@@ -1,8 +1,7 @@
-// Development and production server for the two pages, and for agents.
+// Server of the standalone program: the studio, and the connection for agents.
 import { homedir } from "node:os";
 import { join } from "node:path";
-import home from "../index.html";
-import studio from "../studio.html";
+import studio from "../standalone.html";
 import { MCP_PATH } from "./agent/protocol.ts";
 import { createAgentRoutes } from "./server/agentRoutes.ts";
 import { createBridge } from "./server/bridge.ts";
@@ -19,7 +18,7 @@ const agent = createAgentRoutes({
 });
 
 const server = Bun.serve({
-  routes: { "/": home, "/studio.html": studio, ...agent.routes },
+  routes: { "/": studio, ...agent.routes },
   websocket: agent.websocket,
 });
 

@@ -30,7 +30,7 @@ export type OpenDialog =
   | { kind: "change-sound"; instrument: Instrument }
   | { kind: "export" }
   | { kind: "help" }
-  | { kind: "agent" };
+  | { kind: "agent"; agentUrl: string };
 
 /** Properties of `StudioDialogs`. */
 export interface StudioDialogsProps {
@@ -40,8 +40,6 @@ export interface StudioDialogsProps {
   menus: readonly ActionMenu[];
   /** Makes a sound file of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
-  /** Address for agents; null if they cannot use this page. */
-  agentUrl: string | null;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: Blob) => void;
   /** Open another dialog in place of this one. */
@@ -133,7 +131,7 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
     case "help":
       return <HelpDialog menus={menus} onClose={onClose} />;
     case "agent":
-      return <AgentDialog agentUrl={props.agentUrl} onClose={onClose} />;
+      return <AgentDialog agentUrl={dialog.agentUrl} onClose={onClose} />;
   }
 }
 

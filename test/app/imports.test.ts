@@ -1,4 +1,4 @@
-// Tests the rule that keeps the sound engine replaceable: only the entry point names it.
+// Tests the rule that keeps the sound engine replaceable: only one file names it.
 import { expect, test } from "bun:test";
 import { Glob } from "bun";
 
@@ -15,8 +15,8 @@ async function importers(pattern: RegExp): Promise<string[]> {
   return found.sort();
 }
 
-test("only app/main.tsx imports the Web Audio engine", async () => {
-  expect(await importers(/\/webAudio\.ts$/)).toEqual(["app/main.tsx"]);
+test("only app/startStudio.tsx imports the Web Audio engine", async () => {
+  expect(await importers(/\/webAudio\.ts$/)).toEqual(["app/startStudio.tsx"]);
 });
 
 test("outside src/engine, only the engine interface and the Web Audio engine are imported", async () => {
@@ -24,11 +24,25 @@ test("outside src/engine, only the engine interface and the Web Audio engine are
   expect(users.filter((path) => !path.startsWith("engine/"))).toEqual([]);
 });
 
+test("only the standalone program imports the connection for agents", async () => {
+  const users = await importers(/\/agent\/|\/standaloneStudio\.tsx$/);
+  const pages = users.filter((path) => !/^(agent|server)\/|^server\.ts$/.test(path));
+  expect(pages).toEqual(["app/standaloneStudio.tsx"]);
+});
+
+/** Read a file of the project. */
+const read = (path: string) => Bun.file(`${SRC}/../${path}`).text();
+
 test("each page loads one style sheet, because the dev server changes the order of several", async () => {
-  const main = await Bun.file(new URL("../../src/app/main.tsx", import.meta.url)).text();
-  const home = await Bun.file(new URL("../../index.html", import.meta.url)).text();
-  const studio = await Bun.file(new URL("../../studio.html", import.meta.url)).text();
-  expect(main.match(/import "[^"]*\.css"/g)).toEqual(['import "./main.css"']);
-  expect(home.match(/rel="stylesheet"/g)).toHaveLength(1);
-  expect(studio).not.toContain('rel="stylesheet"');
+  const start = await read("src/app/startStudio.tsx");
+  expect(start.match(/import "[^"]*\.css"/g)).toEqual(['import "./main.css"']);
+  for (const page of ["index.html", "tutorial.html"]) {
+    expect((await read(page)).match(/rel="stylesheet"/g)).toHaveLength(1);
+  }
+  for (const [page, entry] of [["studio.html", "siteStudio"], ["standalone.html", "standaloneStudio"]]) {
+    const html = await read(page!);
+    expect(html).not.toContain('rel="stylesheet"');
+    expect(html).toContain(`./src/app/${entry}.tsx`);
+    expect(await read(`src/app/${entry}.tsx`)).not.toContain(".css");
+  }
 });

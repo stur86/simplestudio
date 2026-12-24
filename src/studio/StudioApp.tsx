@@ -39,8 +39,8 @@ export interface StudioAppProps {
   renderAudio: RenderAudio;
   /** Address for AI agents; null if they cannot use this page. */
   agentUrl: string | null;
-  /** Leaves the program for the homepage. */
-  goHome: () => void;
+  /** Leaves the program for the homepage; null if there is no homepage. */
+  goHome: (() => void) | null;
 }
 
 /** Show the whole program. It needs an `EngineProvider` above it. */
@@ -89,7 +89,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     renameSection,
     exportAudio: () => setDialog({ kind: "export" }),
     showHelp: () => setDialog({ kind: "help" }),
-    showAgentHelp: () => setDialog({ kind: "agent" }),
+    showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
     goHome,
   };
   const { menus, trackMenu, sectionMenu } = createActions(session, host);
@@ -135,7 +135,6 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
           dialog={dialog}
           menus={menus}
           renderAudio={renderAudio}
-          agentUrl={agentUrl}
           saveFile={saveFile}
           onOpen={setDialog}
           onClose={() => setDialog(null)}
