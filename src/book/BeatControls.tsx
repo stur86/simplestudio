@@ -12,6 +12,7 @@ import { AppletFrame, PlayButton, useIsPlaying } from "./AppletFrame.tsx";
 import { BEATS_CHOICES, changeBeats, createCountSong } from "./beats.ts";
 import type { Book, Demo } from "./book.ts";
 import { DrumRoll } from "./DrumRoll.tsx";
+import { useQuestion } from "./Question.tsx";
 
 /** The slider for the tempo. */
 export function TempoSlider(props: {
@@ -34,6 +35,7 @@ export function TempoSlider(props: {
 function BeatsButtons(props: {
   beatsPerBar: BeatsPerBar;
   onChange: (beatsPerBar: BeatsPerBar) => void;
+  disabled?: boolean;
 }): JSX.Element {
   return (
     <div className="ss-book-bars" role="group" aria-label="Beats per bar">
@@ -44,6 +46,7 @@ function BeatsButtons(props: {
           type="button"
           className="ss-button"
           aria-pressed={beats === props.beatsPerBar}
+          disabled={props.disabled}
           onClick={() => props.onChange(beats)}
         >
           {beats}
@@ -111,6 +114,8 @@ export function YourTempo({ book, demo }: { book: Book; demo: Demo }): JSX.Eleme
   const { song, state } = useSession(session);
   const { tempo, beatsPerBar } = song;
   const isPlaying = useIsPlaying(demo.player);
+  const [ask, question] = useQuestion();
+  const hasSections = song.sections.length > 0;
 
   // The song can also change in another way: with Undo, or on another page of the book.
   useEffect(() => setCount(demo, beatsPerBar, tempo), [demo, beatsPerBar, tempo]);
@@ -119,9 +124,13 @@ export function YourTempo({ book, demo }: { book: Book; demo: Demo }): JSX.Eleme
   function chooseBeats(beats: BeatsPerBar): void {
     if (beats === beatsPerBar) return;
     const { commands, lostNotes } = changeBeats(song, beats, session.newId);
-    const question = `Shorter bars will remove ${lostNotes} of your notes. Continue?`;
-    if (lostNotes > 0 && !confirm(question)) return;
-    session.send(commands);
+    if (lostNotes === 0) {
+      session.send(commands);
+      return;
+    }
+    ask(`Shorter bars will remove ${lostNotes} of your notes. Continue?`, () => {
+      session.send(changeBeats(session.getSong(), beats, session.newId).commands);
+    });
   }
 
   return (
@@ -132,7 +141,7 @@ export function YourTempo({ book, demo }: { book: Book; demo: Demo }): JSX.Eleme
           isPlaying={isPlaying}
           onToggle={() => (isPlaying ? demo.player.stop() : demo.player.play())}
         />
-        <BeatsButtons beatsPerBar={beatsPerBar} onChange={chooseBeats} />
+        <BeatsButtons beatsPerBar={beatsPerBar} onChange={chooseBeats} disabled={hasSections} />
         <button
           type="button"
           className="ss-button"
@@ -143,6 +152,13 @@ export function YourTempo({ book, demo }: { book: Book; demo: Demo }): JSX.Eleme
         </button>
       </div>
       <TempoSlider tempo={tempo} onChange={(next) => session.send({ type: "setTempo", tempo: next })} />
+      {question}
+      {hasSections && (
+        <p className="ss-book-small">
+          The number of beats is fixed while your song has sections. To change it, first go back to a
+          single loop in chapter 9.
+        </p>
+      )}
       {state.message?.isError && <p role="alert">{state.message.text}</p>}
     </AppletFrame>
   );

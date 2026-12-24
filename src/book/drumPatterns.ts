@@ -5,7 +5,8 @@ import type { BarRange } from "../editor/geometry.ts";
 import type { NewNote, SongCommand } from "../song/commands.ts";
 import { TICKS_PER_BEAT } from "../song/model.ts";
 import type { BeatsPerBar, Song } from "../song/model.ts";
-import { barTicks, flattenSong, songTicks } from "../song/query.ts";
+import { barTicks, flattenSong } from "../song/query.ts";
+import { regionAt, wholeSong } from "./writing.ts";
 
 /** The rows of a drum part, from the lowest one up, as in `FIRST_DRUMS`. */
 export const DRUM = { kick: 0, snare: 1, closedHat: 2, openHat: 3 } as const;
@@ -28,6 +29,8 @@ export interface DrumIdea {
   /** The mood, for the list on the screen. */
   readonly name: string;
   readonly beatsPerBar: BeatsPerBar;
+  /** A tempo that suits it, for the reference page. */
+  readonly tempo: number;
   readonly pattern: Pattern;
 }
 
@@ -37,48 +40,56 @@ export const DRUM_IDEAS: readonly DrumIdea[] = [
     id: "steady",
     name: "Steady: adventure, most songs",
     beatsPerBar: 4,
+    tempo: 110,
     pattern: { kick: "x...x...", snare: "..x...x.", closedHat: "xxxxxxxx" },
   },
   {
     id: "calm",
     name: "Calm: night, exploration",
     beatsPerBar: 4,
+    tempo: 80,
     pattern: { kick: "x.......", snare: "....x...", closedHat: "x.x.x.x." },
   },
   {
     id: "dance",
     name: "Dance: races, menus",
     beatsPerBar: 4,
+    tempo: 125,
     pattern: { kick: "x.x.x.x.", snare: "..x...x.", openHat: ".x.x.x.x" },
   },
   {
     id: "driving",
     name: "Driving: battle, chase",
     beatsPerBar: 4,
+    tempo: 150,
     pattern: { kick: "x..xx...", snare: "..x...x.", closedHat: "xxxxxxxx" },
   },
   {
     id: "waltz",
     name: "Waltz: ballroom, fairy tale",
     beatsPerBar: 3,
+    tempo: 120,
     pattern: { kick: "x.....", snare: "..x.x.", closedHat: "x.x.x." },
   },
   {
     id: "slow-three",
     name: "Calm: sea, sleep",
     beatsPerBar: 3,
+    tempo: 80,
     pattern: { kick: "x.....", snare: "....x.", closedHat: "x.x.x." },
   },
   {
     id: "march",
     name: "March: soldiers, parade",
     beatsPerBar: 2,
+    tempo: 110,
     pattern: { kick: "x...", snare: "..xx", closedHat: "x.x." },
   },
   {
     id: "quick",
     name: "Quick: comedy, folk dance",
     beatsPerBar: 2,
+    tempo: 130,
     pattern: { kick: "x.x.", snare: ".x.x", closedHat: "xxxx" },
   },
 ];
@@ -120,20 +131,35 @@ export function writeHits(
   return { type: "addNotes", trackId, notes };
 }
 
-/** Make the commands that write an idea in all bars, in place of all hits of the track. */
+/** Give the hits of an idea in some bars of a song. */
+function hitsInBars({ pattern, beatsPerBar }: DrumIdea, { from, to }: BarRange): Hit[] {
+  const offset = from * barTicks({ beatsPerBar });
+  return hitsOf(pattern, beatsPerBar, to - from).map(({ row, start }) => ({ row, start: start + offset }));
+}
+
+/** Tell if a tick is in some bars. */
+function isInBars(song: Song, { from, to }: BarRange, start: number): boolean {
+  return start >= from * barTicks(song) && start < to * barTicks(song);
+}
+
+/** Make the commands that write an idea in some bars, in place of all hits there. */
 export function ideaCommands(
   song: Song,
   trackId: string,
-  { pattern, beatsPerBar }: DrumIdea,
+  idea: DrumIdea,
   newId: () => string,
+  bars: BarRange = wholeSong(song),
 ): SongCommand[] {
   return [
-    ...removeHits(song, trackId, () => true),
-    writeHits(trackId, hitsOf(pattern, beatsPerBar, song.bars), newId),
+    ...removeHits(song, trackId, (start) => isInBars(song, bars, start)),
+    writeHits(trackId, hitsInBars(idea, bars), newId),
   ];
 }
 
-/** Make the commands that copy some bars over all the other bars of the track. */
+/**
+ * Make the commands that copy some bars over all the other bars of the track, or of the
+ * section that holds them.
+ */
 export function repeatBarsCommands(
   song: Song,
   trackId: string,
@@ -142,36 +168,44 @@ export function repeatBarsCommands(
 ): SongCommand[] {
   const from = range.from * barTicks(song);
   const to = range.to * barTicks(song);
+  const region = regionAt(song, range.from);
+  const [regionStart, regionEnd] = [region.from * barTicks(song), region.to * barTicks(song)];
   const isSource = (start: number) => start >= from && start < to;
   const source = flattenSong(song).filter(
     (note) => note.trackId === trackId && isSource(note.start),
   );
   const notes: NewNote[] = [];
-  // The copies keep their distance to the source, so they can begin before the song.
-  for (let shift = -from; from + shift < songTicks(song); shift += to - from) {
+  // The copies keep their distance to the source, so they can begin before it.
+  for (let shift = regionStart - from; from + shift < regionEnd; shift += to - from) {
     if (shift === 0) continue;
     for (const { pitch, start, length, velocity } of source) {
-      if (start + shift >= songTicks(song)) continue;
+      if (start + shift >= regionEnd) continue;
       notes.push({ id: newId(), pitch, start: start + shift, length, velocity });
     }
   }
-  const commands = removeHits(song, trackId, (start) => !isSource(start));
+  const commands = removeHits(
+    song,
+    trackId,
+    (start) => isInBars(song, region, start) && !isSource(start),
+  );
   if (notes.length > 0) commands.push({ type: "addNotes", trackId, notes });
   return commands;
 }
 
-/** Tell if the reader wrote or changed hits: they are not the same as an idea in all bars. */
-export function hasOwnHits(song: Song, trackId: string): boolean {
+/** Tell if the reader wrote or changed hits: they are not the same as an idea in the bars. */
+export function hasOwnHits(
+  song: Song,
+  trackId: string,
+  bars: BarRange = wholeSong(song),
+): boolean {
   const written = keysOf(
     flattenSong(song)
-      .filter((note) => note.trackId === trackId)
+      .filter((note) => note.trackId === trackId && isInBars(song, bars, note.start))
       .map(({ pitch, start }) => ({ row: pitch, start })),
   );
   if (written === "") return false;
   return !DRUM_IDEAS.some(
-    ({ pattern, beatsPerBar }) =>
-      beatsPerBar === song.beatsPerBar &&
-      keysOf(hitsOf(pattern, beatsPerBar, song.bars)) === written,
+    (idea) => idea.beatsPerBar === song.beatsPerBar && keysOf(hitsInBars(idea, bars)) === written,
   );
 }
 

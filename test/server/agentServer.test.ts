@@ -1,6 +1,5 @@
 // Tests of the server part for agents, with real requests of an MCP client and a page that
 // answers with fixed values.
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,10 +11,11 @@ import { encodeWav } from "../../src/player/wav.ts";
 import { createBridge } from "../../src/server/bridge.ts";
 import { measureWav, saveExport } from "../../src/server/exports.ts";
 import { isLocalRequest } from "../../src/server/localOnly.ts";
+import { hidePage } from "../page.ts";
 
 // A server has no page, so the network functions must be the real ones here. The MCP library
 // takes them when it loads; thus it can load only after the DOM has gone.
-await GlobalRegistrator.unregister();
+const showPage = hidePage();
 const { Client: McpClient } = await import("@modelcontextprotocol/sdk/client/index.js");
 const { StreamableHTTPClientTransport } = await import(
   "@modelcontextprotocol/sdk/client/streamableHttp.js"
@@ -80,7 +80,7 @@ afterEach(async () => {
 afterAll(async () => {
   await server.stop(true);
   await rm(folder, { recursive: true });
-  GlobalRegistrator.register();
+  showPage();
 });
 
 describe("the MCP endpoint", () => {

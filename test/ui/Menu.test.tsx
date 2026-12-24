@@ -111,13 +111,11 @@ describe("Menu: position", () => {
     const size = { width: 200, height: 100 };
     const pixels = (element: HTMLElement, name: string) => parseFloat(element.style.getPropertyValue(name)) || 0;
     // happy-dom has no layout: give each element one size, at the place that its variables tell.
-    const fakes = [
-      spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-        return new DOMRect(pixels(this, "--ss-x"), pixels(this, "--ss-y"), size.width, size.height);
-      }),
-      spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(size.width),
-      spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(size.height),
-    ];
+    // The original is on Element.prototype. A spy on HTMLElement would leave a copy that hides it.
+    const fake = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const element = this as HTMLElement;
+      return new DOMRect(pixels(element, "--ss-x"), pixels(element, "--ss-y"), size.width, size.height);
+    });
     try {
       const position = { x: window.innerWidth - 10, y: window.innerHeight - 10 };
       render(<Menu items={[{ label: "Cut", run: () => {} }]} position={position} label="Corner" onClose={() => {}} />);
@@ -129,7 +127,7 @@ describe("Menu: position", () => {
       expect(y).toBeGreaterThan(0);
       expect(y + size.height).toBeLessThanOrEqual(window.innerHeight);
     } finally {
-      for (const fake of fakes) fake.mockRestore();
+      fake.mockRestore();
     }
   });
 });
