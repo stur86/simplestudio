@@ -5,11 +5,10 @@ import type { JSX } from "react";
 import type { BarRange, GridId } from "../editor/geometry.ts";
 import { useFollowPlayback } from "../editor/useFollowPlayback.ts";
 import { useSession } from "../session/useSession.ts";
-import { SONG_LIMITS } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import { barTicks } from "../song/query.ts";
-import { Slider } from "../ui/Slider.tsx";
 import { AppletFrame, PlayButton } from "./AppletFrame.tsx";
+import { TempoSlider } from "./BeatControls.tsx";
 import type { Book } from "./book.ts";
 import { DrumRoll } from "./DrumRoll.tsx";
 import { DRUM_IDEAS, hasOwnHits, ideaCommands, repeatBarsCommands } from "./drumPatterns.ts";
@@ -144,13 +143,9 @@ function DrumEditor({ book }: { book: Book }): JSX.Element {
           </select>
         </label>
       </div>
-      <Slider
-        label="Tempo"
-        min={SONG_LIMITS.tempo.min}
-        max={SONG_LIMITS.tempo.max}
-        value={song.tempo}
-        format={(tempo) => `${Math.round(tempo)}`}
-        onChange={(tempo) => session.send({ type: "setTempo", tempo: Math.round(tempo) })}
+      <TempoSlider
+        tempo={song.tempo}
+        onChange={(tempo) => session.send({ type: "setTempo", tempo })}
       />
       <DrumRoll
         player={player}

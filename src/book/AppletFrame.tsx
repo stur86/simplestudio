@@ -36,12 +36,15 @@ export function PlayButton(props: {
   onToggle: () => void;
   /** The text while nothing plays. Default "Play". */
   label?: string;
+  /** Set if there is nothing to hear. */
+  disabled?: boolean;
 }): JSX.Element {
-  const { isPlaying, onToggle, label = "Play" } = props;
+  const { isPlaying, onToggle, label = "Play", disabled = false } = props;
   return (
     <button
       type="button"
       className={isPlaying ? "ss-button ss-book-play is-playing" : "ss-button ss-book-play"}
+      disabled={disabled}
       onClick={onToggle}
     >
       {isPlaying ? "Stop" : label}

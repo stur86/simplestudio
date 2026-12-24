@@ -57,6 +57,27 @@
   color: var(--dim);
 }
 
+.ss-book-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 40px 0 0;
+}
+.ss-book table {
+  width: 100%;
+  margin: 0 0 18px;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.ss-book th,
+.ss-book td {
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
 /* ---- Applets ---------------------------------------------------------- */
 .ss-book-applet {
   display: grid;
@@ -112,6 +133,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+.ss-book-title .ss-field {
+  flex: 1;
+}
+.ss-book-title .ss-field-input {
+  --target: 30px;
+  flex: 1;
+  max-width: 360px;
 }
 .ss-book-empty {
   display: grid;

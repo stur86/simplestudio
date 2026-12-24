@@ -36,7 +36,7 @@ const read = (path: string) => Bun.file(`${SRC}/../${path}`).text();
 test("each page loads one style sheet, because the dev server changes the order of several", async () => {
   const start = await read("src/app/startStudio.tsx");
   expect(start.match(/import "[^"]*\.css"/g)).toEqual(['import "./main.css"']);
-  for (const page of ["index.html", "tutorial.html", "book/drums.html"]) {
+  for (const page of ["index.html", "tutorial.html", "book/parts.html", "book/tempo.html", "book/drums.html"]) {
     expect((await read(page)).match(/rel="stylesheet"/g)).toHaveLength(1);
   }
   for (const [page, entry] of [["studio.html", "siteStudio"], ["standalone.html", "standaloneStudio"]]) {

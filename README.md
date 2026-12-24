@@ -3,7 +3,7 @@
 A simple music composition tool. The same code makes two products:
 
 - The standalone program: the studio with its own server, which also lets AI agents in.
-- The website: a homepage, the studio, and the tutorial book (one chapter is ready). It
+- The website: a homepage, the studio, and the tutorial book (three chapters are ready). It
   is only files, so agents cannot use it.
 
 Run `bun install` first.

@@ -1,6 +1,6 @@
 # Plan for the tutorial book
 
-Status: chapter 3 (drums) is built, with the song that all chapters share. The rest is a plan.
+Status: chapters 1 to 3 are built, with the song that all chapters share. The rest is a plan.
 
 ## Goal
 
@@ -188,10 +188,10 @@ of that scale.
 
 ## Steps
 
-1. **Test the method (built; decide now).** Build chapter 3 (drums) complete, with the frame, the saved song, the
+1. **Test the method (done).** Build chapter 3 (drums) complete, with the frame, the saved song, the
    hints and "Open in the studio". Then decide if the style and the length are correct, before more chapters are written.
 2. **Reference pages.** They are useful without the chapters, and they need few new parts.
-3. **Chapters 1, 2, 4, 5 and 6.**
+3. **Chapters 1, 2 (built), 4, 5 and 6.**
 4. **Chapters 7 to 10.** Then a reader can make a complete song.
 5. **Test with a reader** who knows no music. Correct the places where they stop. Then update
    `CLAUDE.md` and `README.md`.

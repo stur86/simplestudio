@@ -66,6 +66,54 @@ test("only one applet plays at a time", () => {
   expect(applet("A fill at the end").getByRole("button", { name: "Stop" })).toBeDefined();
 });
 
+test("the example has all parts, and a switch silences one of them", () => {
+  setUp("four-parts");
+  const demo = applet("Four parts, one song");
+  expect(demo.getAllByRole("checkbox", { checked: true })).toHaveLength(4);
+  fireEvent.click(demo.getByRole("checkbox", { name: "Bass" }));
+  expect(demo.getAllByRole("checkbox", { checked: true })).toHaveLength(3);
+});
+
+test("the working title goes into the song", () => {
+  const { book } = setUp("your-idea", "song-so-far");
+  const field = applet("Your idea").getByRole("textbox", { name: "Working title" });
+  fireEvent.change(field, { target: { value: "Night forest" } });
+  fireEvent.blur(field);
+  expect(book.session.getSong().title).toBe("Night forest");
+  expect(applet("Your song so far").getByText("Night forest")).toBeDefined();
+});
+
+describe("your tempo", () => {
+  const beats = (name: string, count: number) => click(name, String(count));
+
+  test("the example does not change the song, but the own applet does", () => {
+    const { book } = setUp("count-the-beat", "your-tempo");
+    beats("Count the beat", 3);
+    expect(book.session.getSong().beatsPerBar).toBe(4);
+    beats("Your tempo", 3);
+    const slider = applet("Your tempo").getByRole("slider", { name: "Tempo" });
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(book.session.getSong()).toMatchObject({ beatsPerBar: 3, tempo: 40 });
+  });
+
+  test("shorter bars remove notes only after a question", () => {
+    const { book, drums } = setUp("your-drums", "your-tempo");
+    click("Your drums", "Add drums");
+    click("Your drums", "Use this idea");
+    const ask = spyOn(window, "confirm").mockReturnValue(false);
+    ends.push(() => ask.mockRestore());
+    const before = drums()!.notes;
+    beats("Your tempo", 3);
+    expect(book.session.getSong().beatsPerBar).toBe(4);
+    ask.mockReturnValue(true);
+    beats("Your tempo", 3);
+    expect(book.session.getSong().beatsPerBar).toBe(3);
+    expect(drums()!.notes.length).toBeLessThan(before.length);
+    click("Your tempo", "Undo");
+    expect(drums()!.notes).toEqual(before);
+  });
+});
+
 describe("your drums", () => {
   test("start only when the reader wants, and show in the song", () => {
     const { drums, opened } = setUp("your-drums", "song-so-far");

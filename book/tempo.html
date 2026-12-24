@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Beat, bar and tempo - Simple Studio</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232f6db5'/%3E%3Cpath d='M3 11h4M6 8h4M9 5h4' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../src/app/book.css" />
+  </head>
+  <body>
+    <main class="ss-book">
+      <nav class="ss-book-nav" aria-label="Book">
+        <a href="../">Simple Studio</a> / <a href="../tutorial.html">Tutorial book</a>
+      </nav>
+      <p class="ss-book-number">Chapter 2</p>
+      <h1>Beat, bar and tempo</h1>
+      <p class="ss-book-lead">
+        Before any notes, a song has a speed and a way of counting. These two choices take a few
+        seconds to make, and they shape everything that comes after.
+      </p>
+
+      <h2>Beats and bars</h2>
+      <p>
+        The <strong>beat</strong> is the steady pulse you tap your foot to. Beats come in small
+        groups called <strong>bars</strong>, and the first beat of each bar feels the strongest.
+        That's why musicians count “<strong>1</strong>, 2, 3, 4, <strong>1</strong>, 2, 3, 4” and
+        not just “1, 1, 1, 1”.
+      </p>
+      <p>
+        In this loop, the low drum marks the first beat of every bar. Count along, then change the
+        number of beats and feel how the pattern shifts.
+      </p>
+      <div data-applet="count-the-beat"></div>
+      <ul>
+        <li>
+          <strong>Four beats</strong> is by far the most common choice in pop, rock, electronic and
+          game music. It feels balanced, and nobody will notice it.
+        </li>
+        <li>
+          <strong>Three beats</strong> sways. It's the rhythm of the waltz, and it suits fairy
+          tales, the sea, and anything that turns in circles.
+        </li>
+        <li>
+          <strong>Two beats</strong> is brisk and direct, as in a march or a polka.
+        </li>
+      </ul>
+
+      <h2>Tempo</h2>
+      <p>
+        <strong>Tempo</strong> is the speed of the beat, measured in beats per minute (often
+        written BPM). At 60, there is one beat every second; at 120, there are two. Move the slider
+        above while the loop plays: the pattern is identical, but the character is not.
+      </p>
+      <table>
+        <thead>
+          <tr><th scope="col">Beats per minute</th><th scope="col">Feels</th><th scope="col">Good for</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>50 to 70</td><td>Slow, heavy or dreamy</td><td>Sad scenes, caves, title screens</td></tr>
+          <tr><td>70 to 100</td><td>Relaxed</td><td>Towns, exploration, menus</td></tr>
+          <tr><td>100 to 130</td><td>Lively</td><td>Adventure, travel, most pop songs</td></tr>
+          <tr><td>130 to 180</td><td>Urgent</td><td>Fights, chases, racing</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Take these as rough guides. Speed also depends on how much happens within each beat: a slow
+        song with busy drums can feel faster than a quick one with a few long notes.
+      </p>
+
+      <h2>Your turn</h2>
+      <p>
+        Picture your scene, and tap a finger at the speed that seems right. Then move the slider
+        until the count matches your tapping. If you have no preference, four beats at around 100
+        will work for almost anything, and you can change the tempo at any time.
+      </p>
+      <p>
+        The number of beats is harder to change later, because every part you write is built around
+        it. It's worth settling that one now.
+      </p>
+      <div data-applet="your-tempo"></div>
+
+      <h3>Things to try</h3>
+      <ul>
+        <li>Go 20 beats per minute faster or slower than your first instinct, then come back.</li>
+        <li>Count along to a song you like. Does it group its beats in fours or in threes?</li>
+      </ul>
+
+      <h2>In short</h2>
+      <ul>
+        <li>Beats are grouped into bars, and the first beat of each bar is the strongest.</li>
+        <li>Four beats per bar is the safe default. Three gives you a waltz.</li>
+        <li>Tempo changes the character of a song more than almost anything else.</li>
+      </ul>
+
+      <div data-applet="song-so-far"></div>
+      <nav class="ss-book-pages" aria-label="Chapters">
+        <a href="./parts.html">Back: What is in a song</a>
+        <a href="./drums.html">Next: A drum line</a>
+      </nav>
+    </main>
+    <script type="module" src="../src/app/book.tsx"></script>
+  </body>
+</html>
