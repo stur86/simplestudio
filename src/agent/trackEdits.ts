@@ -17,13 +17,14 @@ type DrumArgs = Pick<ToolArgs<"add_drum">, "sound" | "instrument" | "pitch">;
 
 /** Add a track with an instrument of the song, or with a new one. */
 export function addTrack(song: Song, args: ToolArgs<"add_track">, newId: () => string): Edit {
-  const { instrument: known, sound, volume, scale } = args;
+  const { instrument: known, sound, name, volume, scale } = args;
   checkOneSource(args);
   const isNew = sound !== undefined;
   const instrument = isNew ? newInstrument(song, newId(), sound) : findInstrument(song, known!);
   const trackId = newId();
   const commands: SongCommand[] = isNew ? [{ type: "addInstrument", instrument }] : [];
   commands.push({ type: "addTrack", trackId, instrumentId: instrument.id });
+  if (name !== undefined) commands.push({ type: "renameTrack", trackId, name });
   if (volume !== undefined) commands.push({ type: "setMix", trackId, volume });
   if (scale) commands.push({ type: "setScale", trackId, scale: scaleOf(scale) });
   return {
@@ -43,6 +44,7 @@ export function addDrumTrack(
   const { rows, commands } = rowsOf(song, drums, newId);
   const trackId = newId();
   commands.push({ type: "addDrumTrack", trackId, rows });
+  if (args.name !== undefined) commands.push({ type: "renameTrack", trackId, name: args.name });
   if (args.volume !== undefined) commands.push({ type: "setMix", trackId, volume: args.volume });
   return {
     commands,
@@ -57,12 +59,13 @@ export function addDrumTrack(
   };
 }
 
-/** Change the instrument, mix, scale or place of a track. */
+/** Change the name, instrument, mix, scale or place of a track. */
 export function changeTrack(song: Song, args: ToolArgs<"change_track">): Edit {
-  const { instrument, volume, muted, solo, scale, position } = args;
+  const { name, instrument, volume, muted, solo, scale, position } = args;
   const track = findTrack(song, args.track);
   const trackId = track.id;
   const commands: SongCommand[] = [];
+  if (name !== undefined) commands.push({ type: "renameTrack", trackId, name });
   if (instrument !== undefined) {
     const { id: instrumentId } = findInstrument(song, instrument);
     commands.push({ type: "setTrackInstrument", trackId, instrumentId });

@@ -33,7 +33,8 @@ export interface TrackRowProps {
   trackId: string;
   /** The visible bars. */
   range: BarRange;
-  /** The state for the roll of the selected track; null for each other track. */
+  isSelected: boolean;
+  /** The state for the roll of the open track; null for each other track. */
   rollState: SessionState | null;
   /** The selected copy of a section, on this or another track. */
   placementId: string | null;
@@ -46,13 +47,16 @@ export interface TrackRowProps {
   onNewInstrument: (target: InstrumentTarget) => void;
 }
 
-/** Show one track. Only the selected one has a roll. */
+/** Show one track. Only the open one has a roll. */
 export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Element | null {
-  const { session, player, song, trackId, range, rollState, drop, onMenu } = props;
+  const { session, player, song, trackId, range, isSelected, rollState, drop, onMenu } = props;
   const markedNoteKeys = useMemo(() => coveredKeys(drop), [drop]);
   const track = song.tracks.find(({ id }) => id === trackId);
   if (!track) return null;
-  const isSelected = rollState !== null;
+  const isOpen = rollState !== null;
+  const classes = ["ss-track-row"];
+  if (isSelected) classes.push("is-selected");
+  if (isOpen) classes.push("is-open");
 
   /** Open an instrument of this track on its own tab. */
   function editInstrument(instrumentId: string): void {
@@ -61,12 +65,15 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
   }
 
   return (
-    <div className={isSelected ? "ss-track-row is-selected" : "ss-track-row"} data-track-row={trackId}>
+    <div className={classes.join(" ")} data-track-row={trackId}>
       <TrackControls
         song={song}
         track={track}
         selected={isSelected}
+        open={isOpen}
         onSelect={() => session.selectTrack(trackId)}
+        onOpen={() => session.openTrack(trackId)}
+        onClose={session.closeTrack}
         onCommand={(command) => session.send(command)}
         onEditInstrument={editInstrument}
         onNewInstrument={props.onNewInstrument}
@@ -156,7 +163,7 @@ interface RollOfTrackProps extends TrackNotesProps {
   state: SessionState;
 }
 
-/** Show the roll of the selected track, connected to the session. */
+/** Show the roll of the open track, connected to the session. */
 function RollOfTrack(props: RollOfTrackProps): JSX.Element {
   const { session, player, song, trackId, state, markedNoteKeys } = props;
   const { range } = state;
@@ -186,11 +193,11 @@ interface StripOfTrackProps extends TrackNotesProps {
   range: BarRange;
 }
 
-/** Show the strip of a track. A press on it selects the track, which then gets the roll. */
+/** Show the strip of a track. A press on it opens the track, which then has the roll. */
 const StripOfTrack = memo(function StripOfTrack(props: StripOfTrackProps): JSX.Element {
   const { session, player, song, trackId, range, markedNoteKeys } = props;
   return (
-    <div className="ss-track-row-strip" onPointerDown={() => session.selectTrack(trackId)}>
+    <div className="ss-track-row-strip" onPointerDown={() => session.openTrack(trackId)}>
       <TrackStrip
         song={song}
         trackId={trackId}

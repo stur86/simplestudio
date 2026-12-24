@@ -6,9 +6,9 @@ import { CHORD_PATTERNS, patternOf, writeChords } from "./accompaniment.ts";
 import type { PartIdea } from "./accompaniment.ts";
 import { AppletFrame, PlayButton } from "./AppletFrame.tsx";
 import type { Book } from "./book.ts";
+import { ChordRoll } from "./ChordRoll.tsx";
 import { ErrorMessage, HistoryButtons, playBars, SectionButtons } from "./EditTools.tsx";
 import { readChords } from "./harmony.ts";
-import { PartList } from "./PartList.tsx";
 import { regionAt } from "./writing.ts";
 
 /** Let the reader play the chords in another way. The chords stay the same. */
@@ -53,7 +53,9 @@ export function PatternChooser({ book }: { book: Book }): JSX.Element {
               </button>
             ))}
           </div>
-          <PartList song={song} player={player} parts={["chords"]} />
+          <div className="ss-book-roll is-chords">
+            <ChordRoll song={song} player={player} range={region} />
+          </div>
           <ErrorMessage session={session} />
         </>
       ) : (

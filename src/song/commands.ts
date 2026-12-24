@@ -27,6 +27,7 @@ import {
   removeTrack,
   setMix,
   setScale,
+  renameTrack,
   setTrackInstrument,
 } from "./trackCommands.ts";
 
@@ -88,6 +89,8 @@ export type SongCommand =
   | { type: "removeTrack"; trackId: string }
   /** `toIndex` is the index after the move. */
   | { type: "moveTrack"; trackId: string; toIndex: number }
+  /** An empty name removes the name. */
+  | { type: "renameTrack"; trackId: string; name: string }
   | { type: "setTrackInstrument"; trackId: string; instrumentId: string }
   /** The scale that the roll shows; null for none. Not for a drum track. */
   | { type: "setScale"; trackId: string; scale: TrackScale | null }
@@ -175,6 +178,8 @@ export function applyCommand(song: Song, command: SongCommand): Song {
       return removeTrack(song, command.trackId);
     case "moveTrack":
       return moveTrack(song, command.trackId, command.toIndex);
+    case "renameTrack":
+      return renameTrack(song, command.trackId, command.name);
     case "setTrackInstrument":
       return setTrackInstrument(song, command.trackId, command.instrumentId);
     case "setScale":

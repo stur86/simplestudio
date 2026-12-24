@@ -71,7 +71,7 @@ function upgradeData(data: Data): Data {
   if (old.version !== 2) return old;
   const tracks = readList(old.tracks, "tracks", (value) => {
     // These fields had no meaning before version 3.
-    const { rows: _rows, scale: _scale, ...track } = readObject(value, "track");
+    const { rows: _rows, scale: _scale, name: _name, ...track } = readObject(value, "track");
     return track;
   });
   return { ...old, version: FORMAT_VERSION, tracks };
@@ -137,13 +137,16 @@ function readSong(data: Data): Song {
 /** Read a track with its free notes, which must end at or before `songEnd`. */
 function readTrack(value: unknown, songEnd: number): Track {
   const data = readObject(value, "track");
-  const { id, instrumentId, scale, rows, volume, muted, solo, notes } = data;
+  const { id, name, instrumentId, scale, rows, volume, muted, solo, notes } = data;
   checkFilledText(id, "id of the track");
+  // Not all tracks have a name, and older files of version 3 have none.
+  if (name !== undefined) checkFilledText(name, "name of the track");
   checkNumber(volume, 0, 1, "volume");
   checkFlag(muted, "mute setting");
   checkFlag(solo, "solo setting");
   const base = {
     id: id as string,
+    ...(name !== undefined && { name: name as string }),
     volume: volume as number,
     muted: muted as boolean,
     solo: solo as boolean,

@@ -310,3 +310,34 @@ describe("the later chapters", () => {
     expect(engine.notes.length).toBeGreaterThan(0);
   });
 });
+
+describe("the chords on a piano roll", () => {
+  const roll = (name: string) => applet(name).queryByRole("group", { name: "Notes of the chords" });
+
+  test("the bass and the melody show them as soon as the song has some", () => {
+    setUp("your-progression", "your-bass", "your-melody");
+    fireEvent.click(applet("Your bass").getByRole("button", { name: "Add a bass line" }));
+    expect(roll("Your bass")).toBeNull();
+    expect(applet("Your bass").getByRole("link", { name: "chapter 6" })).toBeDefined();
+    click("Your progression", "Am home");
+    for (const name of ["Your bass", "Your melody"]) {
+      expect(within(roll(name)!).getByText("Am")).toBeDefined();
+      expect(within(roll(name)!).getAllByRole("img", { name: /, bar 1$/ }).length).toBeGreaterThan(2);
+    }
+  });
+
+  test("the example shows its chords, and follows a change", () => {
+    setUp("progression");
+    const names = () =>
+      [...roll("Four chords in a circle")!.querySelectorAll(".ss-book-chord-name")].map((name) => name.textContent);
+    expect(names()).toEqual(["Am", "F", "C", "G"]);
+    click("Four chords in a circle", "Dm");
+    expect(names()).toEqual(["Dm", "F", "C", "G"]);
+  });
+
+  test("the parts have their names in the studio", () => {
+    const { book } = setUp("your-bass");
+    fireEvent.click(applet("Your bass").getByRole("button", { name: "Add a bass line" }));
+    expect(book.session.getSong().tracks.map(({ name }) => name)).toEqual(["Melody", "Chords", "Bass"]);
+  });
+});

@@ -47,6 +47,7 @@ export function SongTab(props: SongTabProps): JSX.Element {
   const { session, player, host, trackMenu, sectionMenu, onHint } = props;
   const { song, state } = useSession(session);
   const { range, trackId: selectedTrackId } = state;
+  const openTrackId = state.isTrackOpen ? selectedTrackId : null;
 
   const tabRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -66,7 +67,7 @@ export function SongTab(props: SongTabProps): JSX.Element {
     (target: InstrumentTarget) => latestHost.current.newInstrument(target),
     [latestHost],
   );
-  const rowsRef = useOpenRowInView(selectedTrackId);
+  const rowsRef = useOpenRowInView(openTrackId);
 
   return (
     <div ref={tabRef} className="ss-song-tab">
@@ -102,8 +103,9 @@ export function SongTab(props: SongTabProps): JSX.Element {
                 song={song}
                 trackId={id}
                 range={range}
-                // Only for the selected track, so that a new state does not render the others.
-                rollState={id === selectedTrackId ? state : null}
+                isSelected={id === selectedTrackId}
+                // Only for the open track, so that a new state does not render the others.
+                rollState={id === openTrackId ? state : null}
                 placementId={state.placementId}
                 drop={drop?.trackIds.includes(id) ? drop : null}
                 showDropLabel={id === labelTrackId}
@@ -136,7 +138,7 @@ function useOpenRowInView(trackId: string | null): RefObject<HTMLDivElement | nu
   const rowsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const rows = rowsRef.current;
-    const row = rows?.querySelector(".ss-track-row.is-selected");
+    const row = rows?.querySelector(".ss-track-row.is-open");
     if (trackId === null || !rows || !row) return;
     const view = rows.getBoundingClientRect();
     const { top, bottom } = row.getBoundingClientRect();

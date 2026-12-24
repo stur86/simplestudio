@@ -310,6 +310,24 @@ describe("layout", () => {
     });
   });
 
+  test("all tracks can be closed, and then a press on a strip opens its track", () => {
+    const { session, state } = setUp();
+    const rolls = () => screen.queryAllByRole("group", { name: /^Piano roll/ });
+    fireEvent.click(screen.getByRole("button", { name: "Close track 1" }));
+    expect(rolls()).toHaveLength(0);
+    expect(screen.getAllByRole("group", { name: /^Track strip/ })).toHaveLength(TRACK_IDS.length);
+    expect(row("lead").classList.contains("is-selected")).toBe(true);
+
+    // The menu and the lane work on a closed track.
+    act(() => session.selectTrack("bass"));
+    expect(state().trackId).toBe("bass");
+    expect(rolls()).toHaveLength(0);
+
+    fireEvent.pointerDown(within(row("drums")).getByRole("group", { name: /^Track strip/ }));
+    expect(state()).toMatchObject({ trackId: "drums", isTrackOpen: true });
+    expect(rolls()).toHaveLength(1);
+  });
+
   test("shows only a text and the button without tracks", () => {
     const { host } = setUp(createSong({ bars: SONG_BARS }));
     expect(screen.getByText("Add a track to start.")).toBeTruthy();

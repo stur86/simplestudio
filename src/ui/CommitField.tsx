@@ -13,6 +13,8 @@ export interface CommitFieldProps {
    * shows `value` again, so a parent refuses a text when it does nothing.
    */
   onCommit: (text: string) => void;
+  /** Shown while the field is empty. */
+  placeholder?: string;
   /** Default "text". */
   type?: "text" | "number";
   /** Limits for the arrow buttons of a number field. The parent checks the value. */
@@ -23,7 +25,7 @@ export interface CommitFieldProps {
 
 /** Let the user type a new value. Escape puts the present value back. */
 export function CommitField(props: CommitFieldProps): JSX.Element {
-  const { label, value, onCommit, type = "text", min, max, disabled = false } = props;
+  const { label, value, onCommit, placeholder, type = "text", min, max, disabled = false } = props;
   /** The text while the user edits; null while the field shows `value`. */
   const [draft, setDraft] = useState<string | null>(null);
 
@@ -40,6 +42,7 @@ export function CommitField(props: CommitFieldProps): JSX.Element {
       <input
         className="ss-field-input"
         type={type}
+        placeholder={placeholder}
         min={min}
         max={max}
         disabled={disabled}

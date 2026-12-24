@@ -582,6 +582,15 @@ describe("disabled items", () => {
     expect(disabledIn(setup, "Section")).toEqual(["Make independent"]);
   });
 
+  test("Paste and Select all while all tracks are closed", () => {
+    const setup = setUp();
+    setup.session.selectAll();
+    setup.session.copy();
+    setup.session.closeTrack();
+    expect(disabledIn(setup, "Edit")).toEqual(expect.arrayContaining(["Cut", "Copy", "Paste", "Select all"]));
+    expect(disabledIn(setup, "Track")).not.toContain("Delete track");
+  });
+
   test("Paste, Select all and the changes of a track without a track", () => {
     const setup = setUp(
       build(...trackWith("lead", PRESET), {

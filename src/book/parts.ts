@@ -41,14 +41,17 @@ export function findPart(song: Song, id: PartId): Track | undefined {
 /** Make the commands that start a part. There are none if the song has it already. */
 export function startPart(song: Song, id: PartId, newId: () => string): SongCommand[] {
   if (findPart(song, id)) return [];
-  const presetId = PARTS.find((part) => part.id === id)?.presetId;
+  const { name, presetId } = PARTS.find((part) => part.id === id)!;
+  // The studio shows the name, so the reader finds the parts again there.
+  const rename: SongCommand = { type: "renameTrack", trackId: id, name };
   if (presetId === undefined) {
     const { rows, commands } = rowsWithSounds(song, FIRST_DRUMS, newId);
-    return [...commands, { type: "addDrumTrack", trackId: id, rows }];
+    return [...commands, { type: "addDrumTrack", trackId: id, rows }, rename];
   }
   const instrument = newInstrument(song, newId(), presetId);
   return [
     { type: "addInstrument", instrument },
     { type: "addTrack", trackId: id, instrumentId: instrument.id },
+    rename,
   ];
 }

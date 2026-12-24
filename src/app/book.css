@@ -249,6 +249,40 @@
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
+/* The chords of the song, above the grid of a part or alone. */
+.ss-book-roll.is-chords {
+  --keys-width: 48px;
+}
+.ss-book-chord-roll {
+  display: grid;
+  grid-template-columns: var(--keys-width) minmax(0, 1fr);
+}
+/* The same space for a scroll bar as the grid below it. */
+.ss-book-roll.is-tall .ss-book-chord-roll {
+  overflow-y: scroll;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.ss-book-chord-names {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(var(--ss-bars), minmax(0, 1fr));
+  background: var(--sunken);
+}
+.ss-book-chord-name {
+  overflow: hidden;
+  padding: 2px 4px;
+  border-left: 1px solid var(--bar-line);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-book-chord-roll .ss-roll-key {
+  font-size: 9px;
+}
+.ss-book-chord-roll .ss-roll-surface {
+  touch-action: auto;
+}
 /* The marks are above the rows of the scale and below the notes. */
 .ss-book-roll .ss-roll-surface {
   isolation: isolate;

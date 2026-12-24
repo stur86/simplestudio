@@ -8,7 +8,7 @@ import { AppletFrame } from "./AppletFrame.tsx";
 import type { Book } from "./book.ts";
 import { repeatBarsCommands } from "./drumPatterns.ts";
 import { BarButtons, ErrorMessage, GridTools, IdeaPicker, SectionButtons, useGridPlayback } from "./EditTools.tsx";
-import { FIRST_SCALE, readerScale, setReaderScale } from "./harmony.ts";
+import { FIRST_SCALE, readChords, readerScale, setReaderScale } from "./harmony.ts";
 import { NoteRoll } from "./NoteRoll.tsx";
 import { findPart } from "./parts.ts";
 import { useQuestion } from "./Question.tsx";
@@ -60,6 +60,7 @@ function NoteEditor({ book, partId, name, ideas }: NoteWorkshopProps): JSX.Eleme
   const playback = useGridPlayback(book, partId);
   const [ask, question] = useQuestion();
   const region = regionAt(song, range.from);
+  const hasChords = readChords(song).some((chord) => chord !== null);
   const notesOf = (idea: PartIdea) => ideaNotes(song, idea, region);
 
   /** Write an idea. Notes that the reader wrote do not go without a question. */
@@ -98,8 +99,17 @@ function NoteEditor({ book, partId, name, ideas }: NoteWorkshopProps): JSX.Eleme
         newId={session.newId}
       />
       <p className="ss-book-small">
-        Shaded rows are the notes of your scale, and the strong blocks are the notes of the chord in
-        that bar.
+        {hasChords ? (
+          <>
+            Your chords are at the top. Below them, shaded rows are the notes of your scale, and the
+            strong blocks are the notes of the chord in that bar.
+          </>
+        ) : (
+          <>
+            Shaded rows are the notes of your scale. Your song has no chords yet. If you choose some
+            in <a href="./progressions.html">chapter 6</a>, you'll see them here too.
+          </>
+        )}
       </p>
       <div className="ss-book-tools">
         <BarButtons song={song} range={range} onShow={playback.showBars} />

@@ -130,7 +130,7 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio): Ru
       const range = barRange(song, args);
       const track = args.track === undefined ? null : findTrack(song, args.track);
       session.setTab("song");
-      if (track) session.selectTrack(track.id);
+      if (track) session.openTrack(track.id);
       if (hasBars) session.setRange(range);
       const visible = getState().range;
       return { value: { visible_bars: [visible.from + 1, visible.to] } };
