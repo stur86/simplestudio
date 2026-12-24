@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun --hot ./src/server.ts",
     "start": "bun ./src/server.ts",
-    "build": "bun build ./index.html --outdir ./dist --target browser",
+    "build": "bun build ./index.html ./studio.html --outdir ./dist --target browser",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "check:sound": "bun scripts/check-sound.ts"

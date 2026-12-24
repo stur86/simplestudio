@@ -6,7 +6,6 @@ import {
   clampRange,
   fractionToTick,
   GRIDS,
-  pageRange,
   revealRange,
   rollPitches,
   snapTick,
@@ -165,21 +164,6 @@ describe("zoomAt", () => {
       expect(zoomAt(range, songBars, fraction, direction)).toEqual(expected);
     },
   );
-});
-
-describe("pageRange", () => {
-  test.each([
-    ["moves forward by its length", bars(1, 4), 1, bars(4, 7)],
-    ["moves back by its length", bars(8, 12), -1, bars(4, 8)],
-    ["moves a range of 1 bar by 1 bar", bars(3, 4), 1, bars(4, 5)],
-    ["keeps its length when it stops at the end of the song", bars(10, 14), 1, bars(12, 16)],
-    ["keeps its length when it stops at the start of the song", bars(2, 6), -1, bars(0, 4)],
-    ["stays at the end of the song", bars(12, 16), 1, bars(12, 16)],
-    ["stays at the start of the song", bars(0, 4), -1, bars(0, 4)],
-    ["keeps the full song", bars(0, 16), 1, bars(0, 16)],
-  ] as [string, BarRange, -1 | 1, BarRange][])("%s", (_name, range, direction, expected) => {
-    expect(pageRange(range, 16, direction)).toEqual(expected);
-  });
 });
 
 describe("revealRange", () => {

@@ -1,0 +1,200 @@
+/* The instrument applet: picker, controls and keyboard. The parts wrap by their own
+   width, so the applet also fits in a narrow text column. */
+
+.ss-applet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.ss-applet-header,
+.ss-applet-keyboard {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.ss-applet-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.ss-applet-picker {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.ss-applet-controls {
+  flex: 1.4 1 320px;
+  min-width: 0;
+}
+.ss-applet-hint {
+  margin: 8px 0 0;
+  color: var(--dim);
+}
+.ss-reset-button {
+  margin-top: 10px;
+}
+
+/* ---- Picker ----------------------------------------------------------- */
+.ss-picker-search {
+  width: 100%;
+  height: calc(var(--target) + 4px);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.ss-picker-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+.ss-picker-index-button {
+  min-height: var(--target);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ss-category);
+  border-radius: var(--radius);
+  background: none;
+}
+.ss-picker-index-button:hover {
+  background: color-mix(in srgb, var(--ss-category) 18%, transparent);
+}
+.ss-picker-list {
+  position: relative; /* section offsets are measured from here */
+  height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ss-picker-section + .ss-picker-section {
+  border-top: 1px solid var(--line);
+}
+.ss-picker-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: calc(var(--target) + 2px);
+  padding: 0 10px;
+  border: 0;
+  border-left: 4px solid var(--ss-category);
+  background: var(--sunken);
+  font-weight: 600;
+  text-align: left;
+}
+button.ss-picker-header::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border: solid var(--dim);
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+}
+button.ss-picker-header.is-open::after {
+  rotate: 45deg;
+}
+.ss-picker-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 2px;
+  padding: 4px;
+}
+.ss-picker-preset {
+  min-height: calc(var(--target) + 2px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+}
+.ss-picker-preset:hover {
+  background: color-mix(in srgb, var(--ss-category) 14%, transparent);
+}
+.ss-picker-preset.is-selected {
+  background: color-mix(in srgb, var(--ss-category) 32%, transparent);
+}
+.ss-picker-list :focus-visible {
+  outline-offset: -2px; /* the list cuts off anything outside it */
+}
+.ss-picker-empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--dim);
+}
+
+/* ---- Controls --------------------------------------------------------- */
+.ss-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 10px;
+}
+.ss-controls-group {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.ss-controls-legend {
+  padding: 0 5px;
+  font-weight: 600;
+}
+.ss-controls .ss-select {
+  display: grid;
+  grid-template-columns: 7.6rem minmax(0, 1fr);
+  gap: 8px;
+}
+.ss-controls .ss-select-label {
+  color: inherit;
+}
+
+/* ---- Keyboard --------------------------------------------------------- */
+.ss-octave {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.ss-keyboard {
+  display: flex;
+  height: 110px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ss-key {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 0 5px;
+  border: 1px solid #a9a69e;
+  border-radius: 0 0 5px 5px;
+  background: #fdfcf9;
+  color: #63656e;
+  touch-action: none; /* otherwise a slide with a finger scrolls the page */
+}
+.ss-key.is-pressed {
+  background: #a9ccf3;
+}
+/* 15 white keys share the width; a black key covers a part of its neighbours. */
+.ss-key.is-black {
+  z-index: 1;
+  flex: 0 0 4%;
+  height: 62%;
+  margin: 0 -2%;
+  border-color: #17181c;
+  background: #2b2d34;
+}
+.ss-key.is-black.is-pressed {
+  background: #3f7ec4;
+}
+.ss-key-name {
+  font-size: var(--small);
+  pointer-events: none;
+}

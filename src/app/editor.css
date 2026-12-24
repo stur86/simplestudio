@@ -1,131 +1,67 @@
-/* The song editor. The ruler, strips and rolls have the same columns, so that their
-   bars line up: headers at the left, music at the right. */
+/* The Song tab. The map uses the full width. The ruler, the lanes, the strips and the
+   roll have the same columns, so that their bars line up: controls, keys, music. */
 
-.ss-song-editor {
-  --header-width: 184px;
-  --keys-width: 40px;
-  --bar-line: light-dark(#b9b5ab, #565a66);
+.ss-song-tab {
+  --controls-width: 196px;
+  --keys-width: 34px;
+  --lane-height: 16px;
+  --ruler-height: 18px;
+  --bar-line: light-dark(#aaa69b, #5a5e6a);
   --black-row: light-dark(#f1eee8, #1a1c20);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  margin: 16px 0;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   container-type: inline-size;
 }
-.ss-studio .ss-toolbar {
-  margin-top: 0;
+@media (pointer: coarse) {
+  .ss-song-tab {
+    --lane-height: 28px;
+    --ruler-height: 28px;
+  }
 }
-.ss-song-editor-error,
-.ss-song-editor-empty {
+.ss-song-tab-empty {
   margin: 0;
-}
-.ss-song-editor-empty {
   padding: 32px;
   color: var(--dim);
   text-align: center;
 }
-.ss-song-editor-add-track {
-  justify-self: start;
+.ss-song-tab-add {
+  align-self: start;
+  flex: none;
+  margin: 5px 6px;
+}
+.ss-song-tab-empty + .ss-song-tab-add {
+  align-self: center;
 }
 
-/* ---- Fields and rows of buttons -------------------------------------- */
-.ss-field,
-.ss-transport .ss-select,
-.ss-song-editor-grid.ss-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/* ---- Song map --------------------------------------------------------- */
+.ss-song-tab-map {
+  flex: none;
+  padding: 5px 6px;
 }
-.ss-field-label {
-  font-size: 0.9375rem;
-  white-space: nowrap;
-}
-.ss-field-input {
-  width: 14rem;
-  max-width: 100%;
-  min-height: var(--target);
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--sunken);
-}
-.ss-field-input[type="number"] {
-  width: 5rem;
-}
-.ss-transport,
-.ss-transport-settings,
-.ss-song-map-controls,
-.ss-song-editor-toolbar,
-.ss-song-editor-history,
-.ss-section-panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.ss-transport-settings {
-  gap: 8px 16px;
-  margin-left: auto;
-}
-.ss-transport-play {
-  min-width: 5.5rem;
-  border-color: #2f6db5;
-  background: #2f6db5;
-  color: #fff;
-  font-weight: 600;
-}
-.ss-song-editor-toolbar {
-  gap: 8px 16px;
-}
-.ss-song-editor-choice {
-  display: flex;
-}
-.ss-song-editor-choice .ss-button {
-  border-radius: 0;
-}
-.ss-song-editor-choice .ss-button + .ss-button {
-  margin-left: -1px;
-}
-.ss-song-editor-choice .ss-button:first-child {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-.ss-song-editor-choice .ss-button:last-child {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-.ss-song-editor-choice .ss-button[aria-pressed="true"] {
-  z-index: 1;
-}
-
-/* ---- Song map -------------------------------------------------------- */
-.ss-song-map-controls {
-  margin-bottom: 8px;
-}
-.ss-song-map-range {
-  margin-left: 4px;
-  font-weight: 600;
-}
-.ss-song-map-strip {
+.ss-song-map {
   position: relative;
   overflow: hidden;
-  border-radius: 6px;
-  outline: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: var(--sunken);
   cursor: crosshair;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
 }
+/* The map never takes more height, so each lane becomes lower with more tracks. */
 .ss-song-map-lanes {
-  min-height: 24px;
-  padding: 3px 0;
+  display: flex;
+  flex-direction: column;
+  height: 46px;
+  padding: 2px 0;
 }
 .ss-song-map-lane {
   position: relative;
-  height: 14px;
+  flex: 1 1 0;
+  min-height: 0;
 }
 .ss-song-map-section,
 .ss-song-map-note,
@@ -136,21 +72,20 @@
 }
 .ss-song-map-section {
   inset-block: 0;
-  border: 1px solid var(--ss-section);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--ss-section) 22%, transparent);
+  border-inline: 1px solid var(--ss-section);
+  background: color-mix(in srgb, var(--ss-section) 26%, transparent);
 }
 .ss-song-map-note {
-  top: calc(2px + (1 - var(--ss-pitch)) * 8px);
+  top: calc((1 - var(--ss-pitch)) * (100% - 2px));
   min-width: 1px;
   height: 2px;
   background: var(--ss-category);
 }
-/* The wide shadow makes the bars that are not visible darker. */
+/* The wide shadow covers the bars that are not visible. */
 .ss-song-map-marker {
   inset-block: 0;
   border: 2px solid var(--accent);
-  border-radius: 5px;
+  border-radius: 3px;
   box-shadow: 0 0 0 4000px color-mix(in srgb, var(--bg) 60%, transparent);
   pointer-events: none;
 }
@@ -158,154 +93,281 @@
   border-style: dashed;
 }
 
-/* ---- Tracks ---------------------------------------------------------- */
-.ss-song-editor-stacked {
+/* ---- Rows ------------------------------------------------------------- */
+/* Both keep the same space for a scroll bar. */
+.ss-song-tab-ruler,
+.ss-song-tab-rows {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.ss-song-tab-ruler {
+  flex: none;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  padding-left: calc(var(--controls-width) + var(--keys-width));
+  border-top: 1px solid var(--line);
+  background: var(--sunken);
+}
+.ss-song-tab-rows {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+/* The rows take the free height, for the roll of the selected track. */
+.ss-song-tab-rows:has(> .is-selected) {
+  flex: 1 1 0;
 }
 .ss-track-row {
   display: grid;
-  grid-template-columns: var(--header-width) minmax(0, 1fr);
+  flex: 0 0 auto;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: var(--controls-width) minmax(0, 1fr);
+  height: calc(2 * var(--target) + 14px);
   border-top: 1px solid var(--line);
 }
-.ss-song-editor-headers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--header-width), 1fr));
-  gap: 8px;
+.ss-track-row.is-selected {
+  flex: 1 0 240px;
 }
-.ss-song-editor-headers .ss-track-header {
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--ss-category);
-  border-radius: 6px;
-}
-.ss-track-header {
+.ss-track-row-music {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-content: start;
-  align-items: center;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---- Controls of a track ---------------------------------------------- */
+.ss-track-controls {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
   min-width: 0;
-  padding: 6px;
+  padding: 4px 5px;
   border-left: 4px solid var(--ss-category);
 }
-.ss-track-header.is-selected {
-  background: color-mix(in srgb, var(--ss-category) 16%, transparent);
+.ss-track-controls.is-selected {
+  background: color-mix(in srgb, var(--ss-category) 14%, transparent);
 }
-.ss-track-header .ss-button {
-  min-height: calc(var(--target) - 8px);
-  padding: 0 8px;
-  font-size: 0.875rem;
-}
-.ss-track-header .ss-track-header-name {
-  flex: 1 1 100%;
-  overflow: hidden;
-  border-color: transparent;
-  background: none;
+.ss-track-controls-instrument {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  height: var(--target);
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
   font-weight: 600;
-  text-align: left;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.ss-track-header-locked {
-  padding: 0 8px;
-  color: var(--dim);
-  font-size: 0.8125rem;
-}
-.ss-track-header-mix,
-.ss-track-header-order {
+.ss-track-controls-mix {
   display: flex;
-  flex: 1 1 100%;
   align-items: center;
   gap: 4px;
 }
-/* Only the selected track shows its less used buttons, so the others stay low. */
-.ss-track-row:not(.is-selected) .ss-track-header-order {
-  display: none;
+.ss-track-controls .ss-button {
+  min-width: var(--target);
+  padding: 0 4px;
 }
-.ss-track-header .ss-slider {
+.ss-track-controls .ss-slider {
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) 2.4rem;
+  grid-template-columns: minmax(0, 1fr) 2.6rem;
   gap: 4px;
   min-width: 0;
   min-height: 0;
 }
 /* The input has the same accessible name. */
-.ss-track-header .ss-slider-label {
+.ss-track-controls .ss-slider-label {
   display: none;
 }
-.ss-track-header .ss-slider-value {
-  font-size: 0.75rem;
+.ss-track-controls .ss-slider-value {
+  font-size: var(--small);
 }
-.ss-track-header-mute[aria-pressed="true"] {
+.ss-track-controls-mute[aria-pressed="true"] {
   border-color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 30%, transparent);
+  background: color-mix(in srgb, var(--bad) 32%, var(--surface));
 }
-.ss-track-header-solo[aria-pressed="true"] {
+.ss-track-controls-solo[aria-pressed="true"] {
   border-color: var(--good);
-  background: color-mix(in srgb, var(--good) 30%, transparent);
+  background: color-mix(in srgb, var(--good) 32%, var(--surface));
 }
 
-/* ---- Music: ruler, strips and rolls ---------------------------------- */
-/* The three reserve the same width for a scroll bar, so that their bars line up. */
-.ss-bar-ruler,
-.ss-track-strip,
-.ss-roll {
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-}
-.ss-bar-ruler {
+/* ---- Ruler ------------------------------------------------------------ */
+.ss-time-ruler {
   position: relative;
   overflow: hidden;
-  height: 20px;
-  margin-left: var(--keys-width);
-  background: var(--sunken);
+  height: var(--ruler-height);
   color: var(--dim);
-  font-size: 0.75rem;
-  line-height: 20px;
+  font-size: var(--small);
+  line-height: var(--ruler-height);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
-.ss-song-editor-stacked > .ss-bar-ruler {
-  margin-left: calc(var(--header-width) + var(--keys-width));
-}
-.ss-bar-ruler-number {
+.ss-time-ruler-number {
   position: absolute;
   left: var(--ss-x);
-  padding-left: 4px;
+  height: 100%;
+  /* Clear of the start marker. */
+  padding-left: 11px;
+  border-left: 1px solid var(--bar-line);
+  pointer-events: none;
+}
+.ss-time-ruler-loop {
+  position: absolute;
+  inset-block: 0;
+  left: var(--ss-x);
+  width: var(--ss-w);
+  border-inline: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.ss-time-ruler-loop.is-dragging {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+/* A small flag at the place where the playback starts. */
+.ss-time-ruler-start {
+  position: absolute;
+  bottom: 0;
+  left: var(--ss-x);
+  width: 9px;
+  height: 9px;
+  background: var(--action);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  pointer-events: none;
+}
+
+/* ---- Lane with the sections ------------------------------------------- */
+.ss-section-lane {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  height: var(--lane-height);
+  margin-left: var(--keys-width);
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.ss-section-lane:hover:not(:has(.ss-lane-section))::after {
+  content: "drag to make a section";
+  position: absolute;
+  top: 0;
+  right: 6px;
+  color: var(--dim);
+  font-size: var(--small);
+  line-height: var(--lane-height);
+  pointer-events: none;
+}
+.ss-lane-section {
+  position: absolute;
+  inset-block: 0;
+  left: var(--ss-x);
+  width: var(--ss-w);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-right: 1px solid var(--surface);
+  border-radius: 3px 3px 0 0;
+  background: var(--ss-section);
+  color: #fff;
+  font-size: var(--small);
+  line-height: calc(var(--lane-height) - 1px);
+  text-align: left;
+  cursor: grab;
+}
+.ss-lane-section[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.ss-lane-section.is-moving {
+  opacity: 0.4;
+}
+.ss-lane-section:focus-visible {
+  outline-offset: -2px;
+}
+/* A section that begins before the visible bars keeps its name in view. */
+.ss-lane-section-text {
+  display: block;
+  overflow: hidden;
+  margin-left: var(--ss-button-x);
+  padding: 0 5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-lane-section-name {
+  font-weight: 700;
+}
+.ss-lane-section-copy {
+  margin-left: 6px;
+  opacity: 0.85;
+}
+
+/* ---- What a drag of a section would do -------------------------------- */
+.ss-track-row-preview {
+  position: absolute;
+  z-index: 4;
+  inset: 0 0 0 var(--keys-width);
+  overflow: hidden;
+  pointer-events: none;
+}
+.ss-drop-preview {
+  position: absolute;
+  inset-block: 0;
+  left: var(--ss-x);
+  width: var(--ss-w);
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.ss-drop-preview.is-refused {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 26%, transparent);
+}
+.ss-drop-preview-label {
+  position: absolute;
+  top: calc(var(--lane-height) + 2px);
+  left: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- Strip and roll --------------------------------------------------- */
+.ss-track-row-strip {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-left: var(--keys-width);
+  cursor: pointer;
 }
 .ss-track-strip {
   position: relative;
   overflow: hidden;
-  min-height: 56px;
-  margin-left: var(--keys-width);
-}
-/* Not a background of the strip itself: that would also cover the scroll bar's place. */
-.ss-track-strip::before {
-  content: "";
-  position: absolute;
-  inset: 0;
+  height: 100%;
   background-image: linear-gradient(to right, var(--bar-line) 1px, transparent 1px);
   background-size: calc(100% / var(--ss-bars)) 100%;
 }
 .ss-roll {
   position: relative;
   display: grid;
+  flex: 1 1 0;
   grid-template-columns: var(--keys-width) minmax(0, 1fr);
-  height: 340px;
+  min-height: 0;
   overflow-y: scroll;
   overscroll-behavior: contain;
+  /* A scroll bar here would move the bars away from the ones of the other tracks. */
+  scrollbar-width: none;
 }
 .ss-roll:focus-visible {
   outline-offset: -2px;
 }
-.ss-song-editor-shared {
-  display: grid;
-  gap: 8px;
-}
-.ss-song-editor-shared .ss-roll {
-  height: 460px;
-  border-block: 1px solid var(--line);
-}
 .ss-roll-keys {
+  background: #fdfcf9;
   touch-action: pan-y;
 }
 .ss-roll-key {
@@ -313,12 +375,12 @@
   align-items: center;
   width: 100%;
   height: var(--ss-row-height);
-  padding: 0 4px;
+  padding: 0 3px;
   border: 0;
   border-bottom: 1px solid #c9c6be;
   background: #fdfcf9;
   color: #63656e;
-  font-size: 0.6875rem;
+  font-size: 10px;
   line-height: 1;
   user-select: none;
   -webkit-user-select: none;
@@ -333,9 +395,6 @@
   border-color: #2b2d34;
   border-radius: 0 3px 3px 0;
   background: #2b2d34;
-}
-.ss-roll-keys {
-  background: #fdfcf9;
 }
 .ss-roll-surface {
   position: relative;
@@ -439,51 +498,16 @@
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   pointer-events: none;
 }
-
+/* The lane above has the names, so here only the bars get the colour. */
 .ss-section-frame {
   position: absolute;
   inset-block: 0;
   left: var(--ss-x);
   width: var(--ss-w);
-  border: 2px solid var(--ss-section);
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--ss-section) 9%, transparent);
+  border-inline: 1px solid var(--ss-section);
+  background: color-mix(in srgb, var(--ss-section) 10%, transparent);
   pointer-events: none;
 }
-.ss-section-frame.is-preview {
-  z-index: 2;
-  border-style: dashed;
-  background: color-mix(in srgb, var(--ss-section) 25%, transparent);
-}
-.ss-section-frame.is-moving {
-  opacity: 0.35;
-}
-.ss-section-button {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: var(--ss-button-x);
-  max-width: 100%;
-  min-height: 20px;
-  overflow: hidden;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 0 0 5px 0;
-  background: var(--ss-section);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: auto;
-}
-/* In a roll the button stays at the top of the visible rows. */
-.ss-roll .ss-section-button {
-  position: sticky;
-  margin-left: var(--ss-button-x);
-}
-
 .ss-playhead {
   position: absolute;
   z-index: 3;
@@ -497,86 +521,25 @@
   display: none;
 }
 
-/* ---- Sections -------------------------------------------------------- */
-.ss-section-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-.ss-section-panel p {
-  margin: 0;
-}
-.ss-section-panel-title {
-  font-weight: 600;
-}
-.ss-section-panel-hint,
-.ss-section-panel-reason {
-  color: var(--dim);
-  font-size: 0.9375rem;
-}
-.ss-section-panel-warning {
-  color: var(--bad);
-  font-weight: 600;
-}
-.ss-section-panel-form {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 12px;
-  border-radius: var(--radius);
-  background: var(--sunken);
-}
-.ss-section-panel-form .ss-field-input {
-  background: var(--surface);
-}
-.ss-section-panel-tracks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ss-section-panel-legend {
-  float: left;
-  padding: 0;
-}
-.ss-section-panel-track {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--target);
-}
-.ss-section-panel-checkbox {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
-
-/* ---- Narrow places: the header goes above its music ------------------ */
+/* ---- Narrow places: the controls go above the music ------------------- */
 @container (max-width: 620px) {
+  .ss-song-tab-ruler {
+    padding-left: var(--keys-width);
+  }
   .ss-track-row {
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
+    height: calc(var(--target) + var(--lane-height) + 44px);
   }
-  .ss-track-header .ss-track-header-name {
-    flex: 1 1 35%;
+  .ss-track-row.is-selected {
+    flex-basis: 300px;
   }
-  .ss-track-header-mix {
-    flex: 1 1 55%;
+  .ss-track-controls {
+    flex-direction: row;
   }
-  .ss-track-header-order {
-    flex: 0 0 auto;
-  }
-  .ss-song-editor-stacked > .ss-bar-ruler {
-    margin-left: var(--keys-width);
-  }
-  .ss-transport-settings {
-    margin-left: 0;
+  .ss-track-controls-instrument,
+  .ss-track-controls-mix {
+    flex: 1 1 50%;
+    min-width: 0;
   }
 }

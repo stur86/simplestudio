@@ -125,7 +125,6 @@ function setup(options: SetupOptions = {}) {
   const edits: Edit[] = [];
   const selects: NoteRef[][] = [];
   const pitches: number[] = [];
-  const frameClicks: string[] = [];
   let selected: readonly NoteRef[] = initialSelection;
   let idCount = 0;
 
@@ -140,7 +139,6 @@ function setup(options: SetupOptions = {}) {
         tool="draw"
         rowHeight={ROW_HEIGHT}
         onPreviewNote={(pitch) => pitches.push(pitch)}
-        onFrameClick={(id) => frameClicks.push(id)}
         {...changes}
         {...extra}
         song={song}
@@ -179,7 +177,6 @@ function setup(options: SetupOptions = {}) {
     edits,
     selects,
     pitches,
-    frameClicks,
     at,
     selection: () => selected,
     /** The edits that change something. */
@@ -355,52 +352,18 @@ describe("PianoRoll shows", () => {
 });
 
 describe("PianoRoll frames", () => {
-  const frameNames = () =>
-    screen.queryAllByRole("button", { name: /^Section / }).map(
-      (button) => button.getAttribute("aria-label") ?? button.textContent,
-    );
+  const frames = () => [...document.querySelectorAll(".ss-section-frame")];
 
-  test("shows a frame for each placement on this track in the range", () => {
+  test("tints the bars of each placement on this track, without names or buttons", () => {
     setup();
-    expect(frameNames().sort()).toEqual(["Section A, copy 1 of 2", "Section A, copy 2 of 2"]);
-    const button = screen.getByRole("button", { name: "Section A, copy 2 of 2" });
-    expect(percent(button, "--ss-x")).toBeCloseTo(75);
-    expect(percent(button, "--ss-w")).toBeCloseTo(25);
+    expect(frames().map((frame) => percent(frame, "--ss-x"))).toEqual([25, 75]);
+    for (const frame of frames()) expect(percent(frame, "--ss-w")).toBeCloseTo(25);
+    expect(screen.queryAllByRole("button", { name: /^Section / })).toHaveLength(0);
   });
 
   test("does not show a frame that only touches the range", () => {
     setup({ range: { from: 2, to: 4 } });
-    expect(frameNames()).toEqual(["Section A, copy 2 of 2"]);
-  });
-
-  test("reports a click on the frame button, and does not edit", () => {
-    const { frameClicks, edits, at } = setup();
-    click(screen.getByRole("button", { name: "Section A, copy 2 of 2" }), at(290, 100));
-    expect(frameClicks).toEqual(["verse-2"]);
-    expect(edits).toEqual([]);
-  });
-
-  test("shows a preview of a section that uses the track, at its bar", () => {
-    setup({ preview: { sectionId: "verse", bar: 2 } });
-    const previews = document.querySelectorAll(".is-preview");
-    expect(previews).toHaveLength(1);
-    expect(percent(previews[0]!, "--ss-x")).toBeCloseTo(50);
-    expect(percent(previews[0]!, "--ss-w")).toBeCloseTo(25);
-    expect(document.querySelectorAll(".is-moving")).toHaveLength(0);
-  });
-
-  test("shows no preview of a section that does not use the track", () => {
-    setup({ preview: { sectionId: "riff", bar: 0 } });
-    expect(surface()).toBeDefined();
-    expect(document.querySelectorAll(".is-preview")).toHaveLength(0);
-  });
-
-  test("shows the placement that is being moved as moving", () => {
-    setup({ preview: { sectionId: "verse", bar: 2, ignorePlacementId: "verse-1" } });
-    expect(document.querySelectorAll(".is-preview")).toHaveLength(1);
-    const moving = document.querySelectorAll(".is-moving");
-    expect(moving).toHaveLength(1);
-    expect(percent(moving[0]!, "--ss-x")).toBeCloseTo(25);
+    expect(frames().map((frame) => percent(frame, "--ss-x"))).toEqual([50]);
   });
 });
 
@@ -901,11 +864,9 @@ describe("PianoRoll that is read-only", () => {
     expect(areas()).toHaveLength(0);
   });
 
-  test("keeps the frame buttons and the keys", () => {
-    const { at, frameClicks, pitches } = setup({ readOnly: true });
-    click(screen.getByRole("button", { name: "Section A, copy 1 of 2" }), at(100, 100));
+  test("keeps the keys", () => {
+    const { at, pitches } = setup({ readOnly: true });
     click(screen.getByRole("button", { name: "C4" }), at(0, 60));
-    expect(frameClicks).toEqual(["verse-1"]);
     expect(pitches).toEqual([60]);
   });
 });

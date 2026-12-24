@@ -239,6 +239,8 @@ function markedKeys(): (string | null)[] {
 }
 
 interface WheelInit {
+  /** 0 for pixels (default), 1 for lines. */
+  deltaMode?: number;
   deltaX?: number;
   deltaY?: number;
   ctrlKey?: boolean;
@@ -248,10 +250,10 @@ interface WheelInit {
 
 /** Turn the wheel at a fraction of the width of the music. Tells if the browser may react. */
 function wheel(element: Element, init: WheelInit, fraction = 0.5): { defaultPrevented: boolean } {
-  const { deltaX = 0, deltaY = 0, ctrlKey = false, metaKey = false, shiftKey = false } = init;
+  const { deltaX = 0, deltaY = 0, ctrlKey = false, metaKey = false, shiftKey = false, deltaMode = 0 } = init;
   const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX, deltaY });
   // The WheelEvent of happy-dom does not have the fields of a mouse event.
-  const mouse = { clientX: MUSIC.left + fraction * MUSIC.width, clientY: 50, ctrlKey, metaKey, shiftKey };
+  const mouse = { clientX: MUSIC.left + fraction * MUSIC.width, clientY: 50, ctrlKey, metaKey, shiftKey, deltaMode };
   for (const [key, value] of Object.entries(mouse)) Object.defineProperty(event, key, { value });
   fireEvent(element, event);
   return event;
@@ -614,6 +616,32 @@ describe("wheel over the music", () => {
     setRange(session, before);
     wheel(strip("bass"), init);
     expect(state().range).toEqual(after);
+  });
+
+  test("the small events of a touchpad make one step together", () => {
+    const { session, state } = setUp();
+    setRange(session, { from: 4, to: 12 });
+    for (let i = 0; i < 4; i++) {
+      expect(wheel(strip("bass"), { ctrlKey: true, deltaY: -10 }).defaultPrevented).toBe(true);
+    }
+    expect(state().range).toEqual({ from: 4, to: 12 });
+    for (let i = 0; i < 3; i++) wheel(strip("bass"), { ctrlKey: true, deltaY: -10 });
+    expect(state().range).toEqual({ from: 6, to: 10 });
+  });
+
+  test("a turn the other way does not first take back the small events", () => {
+    const { session, state } = setUp();
+    setRange(session, { from: 4, to: 12 });
+    for (let i = 0; i < 4; i++) wheel(strip("bass"), { deltaX: -10 });
+    for (let i = 0; i < 5; i++) wheel(strip("bass"), { deltaX: 10 });
+    expect(state().range).toEqual({ from: 6, to: 14 });
+  });
+
+  test("a wheel that counts in lines makes one step for each turn", () => {
+    const { session, state } = setUp();
+    setRange(session, { from: 4, to: 12 });
+    wheel(strip("bass"), { shiftKey: true, deltaY: 3, deltaMode: 1 });
+    expect(state().range).toEqual({ from: 6, to: 14 });
   });
 
   test("a plain wheel does nothing here, so that the page can scroll", () => {

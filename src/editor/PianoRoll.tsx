@@ -20,15 +20,6 @@ import { useRollScroll } from "./useRollScroll.ts";
 /** What a press on an empty place does: make a note, or begin an area. */
 export type Tool = "draw" | "select";
 
-/** A frame of a section that is not placed yet. */
-export interface FramePreview {
-  sectionId: string;
-  /** First bar, from 0. */
-  bar: number;
-  /** The placement that is being moved. */
-  ignorePlacementId?: string;
-}
-
 /** Properties of `PianoRoll`. */
 export interface PianoRollProps {
   song: Song;
@@ -49,12 +40,10 @@ export interface PianoRollProps {
   onEdit: (commands: SongCommand[], gesture: string) => void;
   /** Called to let the user hear a pitch. */
   onPreviewNote?: (pitch: number) => void;
-  onFrameClick?: (placementId: string) => void;
   /** Tracks to show faintly behind the notes. */
   ghostTrackIds?: readonly string[];
   /** Keys of `FlatNote`s that an open operation would replace. */
   markedNoteKeys?: ReadonlySet<string>;
-  preview?: FramePreview | null;
   /** Shown inside the note surface. */
   playhead?: ReactNode;
   /** Makes ids for notes and gestures. */
@@ -65,8 +54,8 @@ export interface PianoRollProps {
 
 /** Show the notes of one track and let the user edit them. The parent owns the song. */
 export function PianoRoll(props: PianoRollProps): JSX.Element {
-  const { song, trackId, range, rowHeight, selection, markedNoteKeys, preview } = props;
-  const { onPreviewNote, onFrameClick, ghostTrackIds = [], playhead, readOnly = false } = props;
+  const { song, trackId, range, rowHeight, selection, markedNoteKeys } = props;
+  const { onPreviewNote, ghostTrackIds = [], playhead, readOnly = false } = props;
 
   // These keep their identity while the song does, so that the memoized parts can
   // skip a render that only moves the playhead.
@@ -125,13 +114,7 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
         // The right button deletes notes, so the menu of the browser would be in the way.
         onContextMenu={(event) => event.preventDefault()}
       >
-        <SectionFrames
-          song={song}
-          trackId={trackId}
-          range={range}
-          preview={preview}
-          onFrameClick={onFrameClick}
-        />
+        <SectionFrames song={song} trackId={trackId} range={range} />
         {ghostTrackIds
           .filter((id) => id !== trackId)
           .map((id) => (

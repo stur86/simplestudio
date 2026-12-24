@@ -6,7 +6,7 @@ import type { Section, Song, Track } from "../song/model.ts";
 import { barTicks, flattenSong } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 import { SECTION_COLORS, trackColor } from "./colors.ts";
-import { clampRange, pageRange, tickToFraction, zoomIn, zoomOut } from "./geometry.ts";
+import { clampRange, tickToFraction } from "./geometry.ts";
 import type { BarRange } from "./geometry.ts";
 
 /** Properties of `SongMap`. */
@@ -34,16 +34,6 @@ function spanVariables(song: Song, start: number, length: number) {
 /** Give the CSS variables that put a range of bars in its place in the whole song. */
 function rangeVariables(song: Song, { from, to }: BarRange) {
   return spanVariables(song, from * barTicks(song), (to - from) * barTicks(song));
-}
-
-/** Tell if two ranges show the same bars. */
-function isSameRange(a: BarRange, b: BarRange): boolean {
-  return a.from === b.from && a.to === b.to;
-}
-
-/** Name the bars of a range, counted from 1. */
-function rangeText({ from, to }: BarRange): string {
-  return to - from === 1 ? `Bar ${from + 1}` : `Bars ${from + 1} to ${to}`;
 }
 
 /** Make a function that gives the height of a pitch in a lane: 0 is lowest, 1 highest. */
@@ -110,7 +100,7 @@ function TrackLane({ song, track }: { song: Song; track: Track }): JSX.Element {
  */
 const TrackLanes = memo(function TrackLanes({ song }: { song: Song }): JSX.Element {
   return (
-    // The notes have no text; the buttons are the way in for assistive technology.
+    // The notes have no text; the View menu is the way in for assistive technology.
     <div className="ss-song-map-lanes" aria-hidden="true">
       {song.tracks.map((track) => (
         <TrackLane key={track.id} song={song} track={track} />
@@ -212,56 +202,20 @@ function useBarDrag(
   return { dragged: drag && draggedRange(drag), handleDown };
 }
 
-/** Show the buttons that change the visible bars, and the text that names them. */
-function RangeControls({ song, range, onRange }: Omit<SongMapProps, "playhead">): JSX.Element {
-  const targets: [label: string, target: BarRange][] = [
-    ["Whole song", { from: 0, to: song.bars }],
-    ["Zoom out", zoomOut(range, song.bars)],
-    ["Zoom in", zoomIn(range, song.bars)],
-    ["Earlier", pageRange(range, song.bars, -1)],
-    ["Later", pageRange(range, song.bars, 1)],
-  ];
-
-  return (
-    <div className="ss-song-map-controls">
-      {targets.map(([label, target]) => (
-        <button
-          key={label}
-          type="button"
-          className="ss-button"
-          disabled={isSameRange(target, range)}
-          onClick={() => onRange(target)}
-        >
-          {label}
-        </button>
-      ))}
-      <span className="ss-song-map-range">{rangeText(range)}</span>
-    </div>
-  );
-}
-
-/** Show the whole song. The user drags over it, or uses buttons, to choose bars. */
+/** Show the whole song. The user drags over it to choose the visible bars. */
 export function SongMap(props: SongMapProps): JSX.Element {
   const { song, range, onRange, playhead } = props;
   const stripRef = useRef<HTMLDivElement>(null);
   const { dragged, handleDown } = useBarDrag(stripRef, song.bars, onRange);
 
   return (
-    <div className="ss-song-map">
-      <RangeControls song={song} range={range} onRange={onRange} />
+    <div ref={stripRef} className="ss-song-map" data-testid="song-map" onPointerDown={handleDown}>
+      <TrackLanes song={song} />
       <div
-        ref={stripRef}
-        className="ss-song-map-strip"
-        data-testid="song-map"
-        onPointerDown={handleDown}
-      >
-        <TrackLanes song={song} />
-        <div
-          className={dragged ? "ss-song-map-marker is-dragging" : "ss-song-map-marker"}
-          style={cssVariables(rangeVariables(song, dragged ?? range))}
-        />
-        {playhead}
-      </div>
+        className={dragged ? "ss-song-map-marker is-dragging" : "ss-song-map-marker"}
+        style={cssVariables(rangeVariables(song, dragged ?? range))}
+      />
+      {playhead}
     </div>
   );
 }

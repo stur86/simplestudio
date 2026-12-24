@@ -1,6 +1,6 @@
 // Tests TrackStrip: the notes and frames of one track in the visible bars.
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { trackName } from "../../src/editor/labels.ts";
 import { TrackStrip, type TrackStripProps } from "../../src/editor/TrackStrip.tsx";
 import { PRESETS } from "../../src/instruments/catalogue.ts";
@@ -60,22 +60,20 @@ function makeSong(): Song {
 const SONG = makeSong();
 
 function setup(changes: Partial<TrackStripProps> = {}) {
-  const frameClicks: string[] = [];
   const props: TrackStripProps = {
     song: SONG,
     trackId: "lead",
     range: { from: 0, to: 4 },
-    onFrameClick: (id) => frameClicks.push(id),
     ...changes,
   };
-  return { frameClicks, props, ...render(<TrackStrip {...props} />) };
+  return { props, ...render(<TrackStrip {...props} />) };
 }
 
 const strip = () => screen.getByRole("group", { name: /^Track strip: / });
 const notes = () => [...strip().querySelectorAll<HTMLElement>("[data-note-key]")];
 const noteKeys = () => notes().map((element) => element.dataset.noteKey).sort();
 const noteWithKey = (key: string) => notes().find((element) => element.dataset.noteKey === key)!;
-const frameButtons = () => screen.queryAllByRole("button", { name: /^Section / });
+const frames = () => [...strip().querySelectorAll(".ss-section-frame")];
 
 /** The percentage in a CSS variable of an element, or of the nearest parent that has it. */
 function percent(element: Element | null, name: string): number {
@@ -127,7 +125,7 @@ describe("TrackStrip notes", () => {
   test("shows a track without notes", () => {
     setup({ trackId: "empty" });
     expect(noteKeys()).toEqual([]);
-    expect(frameButtons()).toEqual([]);
+    expect(frames()).toEqual([]);
   });
 
   test("marks the notes that will be replaced, and no other note", () => {
@@ -146,40 +144,14 @@ describe("TrackStrip notes", () => {
 });
 
 describe("TrackStrip frames", () => {
-  test("shows the frames of its track, at their bars", () => {
+  test("tints the bars of the sections on its track", () => {
     setup({ trackId: "bass" });
-    expect(frameButtons()).toHaveLength(2);
-    const second = screen.getByRole("button", { name: "Section A, copy 2 of 2" });
-    expect(percent(second, "--ss-x")).toBeCloseTo(75);
-    expect(percent(second, "--ss-w")).toBeCloseTo(25);
+    expect(frames().map((frame) => percent(frame, "--ss-x"))).toEqual([25, 75]);
+    for (const frame of frames()) expect(percent(frame, "--ss-w")).toBeCloseTo(25);
   });
 
   test("shows only the frames in the range", () => {
     setup({ trackId: "bass", range: { from: 2, to: 4 } });
-    expect(frameButtons()).toEqual([screen.getByRole("button", { name: "Section A, copy 2 of 2" })]);
-  });
-
-  test("reports a click on a frame button", () => {
-    const { frameClicks } = setup({ trackId: "bass" });
-    fireEvent.click(screen.getByRole("button", { name: "Section A, copy 2 of 2" }));
-    expect(frameClicks).toEqual(["verse-2"]);
-  });
-
-  test("shows a preview and the placement that is being moved", () => {
-    setup({
-      trackId: "bass",
-      preview: { sectionId: "verse", bar: 2, ignorePlacementId: "verse-1" },
-    });
-    const previews = strip().querySelectorAll(".is-preview");
-    expect(previews).toHaveLength(1);
-    expect(percent(previews[0]!, "--ss-x")).toBeCloseTo(50);
-    const moving = strip().querySelectorAll(".is-moving");
-    expect(moving).toHaveLength(1);
-    expect(percent(moving[0]!, "--ss-x")).toBeCloseTo(25);
-  });
-
-  test("shows no preview on a track that the section does not use", () => {
-    setup({ trackId: "lead", preview: { sectionId: "verse", bar: 2 } });
-    expect(strip().querySelectorAll(".is-preview")).toHaveLength(0);
+    expect(frames().map((frame) => percent(frame, "--ss-x"))).toEqual([50]);
   });
 });

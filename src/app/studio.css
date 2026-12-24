@@ -1,0 +1,467 @@
+/* The program around the song: menus, toolbar, tabs, dialogs. It fills the window, and
+   only its parts scroll. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  overflow: hidden;
+}
+.ss-studio-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ss-studio-main {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* ---- Top bar ---------------------------------------------------------- */
+.ss-studio-bar {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 4px 12px;
+  min-height: calc(var(--target) + 4px);
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ss-menubar-buttons,
+.ss-studio-tabs {
+  display: flex;
+  height: 100%;
+}
+.ss-menubar-button,
+.ss-studio-tab {
+  padding: 0 9px;
+  border: 0;
+  background: none;
+}
+.ss-menubar-button:hover,
+.ss-menubar-button.is-open,
+.ss-studio-tab:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.ss-menubar-button:focus-visible,
+.ss-studio-tab:focus-visible {
+  outline-offset: -2px;
+}
+.ss-studio-tab {
+  border-block: 2px solid transparent;
+  color: var(--dim);
+}
+.ss-studio-tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+.ss-studio-title {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+/* The title looks like text until the user goes to it. */
+.ss-studio-title .ss-field-label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.ss-studio-title .ss-field {
+  width: min(100%, 26rem);
+}
+.ss-studio-title .ss-field-input {
+  width: 100%;
+  border-color: transparent;
+  background: none;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+.ss-studio-title .ss-field-input:hover,
+.ss-studio-title .ss-field-input:focus {
+  border-color: var(--line);
+  background: var(--sunken);
+}
+
+/* ---- Menus ------------------------------------------------------------ */
+.ss-menu {
+  position: fixed;
+  z-index: 50;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  min-width: 210px;
+  max-width: 100vw;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px #0005;
+}
+.ss-menu:focus {
+  outline: none;
+}
+.ss-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 10px 0 22px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+}
+/* The item with the focus is the one that the pointer or the arrow keys chose. */
+.ss-menu-item:hover:enabled,
+.ss-menu-item:focus {
+  outline: none;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.ss-menu-item:disabled {
+  opacity: 0.45;
+}
+.ss-menu-item.is-checked::before {
+  content: "✓";
+  width: 0;
+  margin: 0 -8px 0 -16px;
+}
+.ss-menu-item-shortcut {
+  margin-left: auto;
+  color: var(--dim);
+}
+.ss-menu-separator {
+  height: 1px;
+  margin: 4px;
+  background: var(--line);
+}
+
+/* ---- Toolbar and status line ------------------------------------------ */
+.ss-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.ss-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ss-toolbar > * + * {
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+/* A fixed width, because "Play" and "Stop" are not equally wide. */
+.ss-toolbar-play {
+  width: 60px;
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
+}
+.ss-toolbar .ss-field-input {
+  width: 58px;
+}
+.ss-toolbar-group .ss-field + .ss-field,
+.ss-toolbar-group .ss-field + .ss-select {
+  margin-left: 6px;
+}
+.ss-toolbar .ss-select-input {
+  padding: 0 4px;
+}
+.ss-status {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--dim);
+  white-space: nowrap;
+}
+.ss-status-text {
+  flex: 1 1 0;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.ss-status-text.is-error {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+/* ---- Instruments tab -------------------------------------------------- */
+.ss-instruments {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 250px minmax(0, 1fr);
+  height: 100%;
+}
+.ss-instruments-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+.ss-instruments-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.ss-instruments-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--dim);
+}
+.ss-instruments-list {
+  flex: 1 1 0;
+  overflow-y: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ss-instruments-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  width: 100%;
+  padding: 5px 9px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-left: 4px solid var(--ss-category);
+  background: none;
+  text-align: left;
+}
+.ss-instruments-button:hover {
+  background: color-mix(in srgb, var(--ss-category) 10%, transparent);
+}
+.ss-instruments-button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ss-category) 24%, transparent);
+}
+.ss-instruments-button:focus-visible {
+  outline-offset: -2px;
+}
+.ss-instruments-name {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-instruments-preset,
+.ss-instruments-use {
+  color: var(--dim);
+}
+.ss-instruments-editor {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 12px;
+}
+.ss-instruments-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+.ss-instruments-identity .ss-field-input {
+  width: 220px;
+  font-weight: 600;
+}
+.ss-instruments-sound + .ss-button {
+  margin-left: -6px;
+}
+/* The fields above have the name already, and the status line has the hint. */
+.ss-instruments-editor .ss-applet-header,
+.ss-instruments-editor .ss-applet-hint {
+  display: none;
+}
+
+/* ---- Dialogs ---------------------------------------------------------- */
+/* No padding here: a press on it would count as a press on the backdrop. */
+.ss-dialog {
+  width: min(480px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px #0006;
+}
+.ss-dialog[open] {
+  display: flex;
+}
+.ss-dialog::backdrop {
+  background: #0007;
+}
+.ss-dialog-content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 14px;
+}
+.ss-dialog-title {
+  flex: none;
+  margin: 0 70px 10px 0;
+  font-size: 15px;
+}
+.ss-dialog-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 0;
+  /* Space for the focus outlines, which the scroll container cuts off. */
+  margin: -3px;
+  padding: 3px;
+}
+.ss-dialog-close {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  height: var(--target);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--dim);
+}
+.ss-dialog-close:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+.ss-dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+.ss-dialog-buttons .ss-button {
+  min-width: 80px;
+}
+.ss-dialog-buttons .ss-button:first-child {
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
+}
+.ss-dialog-text {
+  margin: 0;
+}
+.ss-dialog .ss-field {
+  display: flex;
+}
+.ss-dialog .ss-field-input {
+  flex: 1;
+}
+.ss-dialog:has(.ss-sound-dialog-picker) {
+  width: min(800px, calc(100vw - 16px));
+}
+.ss-sound-dialog-picker .ss-picker-list {
+  height: max(140px, calc(100dvh - 330px));
+  max-height: 520px;
+}
+.ss-import-dialog-list {
+  display: grid;
+}
+.ss-import-dialog-instrument {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target);
+}
+.ss-import-dialog-checkbox {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ss-dialog:has(.ss-help-table) {
+  width: min(620px, calc(100vw - 16px));
+}
+.ss-help-table {
+  width: 100%;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+}
+.ss-help-table-name {
+  padding: 4px 0;
+  font-weight: 600;
+  text-align: left;
+}
+.ss-help-table-column,
+.ss-help-table-cell {
+  padding: 3px 10px 3px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.ss-help-table-column {
+  color: var(--dim);
+  font-weight: 400;
+}
+
+/* ---- Narrow windows --------------------------------------------------- */
+/* Here the groups go to a second line, where a line before the first one looks wrong. */
+@media (max-width: 1240px) {
+  .ss-toolbar > * + * {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+@media (max-width: 720px) {
+  .ss-studio-bar {
+    flex-wrap: wrap;
+  }
+  .ss-studio-title {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .ss-studio-tabs {
+    height: auto;
+    margin-left: auto;
+  }
+  .ss-menubar-button,
+  .ss-studio-tab {
+    height: var(--target);
+    padding: 0 6px;
+  }
+  /* One line that scrolls, because the song needs the height. */
+  .ss-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ss-toolbar > * {
+    flex: none;
+  }
+  .ss-instruments {
+    grid-template-rows: minmax(90px, 30%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ss-instruments-side {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

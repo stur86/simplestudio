@@ -5,7 +5,6 @@ import type { JSX, ReactNode } from "react";
 import type { Song } from "../song/model.ts";
 import type { BarRange } from "./geometry.ts";
 import { NoteBlocks } from "./NoteBlocks.tsx";
-import type { FramePreview } from "./PianoRoll.tsx";
 import { SectionFrames } from "./SectionFrames.tsx";
 import { cssVariables, notesOfTrack, trackLook } from "./trackView.ts";
 import type { PitchWindow } from "./trackView.ts";
@@ -19,8 +18,6 @@ export interface TrackStripProps {
   trackId: string;
   /** The visible bars. */
   range: BarRange;
-  onFrameClick?: (placementId: string) => void;
-  preview?: FramePreview | null;
   /** Keys of `FlatNote`s that an open operation would replace. */
   markedNoteKeys?: ReadonlySet<string>;
   playhead?: ReactNode;
@@ -28,7 +25,7 @@ export interface TrackStripProps {
 
 /** Show the notes and section frames of one track, fitted to its pitches. */
 export function TrackStrip(props: TrackStripProps): JSX.Element {
-  const { song, trackId, range, onFrameClick, preview, markedNoteKeys, playhead } = props;
+  const { song, trackId, range, markedNoteKeys, playhead } = props;
   // It keeps its identity while the song does, so that a moving playhead does not
   // render the notes again.
   const notes = useMemo(() => notesOfTrack(song, trackId), [song, trackId]);
@@ -46,13 +43,7 @@ export function TrackStrip(props: TrackStripProps): JSX.Element {
 
   return (
     <div className="ss-track-strip" role="group" aria-label={`Track strip: ${name}`} style={style}>
-      <SectionFrames
-        song={song}
-        trackId={trackId}
-        range={range}
-        preview={preview}
-        onFrameClick={onFrameClick}
-      />
+      <SectionFrames song={song} trackId={trackId} range={range} />
       <NoteBlocks
         song={song}
         notes={notes}

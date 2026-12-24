@@ -1,0 +1,61 @@
+/* The homepage. */
+
+.ss-home {
+  display: grid;
+  gap: 24px;
+  max-width: 720px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 32px 20px;
+  align-content: center;
+}
+.ss-home-title {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.1;
+}
+.ss-home-text {
+  margin: -14px 0 0;
+  color: var(--dim);
+  font-size: 17px;
+}
+.ss-home-picture {
+  display: block;
+  width: 100%;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.ss-home-melody {
+  fill: #4eae70;
+}
+.ss-home-chords {
+  fill: #5a8dee;
+}
+.ss-home-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  font-size: 15px;
+}
+.ss-home-link {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 18px 20px;
+  border: 1px solid var(--action);
+  border-radius: 8px;
+  background: var(--action);
+  color: #fff;
+  text-decoration: none;
+}
+.ss-home-link:hover {
+  background: color-mix(in srgb, var(--action) 88%, #000);
+}
+.ss-home-link.is-later {
+  border-color: var(--line);
+  background: none;
+  color: var(--dim);
+}
+.ss-home-link-name {
+  font-size: 19px;
+}

@@ -1,0 +1,119 @@
+/* Colours, sizes and the common controls of all pages. Small and dense, like a desktop
+   program. Strong colours are only for tracks, sections and the main action. */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#e9e7e2, #141518);
+  --surface: light-dark(#ffffff, #202227);
+  --sunken: light-dark(#f1efea, #191b1f);
+  --line: light-dark(#d6d3cb, #34373f);
+  --text: light-dark(#23242a, #ecebe7);
+  --dim: light-dark(#63656e, #a3a5ae);
+  --accent: light-dark(#2f6db5, #7fb2ee);
+  --good: light-dark(#2c7a4b, #7fd0a0);
+  --bad: light-dark(#b23a3a, #f09a94);
+  /* The main action. White text is readable on it in both colour schemes. */
+  --action: #2f6db5;
+  --radius: 4px;
+  /* Height of a control. */
+  --target: 24px;
+  --small: 11px;
+  font: 13px/1.35 system-ui, sans-serif;
+}
+@media (pointer: coarse) {
+  :root {
+    --target: 36px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---- Buttons and fields ----------------------------------------------- */
+.ss-button,
+.ss-field-input,
+.ss-select-input {
+  height: var(--target);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ss-button {
+  white-space: nowrap;
+}
+.ss-button:hover:enabled {
+  border-color: var(--dim);
+}
+.ss-button:disabled {
+  opacity: 0.45;
+}
+.ss-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  /* No bold text: it is wider, so the buttons beside this one would move. */
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface));
+}
+.ss-field,
+.ss-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ss-field-label,
+.ss-select-label {
+  color: var(--dim);
+  white-space: nowrap;
+}
+.ss-field-input {
+  min-width: 0;
+}
+
+/* ---- Slider ----------------------------------------------------------- */
+.ss-slider {
+  display: grid;
+  grid-template-columns: 7.6rem minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target);
+}
+.ss-slider-label {
+  white-space: nowrap;
+}
+.ss-slider.is-disabled {
+  opacity: 0.45;
+}
+.ss-slider-input {
+  width: 100%;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ss-slider-value {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}

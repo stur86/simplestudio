@@ -12,6 +12,18 @@ const MUSIC = ".ss-song-tab-ruler, .ss-track-row-music";
 const MOVE_FRACTION = 1 / 4;
 
 /**
+ * Movement in pixels for one step. One notch of a mouse wheel is more than this, but a
+ * touchpad sends many small events.
+ */
+const STEP_PIXELS = 50;
+
+/** Pixels for one line, for browsers that count a wheel in lines (three for each notch). */
+const LINE_PIXELS = 20;
+
+/** After this time without an event, in milliseconds, a new gesture begins. */
+const GESTURE_PAUSE = 300;
+
+/**
  * Zoom with Ctrl or Cmd and the wheel, and move with Shift or a sideways wheel.
  *
  * @param tab - The element that contains all the music.
@@ -25,6 +37,7 @@ export function useRangeWheel(
   useEffect(() => {
     const element = tab.current;
     if (!element) return;
+    const isStep = createStepCounter();
 
     /** Decide what a turn of the wheel does. */
     function handleWheel(event: WheelEvent): void {
@@ -34,7 +47,7 @@ export function useRangeWheel(
       // Also a zoom without a direction must not reach the browser.
       if (!isZoom && movement === 0) return;
       event.preventDefault();
-      if (movement === 0) return;
+      if (!isStep(event, isZoom, movement)) return;
       if (isZoom) zoom(session, movement, fractionAt(ruler.current, event.clientX));
       else move(session, movement);
     }
@@ -43,6 +56,26 @@ export function useRangeWheel(
     element.addEventListener("wheel", handleWheel, { passive: false });
     return () => element.removeEventListener("wheel", handleWheel);
   }, [session, tab, ruler]);
+}
+
+/**
+ * Make a function that adds up wheel events, and tells when they are enough for a step.
+ * One event is never more than one step.
+ */
+function createStepCounter(): (event: WheelEvent, isZoom: boolean, movement: number) => boolean {
+  let total = 0;
+  let last = { isZoom: false, time: 0 };
+
+  return (event, isZoom, movement) => {
+    const isNewGesture = isZoom !== last.isZoom || event.timeStamp - last.time > GESTURE_PAUSE;
+    if (isNewGesture || Math.sign(movement) !== Math.sign(total)) total = 0;
+    last = { isZoom, time: event.timeStamp };
+
+    total += event.deltaMode === WheelEvent.DOM_DELTA_LINE ? movement * LINE_PIXELS : movement;
+    if (Math.abs(total) < STEP_PIXELS) return false;
+    total = 0;
+    return true;
+  };
 }
 
 /** Give the sideways part of a turn; 0 if the user scrolls up or down. */

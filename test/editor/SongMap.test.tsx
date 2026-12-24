@@ -1,4 +1,4 @@
-// Tests SongMap: the range buttons, the text, the strip, and the choice of bars with a pointer.
+// Tests SongMap: the strip and the choice of bars with a pointer.
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { BarRange } from "../../src/editor/geometry.ts";
@@ -35,10 +35,6 @@ function setup(range: BarRange, song = emptySong) {
   return { calls, strip };
 }
 
-function button(name: string): HTMLButtonElement {
-  return screen.getByRole<HTMLButtonElement>("button", { name });
-}
-
 /** Give the clientX of a position in bars: 2.5 is the middle of the third bar. */
 function xOf(bars: number): number {
   return LEFT + bars * BAR_WIDTH;
@@ -57,51 +53,6 @@ function boxes(strip: HTMLElement): [number, number][] {
     ])
     .filter(([x, width]) => !Number.isNaN(x) && !Number.isNaN(width));
 }
-
-describe("SongMap buttons", () => {
-  test.each<[string, BarRange, BarRange]>([
-    ["Whole song", { from: 2, to: 4 }, { from: 0, to: 8 }],
-    ["Zoom in", { from: 2, to: 5 }, { from: 2, to: 4 }],
-    ["Zoom out", { from: 3, to: 5 }, { from: 2, to: 6 }],
-    ["Earlier", { from: 4, to: 6 }, { from: 2, to: 4 }],
-    ["Later", { from: 2, to: 4 }, { from: 4, to: 6 }],
-    // Less than one page is left: the range stops at the edge of the song.
-    ["Earlier", { from: 1, to: 3 }, { from: 0, to: 2 }],
-    ["Later", { from: 5, to: 7 }, { from: 6, to: 8 }],
-  ])("%s changes %j to %j", (name, range, expected) => {
-    const { calls } = setup(range);
-    fireEvent.click(button(name));
-    expect(calls).toEqual([expected]);
-  });
-
-  test.each<[string, BarRange, string[]]>([
-    ["in the middle", { from: 2, to: 4 }, []],
-    ["at the start", { from: 0, to: 2 }, ["Earlier"]],
-    ["at the end", { from: 6, to: 8 }, ["Later"]],
-    ["of one bar", { from: 3, to: 4 }, ["Zoom in"]],
-    ["of the whole song", { from: 0, to: 8 }, ["Whole song", "Zoom out", "Earlier", "Later"]],
-  ])("a range %s disables only the buttons that change nothing", (_name, range, expected) => {
-    setup(range);
-    const names = ["Whole song", "Zoom out", "Zoom in", "Earlier", "Later"];
-    expect(names.filter((name) => button(name).disabled)).toEqual(expected);
-  });
-
-  test("a song of one bar disables all buttons", () => {
-    setup({ from: 0, to: 1 }, createSong({ bars: 1 }));
-    const all = screen.getAllByRole<HTMLButtonElement>("button");
-    expect(all.map(({ disabled }) => disabled)).toEqual([true, true, true, true, true]);
-  });
-});
-
-describe("SongMap text", () => {
-  test.each<[string, BarRange]>([
-    ["Bars 3 to 4", { from: 2, to: 4 }],
-    ["Bar 3", { from: 2, to: 3 }],
-  ])("shows %j for %j", (text, range) => {
-    setup(range);
-    expect(screen.getByText(text)).toBeDefined();
-  });
-});
 
 describe("SongMap strip", () => {
   test("marks the visible bars", () => {

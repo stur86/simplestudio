@@ -85,12 +85,6 @@ export function zoomAt(
   return clampRange({ from, to: from + newLength }, songBars);
 }
 
-/** Show the bars directly before or after the range. */
-export function pageRange(range: BarRange, bars: number, direction: -1 | 1): BarRange {
-  const shift = direction * rangeLength(range);
-  return clampRange({ from: range.from + shift, to: range.to + shift }, bars);
-}
-
 /**
  * Move a range only as far as necessary to show some bars. It becomes longer only if
  * they do not fit in it.
