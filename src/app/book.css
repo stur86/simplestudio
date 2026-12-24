@@ -1,0 +1,194 @@
+/* The tutorial book: text to read, with applets between the paragraphs. The order of the
+   imports matters, as in main.css. */
+@import "./base.css";
+@import "./applets.css";
+@import "./editor.css";
+
+/* ---- Text ------------------------------------------------------------- */
+.ss-book {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.ss-book h1 {
+  margin: 0 0 12px;
+  font-size: 38px;
+  line-height: 1.15;
+}
+.ss-book h2 {
+  margin: 44px 0 8px;
+  font-size: 25px;
+  line-height: 1.25;
+}
+.ss-book h3 {
+  margin: 28px 0 6px;
+  font-size: 18px;
+}
+.ss-book p,
+.ss-book ul,
+.ss-book ol {
+  margin: 0 0 14px;
+}
+.ss-book li {
+  margin-bottom: 4px;
+}
+.ss-book a {
+  color: var(--accent);
+}
+.ss-book-lead {
+  color: var(--dim);
+  font-size: 20px;
+  line-height: 1.5;
+}
+.ss-book-number {
+  color: var(--dim);
+}
+.ss-book-nav {
+  margin-bottom: 32px;
+  color: var(--dim);
+  font-size: 15px;
+}
+.ss-book-contents li {
+  margin-bottom: 12px;
+}
+.ss-book-contents .is-later {
+  color: var(--dim);
+}
+
+/* ---- Applets ---------------------------------------------------------- */
+.ss-book-applet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 20px 0 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.35;
+}
+/* The reader must see which applets change their own song. */
+.ss-book-applet.is-own-song {
+  border: 2px solid var(--action);
+}
+.ss-book .ss-book-applet-title {
+  margin: 0;
+  font-size: 16px;
+}
+.ss-book-applet p,
+.ss-book-applet ul {
+  margin: 0;
+}
+.ss-book-applet .ss-button,
+.ss-book-applet .ss-select-input {
+  --target: 30px;
+}
+.ss-book-tools,
+.ss-book-bars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ss-book-bars {
+  gap: 4px;
+}
+.ss-book-play,
+.ss-book-main {
+  min-width: 76px;
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
+  font-weight: 600;
+}
+.ss-book-play.is-playing {
+  background: var(--surface);
+  color: var(--text);
+}
+.ss-book-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ss-book-empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.ss-book-small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.ss-book-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* ---- Drum grid -------------------------------------------------------- */
+.ss-book-roll {
+  --keys-width: 88px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+}
+.ss-book-roll .ss-roll {
+  flex: none;
+  overflow: visible;
+}
+.ss-book-beats {
+  display: grid;
+  grid-template-columns: repeat(var(--ss-count), minmax(0, 1fr));
+  padding-left: var(--keys-width);
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+  color: var(--dim);
+  font-size: 12px;
+}
+.ss-book-beat {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  padding: 2px 0 2px 4px;
+}
+.ss-book-beat.is-first {
+  border-left: 1px solid var(--bar-line);
+  color: var(--text);
+  font-weight: 600;
+}
+.ss-book-bar {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ---- The parts of the song -------------------------------------------- */
+.ss-book-parts {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+.ss-book-part {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+}
+.ss-book-part-name,
+.ss-book-part-empty {
+  color: var(--dim);
+}
+.ss-book-part-music {
+  height: 38px;
+  border: 1px solid var(--line);
+  background: var(--sunken);
+}
+.ss-book-part-empty {
+  padding-left: 8px;
+  font-size: 13px;
+  line-height: 36px;
+}

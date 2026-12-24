@@ -123,7 +123,7 @@ function FileField(props: {
 }
 
 /** Ask the user before a song with content goes away. */
-function canReplace({ title, tracks }: Song): boolean {
+export function canReplace({ title, tracks }: Song): boolean {
   if (tracks.length === 0) return true;
   return confirm(`This replaces "${title}". Changes that are not in a file are lost.`);
 }

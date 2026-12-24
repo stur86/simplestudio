@@ -20,11 +20,11 @@ Use Bun, not Node, npm or Vite.
 | | Standalone program | Website |
 |---|---|---|
 | Server | `src/server.ts` | None; `src/siteServer.ts` is only for development |
-| Pages | `standalone.html` | `index.html`, `studio.html`, `tutorial.html` |
-| Entry point | `src/app/standaloneStudio.tsx` | `src/app/siteStudio.tsx` |
+| Pages | `standalone.html` | `index.html`, `studio.html`, `tutorial.html`, `book/*.html` |
+| Entry point | `src/app/standaloneStudio.tsx` | `src/app/siteStudio.tsx`; `src/app/book.tsx` for the book |
 | Agents (MCP) | Yes | No |
 
-Both entry points call `src/app/startStudio.tsx`. Put a difference between the products in the
+Both entry points of the studio call `src/app/startStudio.tsx`. Put a difference between the products in the
 entry points and give it to `startStudio` as an option. Do not use build flags.
 
 ## Structure
@@ -37,6 +37,7 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 - `src/session`: what the user sees of the open song (tab, tool, selection), and all menu actions.
 - `src/ui`, `src/applets`, `src/editor`: common controls, instrument controls, the song editor.
 - `src/studio`: the program around one session, with its menus and dialogs.
+- `src/book`: the applets of the tutorial book, and the parts of the reader's song.
 - `src/agent`: the agent tools, which run in the page. `src/server`: the MCP endpoint, which sends
   the calls to the page.
 
@@ -47,11 +48,11 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   is one undo step.
 - Add menu items and shortcuts in `src/session/actions.ts`. The menu bar, the right-click menus
   and the keys all use that list.
-- Only `src/app/startStudio.tsx` imports `webAudio.ts`. Other code uses the `Engine` interface.
+- Only `src/app/startStudio.tsx` and `src/app/book.tsx` import `webAudio.ts`. Other code uses the `Engine` interface.
 - Only `standaloneStudio.tsx` imports `src/agent` into a page. The website must not contain it.
 - `src/editor` and `src/applets` must not import `src/studio`.
 - Each page loads one style sheet, because the dev server changes the order of several. Add new
-  style files to `src/app/main.css` with `@import`. The order matters.
+  style files to `src/app/main.css` (studio) or `src/app/book.css` (book) with `@import`. The order matters.
 - Links between pages are relative, so that the website also works in a subfolder.
 - The MCP endpoint and the page connection accept only requests from the same computer
   (`src/server/localOnly.ts`). Keep this check on each new agent route.
@@ -60,7 +61,8 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 
 ## Style
 
-- Write comments, interface text and commit messages in simple, short English (ASD-STE100).
+- Write comments, interface text and commit messages in simple, short English (ASD-STE100). The
+  tutorial book is different: it uses natural, plain English for adults (`docs/book-plan.md`).
 - Start each source file with a comment that tells its purpose. Give exported functions and types
   a `/** */` comment. Explain why, not only what.
 - Write `.ts` or `.tsx` in import paths, and use `import type` for types.
@@ -72,6 +74,13 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   "Export audio as a WAV file".
 
 ## The tutorial book
+
+`docs/book-plan.md` has the full plan and its status. The text of a chapter is in `book/`. An
+element with `data-applet="name"` gets the applet of that name from `src/book/applets.tsx`.
+Add each new page to `src/siteServer.ts` and to `tutorial.html`.
+
+All chapters work on one song, which `src/app/bookSong.ts` saves. Each part of it is a track with
+a fixed id (`src/book/parts.ts`), so that a later chapter finds it. Do not change these ids.
 
 This is a plan for the coming tutorial book; update this section once it's done.
 

@@ -1,4 +1,4 @@
-// Tests the rule that keeps the sound engine replaceable: only one file names it.
+// Tests the rule that keeps the sound engine replaceable: only the files that start a page name it.
 import { expect, test } from "bun:test";
 import { Glob } from "bun";
 
@@ -15,8 +15,8 @@ async function importers(pattern: RegExp): Promise<string[]> {
   return found.sort();
 }
 
-test("only app/startStudio.tsx imports the Web Audio engine", async () => {
-  expect(await importers(/\/webAudio\.ts$/)).toEqual(["app/startStudio.tsx"]);
+test("only the files that start the studio and the book import the Web Audio engine", async () => {
+  expect(await importers(/\/webAudio\.ts$/)).toEqual(["app/book.tsx", "app/startStudio.tsx"]);
 });
 
 test("outside src/engine, only the engine interface and the Web Audio engine are imported", async () => {
@@ -36,7 +36,7 @@ const read = (path: string) => Bun.file(`${SRC}/../${path}`).text();
 test("each page loads one style sheet, because the dev server changes the order of several", async () => {
   const start = await read("src/app/startStudio.tsx");
   expect(start.match(/import "[^"]*\.css"/g)).toEqual(['import "./main.css"']);
-  for (const page of ["index.html", "tutorial.html"]) {
+  for (const page of ["index.html", "tutorial.html", "book/drums.html"]) {
     expect((await read(page)).match(/rel="stylesheet"/g)).toHaveLength(1);
   }
   for (const [page, entry] of [["studio.html", "siteStudio"], ["standalone.html", "standaloneStudio"]]) {
@@ -45,4 +45,5 @@ test("each page loads one style sheet, because the dev server changes the order 
     expect(html).toContain(`./src/app/${entry}.tsx`);
     expect(await read(`src/app/${entry}.tsx`)).not.toContain(".css");
   }
+  expect(await read("src/app/book.tsx")).not.toContain(".css");
 });

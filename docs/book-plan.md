@@ -1,6 +1,6 @@
 # Plan for the tutorial book
 
-Status: draft. Nothing here is built.
+Status: chapter 3 (drums) is built, with the song that all chapters share. The rest is a plan.
 
 ## Goal
 
@@ -13,12 +13,15 @@ The book is part of the website. It is not in the standalone program.
 ## Rules for the text
 
 - One idea for each page. Hear it first, then read the name for it, then try it.
-- Short sentences. No staff notation and no Roman numerals. Give a term only if the studio shows it
+- Write in natural, plain English for an intelligent adult who has not studied music. Vary the
+  sentences, use contractions, and give the reason for a piece of advice. Do not write as for a
+  child, and do not use ASD-STE100 here: it is for the rest of the project.
+- No staff notation and no Roman numerals. Give a term only if the studio shows it
   or if the reader needs it to search for more.
 - Theory is a set of defaults that work, not laws. Say "this usually sounds good", and tell how
   to break the rule.
 - Each chapter has the same parts: a sound to play, a short text with one or two applets, a step
-  for the reader's song, and three lines to remember.
+  for the reader's song, and a summary of three lines.
 - A step for the song is a task with a free result: "write a drum line", not "put a kick here".
   Give one recommendation for readers who do not know what to choose, and say that it is only that.
 - Never call the reader's music wrong. There is no score and no correct answer.
@@ -58,7 +61,7 @@ Each task has three kinds of help. All are optional.
 
 - **Suggestions:** two or three starting points in the text, by mood. For example: "calm: 70 to 90 beats
   per minute; battle: 140 or more".
-- **"Give me an idea":** a button that writes a simple start, such as a drum pattern or a
+- **"Use this idea":** a button that writes a simple start, such as a drum pattern or a
   progression, in the scale of the reader. It is one undo step, and it asks before it replaces
   notes. The reader then changes it. This also helps a reader who skipped a chapter.
 - **Things to try:** short questions about the reader's own music. For example: "Does the last
@@ -161,10 +164,18 @@ of that scale.
 - A small frame for all applets: Play, Reset, and only one applet that plays at a time.
 - The roll applet (for drums, chords and melody), the chord player, the progression slots, the
   part switches and the section blocks.
-- The hints: "Give me an idea", and the chords that fit the reader's scale. This logic has no
+- The hints: "Use this idea", and the chords that fit the reader's scale. This logic has no
   React, so tests can check it for each scale.
 
 ### The reader's song
+- Each part is a track with a fixed id: `drums`, `chords`, `bass`, `melody` (`src/book/parts.ts`).
+  A chapter that needs an earlier part finds it by this id. If the part is not there, because the
+  reader skipped a chapter or wants none, the chapter must still work.
+- "Your song so far" is in each chapter. It shows and plays all parts together.
+- When another tab, or the Back button, shows an old page of the book, the page takes the newest
+  saved song (`src/app/bookSong.ts`).
+- Chapter 9 adds sections. The drum tools (ideas, copy bars) must then not write the same hits
+  into linked copies two times. Solve this in chapter 9.
 - It starts empty, and the same song goes through all chapters. Each task shows only the part that
   it needs.
 - It stays in `localStorage` with its own key, so it never changes the song of the studio.
@@ -172,13 +183,12 @@ of that scale.
   before it replaces it, as "Open..." does now, because this also clears the undo history.
 
 ### Changes to the rules
-- `book.tsx` needs the real engine, but only `startStudio.tsx` can import it now. Permit both in
-  `CLAUDE.md` and in `test/app/imports.test.ts`.
-- The book needs one style sheet, `src/app/book.css`, that imports the applet and editor styles.
+- `book.tsx` needs the real engine, so it can import it, as `startStudio.tsx` does.
+- The book has one style sheet, `src/app/book.css`, that imports the applet and editor styles.
 
 ## Steps
 
-1. **Test the method.** Build chapter 3 (drums) complete, with the frame, the saved song, the
+1. **Test the method (built; decide now).** Build chapter 3 (drums) complete, with the frame, the saved song, the
    hints and "Open in the studio". Then decide if the style and the length are correct, before more chapters are written.
 2. **Reference pages.** They are useful without the chapters, and they need few new parts.
 3. **Chapters 1, 2, 4, 5 and 6.**

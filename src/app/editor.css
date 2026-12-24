@@ -1,13 +1,16 @@
 /* The Song tab. The map uses the full width. The ruler, the lanes, the strips and the
    roll have the same columns, so that their bars line up: controls, keys, music. */
 
-.ss-song-tab {
-  --controls-width: 168px;
+/* A roll also needs these where there is no song tab. */
+:root {
   --keys-width: 74px;
-  --lane-height: 16px;
-  --ruler-height: 18px;
   --bar-line: light-dark(#aaa69b, #5a5e6a);
   --black-row: light-dark(#f1eee8, #1a1c20);
+}
+.ss-song-tab {
+  --controls-width: 168px;
+  --lane-height: 16px;
+  --ruler-height: 18px;
   display: flex;
   flex-direction: column;
   height: 100%;
