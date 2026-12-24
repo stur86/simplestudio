@@ -57,6 +57,19 @@ const PARTS: [name: string, get: () => HTMLElement][] = [
   ["the volume", getVolume],
 ];
 
+describe("TrackControls delete button", () => {
+  test("deletes the track, on the selected track", () => {
+    const { onCommand } = setUp({}, true);
+    fireEvent.click(getButton("Delete track 2"));
+    expect(onCommand.mock.calls).toEqual([[{ type: "removeTrack", trackId: "second" }]]);
+  });
+
+  test("is not on the other tracks", () => {
+    setUp({}, false);
+    expect(screen.queryByRole("button", { name: "Delete track 2" })).toBeNull();
+  });
+});
+
 describe("TrackControls group", () => {
   test("has the number of the track, from 1, and its instrument as its name", () => {
     setUp();

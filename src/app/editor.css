@@ -195,6 +195,27 @@
   background: color-mix(in srgb, var(--good) 32%, var(--surface));
 }
 
+/* At the bottom of the open track, away from the buttons that are used often. */
+.ss-track-controls-delete {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: start;
+  margin-top: auto;
+  color: var(--dim);
+}
+.ss-track-controls-delete:hover:enabled {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.ss-track-controls-bin {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
 /* ---- Ruler ------------------------------------------------------------ */
 .ss-time-ruler {
   position: relative;
@@ -536,6 +557,9 @@
   }
   .ss-track-controls {
     flex-direction: row;
+  }
+  .ss-track-controls-delete {
+    margin-top: 0;
   }
   .ss-track-controls-instrument,
   .ss-track-controls-mix {

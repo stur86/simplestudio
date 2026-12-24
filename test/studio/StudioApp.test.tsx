@@ -188,19 +188,19 @@ describe("the parts of the window", () => {
     const { session } = setUp();
     const tabs = within(screen.getByRole("tablist", { name: "Views" })).getAllByRole("tab");
     const selected = () => tabs.map((tab) => tab.getAttribute("aria-selected"));
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Song", "Instruments"]);
-    expect(selected()).toEqual(["true", "false"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Instruments", "Song"]);
+    expect(selected()).toEqual(["false", "true"]);
 
     openTab("Instruments");
     expect(session.getState().tab).toBe("instruments");
-    expect(selected()).toEqual(["false", "true"]);
+    expect(selected()).toEqual(["true", "false"]);
     expect(screen.getByRole("list", { name: "Instruments" })).toBeDefined();
     expect(screen.queryByRole("toolbar")).toBeNull();
     expect(document.querySelector("[data-track-row]")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Computer keys Z to M and Q to I play notes.");
 
     openTab("Song");
-    expect(selected()).toEqual(["true", "false"]);
+    expect(selected()).toEqual(["false", "true"]);
     expect(screen.getByRole("toolbar")).toBeDefined();
   });
 

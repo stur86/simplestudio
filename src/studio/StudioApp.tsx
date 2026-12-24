@@ -21,8 +21,8 @@ import { useStudioKeys } from "./useStudioKeys.ts";
 
 /** The tabs in order, with their names on the screen. */
 const TABS: readonly { id: Tab; label: string }[] = [
-  { id: "song", label: "Song" },
   { id: "instruments", label: "Instruments" },
+  { id: "song", label: "Song" },
 ];
 
 /** Properties of `StudioApp`. */

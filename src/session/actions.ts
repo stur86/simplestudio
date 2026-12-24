@@ -117,8 +117,8 @@ function viewItems(session: Session): MenuItem[] {
   const isClosest = isHidden || visibleBars <= 1;
   const isWhole = isHidden || visibleBars >= bars;
   return [
-    { label: "Song", checked: tab === "song", run: () => session.setTab("song") },
     { label: "Instruments", checked: tab === "instruments", run: () => session.setTab("instruments") },
+    { label: "Song", checked: tab === "song", run: () => session.setTab("song") },
     "separator",
     {
       label: "Zoom in",

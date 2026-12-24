@@ -428,8 +428,8 @@ describe("the menus", () => {
       ],
       [
         "View",
-        "Song",
         "Instruments",
+        "Song",
         "-",
         "Zoom in | Ctrl++",
         "Zoom out | Ctrl+-",

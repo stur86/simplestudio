@@ -52,6 +52,7 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
     >
       <InstrumentSelect {...props} />
       <MixControls {...props} />
+      {selected && <DeleteButton {...props} />}
     </div>
   );
 }
@@ -123,6 +124,24 @@ function MixControls({ song, track, onCommand }: TrackControlsProps): JSX.Elemen
         onChange={(next) => onCommand({ type: "setMix", trackId, volume: next })}
       />
     </div>
+  );
+}
+
+/** Show a bin that deletes the track. An undo brings it back, so there is no question. */
+function DeleteButton({ song, track, onCommand }: TrackControlsProps): JSX.Element {
+  const label = `Delete track ${trackNumber(song, track)}`;
+  return (
+    <button
+      type="button"
+      className="ss-button ss-track-controls-delete"
+      aria-label={label}
+      title={label}
+      onClick={() => onCommand({ type: "removeTrack", trackId: track.id })}
+    >
+      <svg className="ss-track-controls-bin" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2.5 4.5h11M6 4V2.5h4V4M4 4.5l.7 9h6.6l.7-9M6.7 7v4.5M9.3 7v4.5" />
+      </svg>
+    </button>
   );
 }
 
