@@ -38,7 +38,8 @@ get them only if the repository is public and has a release. To make one:
 
 `.github/workflows/release.yml` then runs the tests, builds the programs, starts each one on its own
 system, and makes the release. Do not change the names of the files, because the homepage uses them.
-Last, it builds the website and puts it on GitHub Pages.
+Last, it builds the website and puts it on GitHub Pages. The release does not wait for the checks on
+macOS, because GitHub sometimes has no free Mac. Look at their result after the release.
 
 GitHub Pages needs this setup one time, before the first release:
 
