@@ -1,0 +1,170 @@
+// Makes the pictures of the studio for the homepage: `bun run pictures`. Run it after a change
+// of how the studio looks. Each picture is there for light and for dark mode.
+
+import { join } from "node:path";
+import { chromium, type Browser, type Locator, type Page } from "playwright-core";
+import studio from "../studio.html";
+import { createBookExample } from "../src/book/exampleSong.ts";
+import { formCommands, setPlaysIn } from "../src/book/sections.ts";
+import { setReaderScale } from "../src/book/harmony.ts";
+import { applyCommand, type SongCommand } from "../src/song/commands.ts";
+import { serialiseSong } from "../src/song/file.ts";
+import type { Song } from "../src/song/model.ts";
+import { barTicks } from "../src/song/query.ts";
+import { findChromium } from "./chromium.ts";
+
+const FOLDER = join(import.meta.dir, "../src/app/pictures");
+/** Where the studio keeps its song. */
+const SONG_KEY = "simplestudio.song";
+const SCHEMES = ["light", "dark"] as const;
+
+let count = 0;
+const newId = () => `p${count++}`;
+const run = (song: Song, commands: readonly SongCommand[]) => commands.reduce(applyCommand, song);
+
+/** The example song of the book in its scale. */
+const loop = run(createBookExample(), [
+  { type: "setTitle", title: "Night walk" },
+  ...setReaderScale(createBookExample(), { root: 9, type: "minor" }, newId),
+]);
+
+/** Find the notes of some tracks from bar 5 on. */
+function notesOfSecondHalf(trackIds: readonly string[]): string[] {
+  const half = 4 * barTicks(loop);
+  return loop.tracks
+    .filter(({ id }) => trackIds.includes(id))
+    .flatMap(({ notes }) => notes.filter(({ start }) => start >= half).map(({ id }) => id));
+}
+
+/** The same song, with an accompaniment that is a section with two linked copies. */
+function linkedSong(): Song {
+  const trackIds = ["drums", "chords", "bass"];
+  return run(loop, [
+    { type: "removeNotes", noteIds: notesOfSecondHalf(trackIds) },
+    { type: "createSection", sectionId: "a", placementId: "a-1", trackIds, bar: 0, bars: 4 },
+    { type: "placeSection", sectionId: "a", placementId: "a-2", bar: 4 },
+  ]);
+}
+
+/** A longer piece: the middle section has no drums. */
+function pieceSong(): Song {
+  const piece = run(loop, formCommands(loop, "AABA", newId));
+  return run(piece, setPlaysIn(piece, piece.sections[1]!.id, "drums", false, newId));
+}
+
+/** Only the first half of the song, so that its notes are large. */
+function halfSong(): Song {
+  return run(loop, [
+    { type: "removeNotes", noteIds: notesOfSecondHalf(loop.tracks.map(({ id }) => id)) },
+    { type: "setBars", bars: 4 },
+  ]);
+}
+
+/** One picture: the song, the window, and what the user does before it. */
+interface Picture {
+  name: string;
+  song: Song;
+  size: { width: number; height: number };
+  prepare?: (page: Page) => Promise<unknown>;
+  /** The part to show, from the top of `first` to the end of `last`; else the whole window. */
+  part?: { first: (page: Page) => Locator; last?: (page: Page) => Locator };
+}
+
+/** The tracks of the example, from top to bottom. */
+const ROWS = { drums: 0, chords: 1, bass: 2, melody: 3 } as const;
+const row = (part: keyof typeof ROWS) => (page: Page) => page.locator(".ss-track-row").nth(ROWS[part]);
+const openRow = (part: keyof typeof ROWS) => (page: Page) => row(part)(page).click({ position: { x: 110, y: 5 } });
+
+const PICTURES: readonly Picture[] = [
+  { name: "studio", song: linkedSong(), size: { width: 1280, height: 760 }, prepare: openRow("melody") },
+  {
+    name: "notes",
+    song: halfSong(),
+    size: { width: 760, height: 660 },
+    prepare: openRow("melody"),
+    part: { first: row("melody") },
+  },
+  { name: "drums", song: halfSong(), size: { width: 760, height: 660 }, part: { first: row("drums") } },
+  {
+    name: "sections",
+    song: pieceSong(),
+    size: { width: 760, height: 760 },
+    prepare: async (page) => {
+      await openRow("melody")(page);
+      await page.getByRole("button", { name: "Full view" }).click();
+    },
+    part: { first: row("drums"), last: row("bass") },
+  },
+  {
+    name: "instruments",
+    song: loop,
+    size: { width: 1010, height: 760 },
+    prepare: async (page) => {
+      await page.getByRole("tab", { name: "Instruments" }).click();
+      await page.getByRole("button", { name: /^Flute/ }).click();
+    },
+    part: { first: (page) => page.locator(".ss-applet") },
+  },
+];
+
+/** Find the place of the part of a picture. */
+async function findPart(page: Page, { part }: Picture) {
+  if (!part) return undefined;
+  const first = (await part.first(page).boundingBox())!;
+  const last = part.last ? (await part.last(page).boundingBox())! : first;
+  return { ...first, height: last.y + last.height - first.y };
+}
+
+/** Change a PNG file into a smaller WebP file, with the browser. */
+async function toWebp(page: Page, png: Buffer): Promise<Buffer> {
+  const data = await page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext("2d")!.drawImage(image, 0, 0);
+    return canvas.toDataURL("image/webp", 0.9);
+  }, `data:image/png;base64,${png.toString("base64")}`);
+  return Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
+}
+
+/** Make one picture in one colour scheme. */
+async function takePicture(browser: Browser, url: string, picture: Picture, scheme: (typeof SCHEMES)[number]) {
+  const context = await browser.newContext({
+    viewport: picture.size,
+    colorScheme: scheme,
+    deviceScaleFactor: 2,
+  });
+  await context.addInitScript(([key, song]) => localStorage.setItem(key!, song!), [
+    SONG_KEY,
+    serialiseSong(picture.song),
+  ]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(url);
+  await page.getByRole("menubar").waitFor();
+  await picture.prepare?.(page);
+  // The mark of the focus does not belong in a picture.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.waitForTimeout(300);
+  const png = await page.screenshot({ clip: await findPart(page, picture) });
+  const file = join(FOLDER, `${picture.name}-${scheme}.webp`);
+  await Bun.write(file, await toWebp(page, png));
+  await context.close();
+  console.log(file);
+}
+
+const server = Bun.serve({ port: 0, development: false, routes: { "/": studio } });
+const browser = await chromium.launch({ executablePath: findChromium() });
+try {
+  await Promise.all(
+    PICTURES.flatMap((picture) =>
+      SCHEMES.map((scheme) => takePicture(browser, server.url.href, picture, scheme)),
+    ),
+  );
+} finally {
+  await browser.close();
+  await server.stop(true);
+}

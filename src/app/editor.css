@@ -556,6 +556,10 @@
     0 0,
     0 calc((var(--ss-top-step) - 11) * var(--ss-row-height));
 }
+/* The names of the drums can end above the end of the track. */
+.ss-roll.is-drums .ss-roll-keys {
+  background: var(--sunken);
+}
 /* Drums: a line below each row in place of the octaves. */
 .ss-roll.is-drums .ss-roll-surface {
   background-image:

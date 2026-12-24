@@ -9,10 +9,12 @@
     "dev:site": "bun --hot ./src/siteServer.ts",
     "build": "bun run build:site && bun run build:app",
     "build:site": "rm -rf ./dist/site && bun build ./index.html ./studio.html ./tutorial.html ./book/*.html --outdir ./dist/site --target browser --production",
+    "build:downloads": "bun scripts/build-downloads.ts",
     "build:app": "bun build --compile --production --no-compile-autoload-dotenv --no-compile-autoload-bunfig ./src/server.ts --outfile ./dist/app/simple-studio",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check:sound": "bun scripts/check-sound.ts"
+    "check:sound": "bun scripts/check-sound.ts",
+    "pictures": "bun scripts/home-pictures.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
