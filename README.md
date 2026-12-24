@@ -32,7 +32,8 @@ Only the first one imports the connection for agents.
 The download buttons of the homepage go to the files of the newest release on GitHub. Visitors can
 get them only if the repository is public and has a release. To make one:
 
-1. Set the new `version` in `package.json`, and merge it into `master`.
+1. Set the new `version` in `package.json` and in the download part of `index.html`, and merge it
+   into `master`. A test checks that they agree.
 2. Push a tag with the same version: `git tag v0.1.0 && git push origin v0.1.0`.
 
 `.github/workflows/release.yml` then runs the tests, builds the programs, starts each one on its own

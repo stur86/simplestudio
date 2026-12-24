@@ -9,6 +9,13 @@ test("the homepage has a button for each program, and no other downloads", async
   expect(links.sort()).toEqual(DOWNLOADS.map(({ zip }) => RELEASE_URL + zip).sort());
 });
 
+test("the homepage tells the version in package.json, which is also the tag of the release", async () => {
+  const root = `${import.meta.dir}/../..`;
+  const { version } = await Bun.file(`${root}/package.json`).json();
+  const home = await Bun.file(`${root}/index.html`).text();
+  expect(home).toContain(`The newest version is <strong>${version}</strong>.`);
+});
+
 test("the release workflow starts each program", async () => {
   const workflow = await Bun.file(`${import.meta.dir}/../../.github/workflows/release.yml`).text();
   const started = [...workflow.matchAll(/zip: (simple-studio[\w-]+)/g)].map(([, name]) => `${name}.zip`);
