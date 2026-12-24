@@ -450,7 +450,7 @@ describe("the menus", () => {
         "Delete this copy",
         "Delete all copies",
       ],
-      ["Play", "Play | Space", "Loop | L", "Back to start | Home"],
+      ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
       ["Help", "Mouse and keys"],
     ]);
   });
@@ -526,12 +526,13 @@ describe("checked", () => {
     );
   }
 
-  test("only the tabs, Other tracks and Loop are on-off items", () => {
+  test("only the tabs, Other tracks, Loop and Follow playback are on-off items", () => {
     expect(checkedItems(setUp())).toEqual({
       Song: true,
       Instruments: false,
       "Other tracks": false,
       Loop: false,
+      "Follow playback": true,
     });
   });
 
@@ -545,6 +546,7 @@ describe("checked", () => {
       Instruments: true,
       "Other tracks": true,
       Loop: true,
+      "Follow playback": true,
     });
   });
 });

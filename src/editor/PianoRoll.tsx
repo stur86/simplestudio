@@ -89,8 +89,7 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
   // The style sheet draws the lines and the rows of the grid from these numbers.
   const surfaceStyle = cssVariables({
     "--ss-bars": range.to - range.from,
-    "--ss-beats": song.beatsPerBar,
-    "--ss-steps": barTicks(song) / GRIDS[props.grid],
+    ...gridLines(props),
     "--ss-top-step": high % 12,
   });
 
@@ -149,6 +148,20 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
       </div>
     </div>
   );
+}
+
+/** With more visible bars than this, the grid steps have no lines. */
+const MAX_BARS_WITH_STEPS = 16;
+
+/** With more visible bars than this, the beats have no lines. */
+const MAX_BARS_WITH_BEATS = 48;
+
+/** Give the lines in a bar. Lines that are too near to each other only make the roll grey. */
+function gridLines({ song, range, grid }: PianoRollProps) {
+  const visibleBars = range.to - range.from;
+  const beats = visibleBars > MAX_BARS_WITH_BEATS ? 1 : song.beatsPerBar;
+  const steps = visibleBars > MAX_BARS_WITH_STEPS ? beats : barTicks(song) / GRIDS[grid];
+  return { "--ss-beats": beats, "--ss-steps": steps };
 }
 
 /** Give the position and the size of the selection area. */

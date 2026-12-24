@@ -230,7 +230,7 @@ function sectionItems(session: Session, host: ActionHost): MenuItem[] {
 
 /** The items of the Play menu. */
 function playItems(session: Session): MenuItem[] {
-  const { isPlaying, loop } = session.getState();
+  const { isPlaying, loop, follow } = session.getState();
 
   /** Move the start marker to the start of the song and show it. */
   function goToStart(): void {
@@ -241,6 +241,7 @@ function playItems(session: Session): MenuItem[] {
   return [
     { label: isPlaying ? "Stop" : "Play", shortcut: "Space", run: () => session.togglePlay() },
     { label: "Loop", shortcut: "L", checked: loop !== null, run: () => session.toggleLoop() },
+    { label: "Follow playback", checked: follow, run: () => session.setFollow(!follow) },
     { label: "Back to start", shortcut: "Home", run: goToStart },
   ];
 }

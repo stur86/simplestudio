@@ -1,4 +1,4 @@
-// Tests SongMap: the strip and the choice of bars with a pointer.
+// Tests SongMap: the strip, the buttons, the ruler, and the choice of bars with a pointer.
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { BarRange } from "../../src/editor/geometry.ts";
@@ -106,15 +106,30 @@ describe("SongMap pointer", () => {
     expect(calls).toEqual([{ from: 1, to: 4 }]);
   });
 
-  test.each<[string, number, number]>([
-    ["first", 0, 0],
-    ["fourth", 3.5, 3],
-    ["last", 7.9, 7],
-  ])("a click on the %s bar gives that bar", (_name, position, bar) => {
-    const { calls, strip } = setup({ from: 0, to: 8 });
+  test.each<[string, number, BarRange, BarRange]>([
+    ["puts the middle of the view there", 5.5, { from: 0, to: 2 }, { from: 5, to: 7 }],
+    ["stops at the end of the song", 7.9, { from: 0, to: 4 }, { from: 4, to: 8 }],
+    ["stops at the start of the song", 0.1, { from: 4, to: 7 }, { from: 0, to: 3 }],
+  ])("a click outside the marked bars %s", (_name, position, range, expected) => {
+    const { calls, strip } = setup(range);
     fireEvent.pointerDown(strip, pointerAt(position));
-    fireEvent.pointerUp(strip, pointerAt(position));
-    expect(calls).toEqual([{ from: bar, to: bar + 1 }]);
+    fireEvent.pointerUp(strip, pointerAt(position + 0.02));
+    expect(calls).toEqual([expected]);
+  });
+
+  test("a drag of the marked bars moves them, at each bar", () => {
+    const { calls, strip } = setup({ from: 2, to: 5 });
+    fireEvent.pointerDown(strip, pointerAt(3));
+    for (const bar of [3.2, 3.9, 4.1, 5, 9]) fireEvent.pointerMove(window, pointerAt(bar));
+    fireEvent.pointerUp(window, pointerAt(9));
+    expect(calls).toEqual([{ from: 3, to: 6 }, { from: 4, to: 7 }, { from: 5, to: 8 }]);
+  });
+
+  test("a click on the marked bars does nothing", () => {
+    const { calls, strip } = setup({ from: 2, to: 5 });
+    fireEvent.pointerDown(strip, pointerAt(3));
+    fireEvent.pointerUp(strip, pointerAt(3));
+    expect(calls).toEqual([]);
   });
 
   test("a cancelled drag gives no call, also at a later release", () => {
@@ -124,5 +139,48 @@ describe("SongMap pointer", () => {
     fireEvent.pointerCancel(strip, pointerAt(4.5));
     fireEvent.pointerUp(strip, pointerAt(4.5));
     expect(calls).toEqual([]);
+  });
+});
+
+describe("SongMap buttons", () => {
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+  test.each<[string, BarRange, BarRange]>([
+    ["Later bars", { from: 0, to: 4 }, { from: 2, to: 6 }],
+    ["Earlier bars", { from: 4, to: 8 }, { from: 2, to: 6 }],
+    ["Later bars", { from: 3, to: 4 }, { from: 4, to: 5 }],
+    ["Later bars", { from: 3, to: 7 }, { from: 4, to: 8 }],
+  ])("%s moves %j to %j", (name, range, expected) => {
+    const { calls } = setup(range);
+    fireEvent.click(button(name));
+    expect(calls).toEqual([expected]);
+  });
+
+  test.each<[BarRange, boolean, boolean]>([
+    [{ from: 0, to: 4 }, true, false],
+    [{ from: 2, to: 6 }, false, false],
+    [{ from: 4, to: 8 }, false, true],
+    [{ from: 0, to: 8 }, true, true],
+  ])("at %j the ends are disabled correctly", (range, earlier, later) => {
+    setup(range);
+    expect([button("Earlier bars").disabled, button("Later bars").disabled]).toEqual([earlier, later]);
+  });
+});
+
+describe("SongMap ruler", () => {
+  const marks = () =>
+    [...document.querySelectorAll<HTMLElement>(".ss-song-map-mark")].map(
+      (mark) => `${mark.textContent} @ ${mark.style.getPropertyValue("--ss-x")}`,
+    );
+
+  test("shows the bar number and the time of each bar of a short song", () => {
+    setup({ from: 0, to: 2 }, createSong({ bars: 4, tempo: 120, beatsPerBar: 4 }));
+    expect(marks()).toEqual(["1 0:00 @ 0%", "2 0:02 @ 25%", "3 0:04 @ 50%", "4 0:06 @ 75%"]);
+  });
+
+  test("shows fewer marks in a long song, and minutes", () => {
+    setup({ from: 0, to: 8 }, createSong({ bars: 64, tempo: 60, beatsPerBar: 4 }));
+    expect(marks()).toHaveLength(16);
+    expect(marks()[5]).toBe("21 1:20 @ 31.25%");
   });
 });

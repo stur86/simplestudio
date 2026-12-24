@@ -89,6 +89,7 @@ test("is a toolbar with the name Tools and has its controls in order", () => {
   const controls = [
     button("Play"),
     button("Loop"),
+    button("Follow"),
     button("Draw"),
     button("Select"),
     select("Grid"),
@@ -186,6 +187,15 @@ describe("view", () => {
     expect(zoomDisabled()).toEqual([false, true, true]);
   });
 
+  test("Follow turns the following of the playback off and on", () => {
+    const session = setUp();
+    expect(isPressed("Follow")).toBe(true);
+    press("Follow");
+    expect(session.getState().follow).toBe(false);
+    press("Follow");
+    expect(session.getState().follow).toBe(true);
+  });
+
   test("Other tracks shows and hides the other tracks", () => {
     const session = setUp();
     expect(button("Other tracks").getAttribute("aria-pressed")).toBe("false");
@@ -218,7 +228,7 @@ describe("song settings", () => {
 
   test.each([
     ["Tempo", "241", { type: "setTempo", tempo: 241 }],
-    ["Bars", "65", { type: "setBars", bars: 65 }],
+    ["Bars", "257", { type: "setBars", bars: 257 }],
     ["Bars", "2.5", { type: "setBars", bars: 2.5 }],
   ] as const)("%s: the refused number %s gives the session's message", (name, text, command) => {
     const song = songWith();

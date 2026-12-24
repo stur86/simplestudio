@@ -8,6 +8,9 @@ import { zoomAt } from "./geometry.ts";
 /** The parts of the tab that show music. The wheel does its usual task on all others. */
 const MUSIC = ".ss-song-tab-ruler, .ss-track-row-music";
 
+/** Here each direction of the wheel moves the view, because nothing can scroll. */
+const MAP = ".ss-song-map";
+
 /** One turn of the wheel moves the view by this part of its length. */
 const MOVE_FRACTION = 1 / 4;
 
@@ -41,14 +44,16 @@ export function useRangeWheel(
 
     /** Decide what a turn of the wheel does. */
     function handleWheel(event: WheelEvent): void {
-      if (!(event.target as Element).closest(MUSIC)) return;
+      const target = event.target as Element;
+      const isMap = target.closest(MAP) !== null;
+      if (!isMap && !target.closest(MUSIC)) return;
       const isZoom = event.ctrlKey || event.metaKey;
-      const movement = isZoom ? event.deltaY : sidewaysMovement(event);
+      const movement = isZoom ? event.deltaY : sidewaysMovement(event, isMap);
       // Also a zoom without a direction must not reach the browser.
       if (!isZoom && movement === 0) return;
       event.preventDefault();
       if (!isStep(event, isZoom, movement)) return;
-      if (isZoom) zoom(session, movement, fractionAt(ruler.current, event.clientX));
+      if (isZoom) zoom(session, movement, isMap ? 0.5 : fractionAt(ruler.current, event.clientX));
       else move(session, movement);
     }
 
@@ -78,10 +83,14 @@ function createStepCounter(): (event: WheelEvent, isZoom: boolean, movement: num
   };
 }
 
-/** Give the sideways part of a turn; 0 if the user scrolls up or down. */
-function sidewaysMovement({ deltaX, deltaY, shiftKey }: WheelEvent): number {
+/**
+ * Give the sideways part of a turn; 0 if the user scrolls up or down.
+ *
+ * @param usesAll - Also use a turn up or down.
+ */
+function sidewaysMovement({ deltaX, deltaY, shiftKey }: WheelEvent, usesAll: boolean): number {
   // With Shift, some browsers report a normal wheel as a sideways one, and others do not.
-  if (shiftKey) return deltaX || deltaY;
+  if (shiftKey || usesAll) return deltaX || deltaY;
   // A touchpad is never exactly sideways, so the larger part decides.
   return Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : 0;
 }

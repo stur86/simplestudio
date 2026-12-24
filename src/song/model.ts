@@ -11,7 +11,7 @@ export const TICKS_PER_BEAT = 24;
 
 /** Permitted sizes and tempo of a song. Both ends are permitted. */
 export const SONG_LIMITS = {
-  bars: { min: 1, max: 64 },
+  bars: { min: 1, max: 256 },
   /** Beats per minute. */
   tempo: { min: 40, max: 240 },
   tracks: { min: 0, max: 8 },

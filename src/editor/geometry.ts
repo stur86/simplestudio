@@ -86,6 +86,28 @@ export function zoomAt(
 }
 
 /**
+ * Decide which bars to show during the playback. The view goes on by its full length,
+ * so that the notes stand still while the user reads them.
+ *
+ * @param before - The position a moment ago, in bars; null at the start of the playback.
+ * @param now - The present position in bars.
+ * @param songBars - Length of the song in bars.
+ * @returns Null if the view must stay. It also stays if the position was not visible
+ *   before: then the user moved the view away.
+ */
+export function followRange(
+  range: BarRange,
+  before: number | null,
+  now: number,
+  songBars: number,
+): BarRange | null {
+  const isVisible = (bar: number) => bar >= range.from && bar < range.to;
+  if (isVisible(now) || (before !== null && !isVisible(before))) return null;
+  const from = Math.floor(now);
+  return clampRange({ from, to: from + rangeLength(range) }, songBars);
+}
+
+/**
  * Move a range only as far as necessary to show some bars. It becomes longer only if
  * they do not fit in it.
  *

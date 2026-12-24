@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import {
   type BarRange,
   clampRange,
+  followRange,
   fractionToTick,
   GRIDS,
   revealRange,
@@ -164,6 +165,19 @@ describe("zoomAt", () => {
       expect(zoomAt(range, songBars, fraction, direction)).toEqual(expected);
     },
   );
+});
+
+describe("followRange", () => {
+  test.each<[string, number | null, number, BarRange, BarRange | null]>([
+    ["stays while the position is visible", 2, 2.5, bars(0, 4), null],
+    ["goes on when the position leaves at the end", 3.9, 4.1, bars(0, 4), bars(4, 8)],
+    ["goes back when a loop starts again", 5.9, 1, bars(4, 8), bars(1, 5)],
+    ["stops at the end of the song", 13.9, 14, bars(10, 14), bars(12, 16)],
+    ["shows the position at the start of the playback", null, 9, bars(0, 4), bars(9, 13)],
+    ["stays if the user moved the view away", 2, 2.1, bars(8, 12), null],
+  ])("%s", (_name, before, now, range, expected) => {
+    expect(followRange(range, before, now, 16)).toEqual(expected);
+  });
 });
 
 describe("revealRange", () => {

@@ -34,6 +34,8 @@ export interface SessionState {
   readonly range: BarRange;
   /** Show the notes of the other tracks behind those of the selected track. */
   readonly showOthers: boolean;
+  /** The view goes on with the playback. */
+  readonly follow: boolean;
   /** The selected track; null only if the song has none. */
   readonly trackId: string | null;
   /** The instrument on the Instruments tab; null only if the song has none. */
@@ -74,6 +76,7 @@ export interface Session {
   setTool(tool: Tool): void;
   setGrid(grid: GridId): void;
   setShowOthers(on: boolean): void;
+  setFollow(on: boolean): void;
   setRange(range: BarRange): void;
   /** Move the visible range only as far as necessary to show these bars. */
   reveal(bars: BarRange): void;
@@ -298,6 +301,7 @@ export function createSession(options: SessionOptions): Session {
     setTool: (tool) => update({ tool }),
     setGrid: (grid) => update({ grid }),
     setShowOthers: (showOthers) => update({ showOthers }),
+    setFollow: (follow) => update({ follow }),
     setRange: (range) => update({ range: clampRange(range, getSong().bars) }),
     reveal,
     selectTrack,

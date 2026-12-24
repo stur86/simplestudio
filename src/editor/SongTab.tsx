@@ -17,6 +17,7 @@ import { SongMap } from "./SongMap.tsx";
 import { TimeRuler } from "./TimeRuler.tsx";
 import { TrackRow } from "./TrackRow.tsx";
 import type { OpenMenu } from "./TrackRow.tsx";
+import { useFollowPlayback } from "./useFollowPlayback.ts";
 import { useLatest } from "./useLatest.ts";
 import { useRangeWheel } from "./useRangeWheel.ts";
 
@@ -48,6 +49,7 @@ export function SongTab(props: SongTabProps): JSX.Element {
   const tabRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
   useRangeWheel(session, tabRef, rulerRef);
+  useFollowPlayback(session, player);
 
   const [drop, setDrop] = useState<SectionDrop | null>(null);
   useDragHint(drop, onHint);

@@ -249,7 +249,7 @@ describe("parseSong accepts the limits", () => {
     ["tempo 40", EMPTY, (data) => (data.tempo = 40)],
     ["tempo 240", EMPTY, (data) => (data.tempo = 240)],
     ["1 bar", EMPTY, (data) => (data.bars = 1)],
-    ["64 bars", EMPTY, (data) => (data.bars = 64)],
+    ["256 bars", EMPTY, (data) => (data.bars = 256)],
     ["2 beats in a bar", EMPTY, (data) => (data.beatsPerBar = 2)],
     ["3 beats in a bar", EMPTY, (data) => (data.beatsPerBar = 3)],
     [
@@ -358,7 +358,7 @@ describe("parseSong refuses a wrong value, null and an absent field", () => {
     ["title", EMPTY, [5]],
     ["tempo", EMPTY, [39.9, 240.1, "120"]],
     ["beatsPerBar", EMPTY, [1, 5, 2.5, "4"]],
-    ["bars", EMPTY, [0, 65, 1.5, "8"]],
+    ["bars", EMPTY, [0, 257, 1.5, "8"]],
     ["instruments", EMPTY, [{}, "text"]],
     ["tracks", EMPTY, [{}, "text"]],
     ["sections", EMPTY, [{}, "text"]],

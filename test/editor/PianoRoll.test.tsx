@@ -351,6 +351,18 @@ describe("PianoRoll shows", () => {
   });
 });
 
+describe("PianoRoll grid lines", () => {
+  test.each<[string, number, string, string]>([
+    ["all lines", 4, "4", "4"],
+    ["no grid steps", 32, "4", "4"],
+    ["only bars", 64, "1", "1"],
+  ])("with %s for %d bars", (_name, count, beats, steps) => {
+    setup({ range: { from: 0, to: count } });
+    expect(surface().style.getPropertyValue("--ss-beats")).toBe(beats);
+    expect(surface().style.getPropertyValue("--ss-steps")).toBe(steps);
+  });
+});
+
 describe("PianoRoll frames", () => {
   const frames = () => [...document.querySelectorAll(".ss-section-frame")];
 

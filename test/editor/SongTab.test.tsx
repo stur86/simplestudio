@@ -644,6 +644,14 @@ describe("wheel over the music", () => {
     expect(state().range).toEqual({ from: 6, to: 14 });
   });
 
+  test("over the map, each direction moves the range", () => {
+    const { session, state } = setUp();
+    setRange(session, { from: 4, to: 8 });
+    const event = wheel(screen.getByTestId("song-map"), { deltaY: 100 });
+    expect(state().range).toEqual({ from: 5, to: 9 });
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   test("a plain wheel does nothing here, so that the page can scroll", () => {
     const { session, state } = setUp();
     setRange(session, { from: 4, to: 12 });

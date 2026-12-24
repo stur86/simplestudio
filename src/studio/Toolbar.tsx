@@ -44,7 +44,7 @@ interface PartProps {
 
 /** Show the buttons for the playback. */
 function PlayButtons({ session, state }: PartProps): JSX.Element {
-  const { isPlaying, loop } = state;
+  const { isPlaying, loop, follow } = state;
   return (
     <div className="ss-toolbar-group">
       <button
@@ -56,6 +56,9 @@ function PlayButtons({ session, state }: PartProps): JSX.Element {
       </button>
       <Toggle isOn={loop !== null} onClick={session.toggleLoop}>
         Loop
+      </Toggle>
+      <Toggle isOn={follow} onClick={() => session.setFollow(!follow)}>
+        Follow
       </Toggle>
     </div>
   );

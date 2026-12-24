@@ -221,7 +221,7 @@ describe("createSong", () => {
 
   test.each([
     { bars: 0 },
-    { bars: 65 },
+    { bars: 257 },
     { bars: 2.5 },
     { tempo: 39 },
     { tempo: 241 },
@@ -377,7 +377,7 @@ describe("setBeatsPerBar", () => {
 describe("setBars", () => {
   test("makes the song longer without a change to the notes", () => {
     const song = arrangedSong();
-    expect(apply(song, { type: "setBars", bars: 64 })).toEqual({ ...song, bars: 64 });
+    expect(apply(song, { type: "setBars", bars: 256 })).toEqual({ ...song, bars: 256 });
   });
 
   test("cuts free notes that sound over the new end", () => {
@@ -399,7 +399,7 @@ describe("setBars", () => {
 
   testFailures([
     ["no bars", "invalid-data", { type: "setBars", bars: 0 }],
-    ["too many bars", "invalid-data", { type: "setBars", bars: 65 }],
+    ["too many bars", "invalid-data", { type: "setBars", bars: 257 }],
     ["a part of a bar", "invalid-data", { type: "setBars", bars: 8.5 }],
   ]);
 });

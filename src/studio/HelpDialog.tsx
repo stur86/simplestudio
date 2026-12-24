@@ -32,8 +32,10 @@ const MOUSE_ROWS: readonly Row[] = [
   ["Notes", "Drag a note", "Move the selected notes"],
   ["Notes", "Drag the right end of a note", "Change the length of the selected notes"],
   ["Notes", "Right click a note", "Delete it"],
-  ["Map", "Click", "Show that bar"],
-  ["Map", "Drag", "Show those bars"],
+  ["Map", "Drag the marked bars", "Go to earlier or later bars"],
+  ["Map", "Click outside the marked bars", "Go to that place"],
+  ["Map", "Drag outside the marked bars", "Show only those bars"],
+  ["Map", "Wheel", "Go to earlier or later bars"],
   ["Music", "Ctrl+wheel", "Zoom in or out"],
   ["Music", "Shift+wheel", "Go to earlier or later bars"],
 ];

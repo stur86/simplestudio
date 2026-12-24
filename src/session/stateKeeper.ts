@@ -15,6 +15,7 @@ const FIRST_STATE: SessionState = {
   grid: "1/8",
   range: { from: 0, to: 8 },
   showOthers: false,
+  follow: true,
   trackId: null,
   instrumentId: null,
   notes: [],

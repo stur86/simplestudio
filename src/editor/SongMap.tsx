@@ -1,13 +1,14 @@
 // The whole song as a strip, and the choice of the bars that the views show.
 
-import { memo, useEffect, useRef, useState } from "react";
-import type { CSSProperties, JSX, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
+import { memo, useRef } from "react";
+import type { CSSProperties, JSX, ReactNode } from "react";
 import type { Section, Song, Track } from "../song/model.ts";
 import { barTicks, flattenSong } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 import { SECTION_COLORS, trackColor } from "./colors.ts";
 import { clampRange, tickToFraction } from "./geometry.ts";
 import type { BarRange } from "./geometry.ts";
+import { useMapDrag } from "./useMapDrag.ts";
 
 /** Properties of `SongMap`. */
 export interface SongMapProps {
@@ -109,113 +110,93 @@ const TrackLanes = memo(function TrackLanes({ song }: { song: Song }): JSX.Eleme
   );
 });
 
-/** Give the bar at a horizontal position on the screen, limited to the song. */
-function barAt(strip: Element, clientX: number, bars: number): number {
-  const { left, width } = strip.getBoundingClientRect();
-  // A strip without a layout has no width to divide by.
-  const fraction = width > 0 ? (clientX - left) / width : 0;
-  return Math.min(bars - 1, Math.max(0, Math.floor(fraction * bars)));
+/** Properties of `MapButton`. */
+interface MapButtonProps extends Pick<SongMapProps, "song" | "range" | "onRange"> {
+  direction: -1 | 1;
 }
 
-/** A drag in progress. The bars are the ones under the pointer. */
-interface BarDrag {
-  pointerId: number;
-  startBar: number;
-  currentBar: number;
+/** Show the button at one end, which moves the view by half of its length. */
+function MapButton({ song, range, onRange, direction }: MapButtonProps): JSX.Element {
+  const step = direction * Math.max(1, Math.floor((range.to - range.from) / 2));
+  const isAtEnd = direction < 0 ? range.from <= 0 : range.to >= song.bars;
+  const label = direction < 0 ? "Earlier bars" : "Later bars";
+  return (
+    <button
+      type="button"
+      className="ss-button ss-song-map-button"
+      aria-label={label}
+      title={label}
+      disabled={isAtEnd}
+      onClick={() => onRange(clampRange({ from: range.from + step, to: range.to + step }, song.bars))}
+    >
+      <svg className="ss-song-map-arrow" viewBox="0 0 8 12" aria-hidden="true">
+        <path d={direction < 0 ? "M6.5 1 1.5 6l5 5" : "M1.5 1l5 5-5 5"} />
+      </svg>
+    </button>
+  );
 }
 
-/** Give the bars that a drag chooses. It can go in both directions. */
-function draggedRange({ startBar, currentBar }: BarDrag): BarRange {
-  return { from: Math.min(startBar, currentBar), to: Math.max(startBar, currentBar) + 1 };
+/** With more marks than this, the texts would touch. */
+const MAX_MARKS = 16;
+
+/** Show the bar numbers of the whole song, with the time at which each bar starts. */
+const MapRuler = memo(function MapRuler(props: Pick<Song, "bars" | "beatsPerBar" | "tempo">) {
+  const { bars, beatsPerBar, tempo } = props;
+  let step = 1;
+  while (bars / step > MAX_MARKS) step *= 2;
+  const marks = Array.from({ length: Math.ceil(bars / step) }, (_, index) => index * step);
+
+  return (
+    <div className="ss-song-map-ruler" aria-hidden="true">
+      {marks.map((bar) => (
+        <span
+          key={bar}
+          className="ss-song-map-mark"
+          style={cssVariables({ "--ss-x": `${(bar / bars) * 100}%` })}
+        >
+          {bar + 1} <span className="ss-song-map-time">{timeText((bar * beatsPerBar * 60) / tempo)}</span>
+        </span>
+      ))}
+    </div>
+  );
+});
+
+/** Write a time as minutes and seconds, for example "1:05". */
+function timeText(seconds: number): string {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-/** Let the user drag over the strip to choose bars. Reports them once, on release. */
-function useBarDrag(
-  stripRef: RefObject<HTMLDivElement | null>,
-  bars: number,
-  onRange: (range: BarRange) => void,
-) {
-  // The ref is for the listeners, which can run before the next render. The state
-  // is for the screen.
-  const dragRef = useRef<BarDrag | null>(null);
-  const [drag, setDrag] = useState<BarDrag | null>(null);
-
-  // The window listeners stay for the life of the component, but must use the
-  // properties of the last render.
-  const latest = useRef({ bars, onRange });
-  useEffect(() => {
-    latest.current = { bars, onRange };
-  }, [bars, onRange]);
-
-  /** Keep the drag for the listeners and show it. */
-  function updateDrag(next: BarDrag | null): void {
-    dragRef.current = next;
-    setDrag(next);
-  }
-
-  useEffect(() => {
-    /** Give the drag of this pointer, moved to where the pointer is now. */
-    function movedDrag(event: PointerEvent): BarDrag | null {
-      const current = dragRef.current;
-      if (!current || !stripRef.current || current.pointerId !== event.pointerId) return null;
-      const currentBar = barAt(stripRef.current, event.clientX, latest.current.bars);
-      return { ...current, currentBar };
-    }
-
-    function handleMove(event: PointerEvent): void {
-      const moved = movedDrag(event);
-      if (moved) updateDrag(moved);
-    }
-
-    function handleUp(event: PointerEvent): void {
-      const moved = movedDrag(event);
-      if (!moved) return;
-      updateDrag(null);
-      // The song can become shorter during the drag.
-      latest.current.onRange(clampRange(draggedRange(moved), latest.current.bars));
-    }
-
-    function handleCancel(event: PointerEvent): void {
-      if (dragRef.current?.pointerId === event.pointerId) updateDrag(null);
-    }
-
-    // On `window`, because the pointer can leave the strip during a drag.
-    window.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleUp);
-    window.addEventListener("pointercancel", handleCancel);
-    return () => {
-      window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
-      window.removeEventListener("pointercancel", handleCancel);
-    };
-    // The listeners use only refs, so the functions of the first render stay correct.
-  }, []);
-
-  /** Start a drag, if no other pointer drags already. */
-  function handleDown(event: ReactPointerEvent): void {
-    if (event.button !== 0 || !stripRef.current) return;
-    if (dragRef.current && dragRef.current.pointerId !== event.pointerId) return;
-    const bar = barAt(stripRef.current, event.clientX, bars);
-    updateDrag({ pointerId: event.pointerId, startBar: bar, currentBar: bar });
-  }
-
-  return { dragged: drag && draggedRange(drag), handleDown };
-}
-
-/** Show the whole song. The user drags over it to choose the visible bars. */
+/** Show the whole song, and let the user choose the visible bars on it. */
 export function SongMap(props: SongMapProps): JSX.Element {
   const { song, range, onRange, playhead } = props;
   const stripRef = useRef<HTMLDivElement>(null);
-  const { dragged, handleDown } = useBarDrag(stripRef, song.bars, onRange);
+  const { selected, handlePointerDown } = useMapDrag(stripRef, { bars: song.bars, range, onRange });
+  const isWhole = range.to - range.from >= song.bars;
+  const markerClasses = ["ss-song-map-marker"];
+  if (selected) markerClasses.push("is-dragging");
+  if (!isWhole) markerClasses.push("is-movable");
 
   return (
-    <div ref={stripRef} className="ss-song-map" data-testid="song-map" onPointerDown={handleDown}>
-      <TrackLanes song={song} />
-      <div
-        className={dragged ? "ss-song-map-marker is-dragging" : "ss-song-map-marker"}
-        style={cssVariables(rangeVariables(song, dragged ?? range))}
-      />
-      {playhead}
+    <div className="ss-song-map">
+      <MapButton song={song} range={range} onRange={onRange} direction={-1} />
+      <div className="ss-song-map-middle">
+        <div
+          ref={stripRef}
+          className="ss-song-map-strip"
+          data-testid="song-map"
+          onPointerDown={handlePointerDown}
+        >
+          <TrackLanes song={song} />
+          <div
+            className={markerClasses.join(" ")}
+            style={cssVariables(rangeVariables(song, selected ?? range))}
+          />
+          {playhead}
+        </div>
+        <MapRuler bars={song.bars} beatsPerBar={song.beatsPerBar} tempo={song.tempo} />
+      </div>
+      <MapButton song={song} range={range} onRange={onRange} direction={1} />
     </div>
   );
 }

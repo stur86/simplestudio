@@ -38,9 +38,28 @@
 /* ---- Song map --------------------------------------------------------- */
 .ss-song-tab-map {
   flex: none;
-  padding: 5px 6px;
+  padding: 5px 6px 3px;
 }
 .ss-song-map {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.ss-song-map-button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: auto;
+  padding: 0;
+}
+.ss-song-map-arrow {
+  width: 8px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.ss-song-map-strip {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -50,6 +69,29 @@
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+}
+.ss-song-map-ruler {
+  position: relative;
+  overflow: hidden;
+  height: 15px;
+  /* The border of the strip. */
+  margin: 0 1px;
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 15px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ss-song-map-mark {
+  position: absolute;
+  left: var(--ss-x);
+  padding-left: 4px;
+  border-left: 1px solid var(--bar-line);
+  white-space: nowrap;
+}
+.ss-song-map-time {
+  margin-left: 3px;
+  opacity: 0.75;
 }
 /* The map never takes more height, so each lane becomes lower with more tracks. */
 .ss-song-map-lanes {
@@ -91,6 +133,15 @@
 }
 .ss-song-map-marker.is-dragging {
   border-style: dashed;
+}
+.ss-song-map-marker.is-movable {
+  /* The window of a very long song must stay large enough to take hold of. */
+  min-width: 8px;
+  cursor: grab;
+  pointer-events: auto;
+}
+.ss-song-map-marker.is-movable:active {
+  cursor: grabbing;
 }
 
 /* ---- Rows ------------------------------------------------------------- */
@@ -544,6 +595,9 @@
 
 /* ---- Narrow places: the controls go above the music ------------------- */
 @container (max-width: 620px) {
+  .ss-song-map-time {
+    display: none;
+  }
   .ss-song-tab-ruler {
     padding-left: var(--keys-width);
   }
