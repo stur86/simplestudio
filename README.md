@@ -37,6 +37,12 @@ get them only if the repository is public and has a release. To make one:
 
 `.github/workflows/release.yml` then runs the tests, builds the programs, starts each one on its own
 system, and makes the release. Do not change the names of the files, because the homepage uses them.
+Last, it builds the website and puts it on GitHub Pages.
+
+GitHub Pages needs this setup one time, before the first release:
+
+1. In Settings > Pages, set the source to "GitHub Actions".
+2. In Settings > Environments > `github-pages`, permit deployments from the tags `v*`.
 
 ## Agents
 

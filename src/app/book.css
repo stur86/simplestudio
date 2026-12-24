@@ -75,6 +75,21 @@
   vertical-align: top;
 }
 
+/* The line has the width of the text of the page. */
+.ss-book-footer {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 0 32px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .ss-book-footer {
+    margin-inline: 20px;
+  }
+}
+
 /* ---- Applets ---------------------------------------------------------- */
 .ss-book-applet {
   display: grid;
