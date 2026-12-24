@@ -65,5 +65,7 @@ function drawLine(
   const fraction = tick === null ? null : tickToFraction(tick, range, ticksPerBar);
   const isVisible = fraction !== null && fraction >= 0 && fraction < 1;
   line.hidden = !isVisible;
-  if (isVisible) line.style.setProperty("--ss-x", `${fraction * 100}%`);
+  // The element is as wide as its parent, so a percentage moves it by a part of the parent.
+  // A transform moves only the layer: `left` would start a layout of all notes on each frame.
+  if (isVisible) line.style.transform = `translateX(${fraction * 100}%)`;
 }

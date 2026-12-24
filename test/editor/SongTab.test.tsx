@@ -388,7 +388,7 @@ describe("map and ruler", () => {
     });
     const xIn = (element: HTMLElement) => {
       const line = within(element).getByTestId("playhead");
-      return line.hidden ? null : parseFloat(line.style.getPropertyValue("--ss-x"));
+      return line.hidden ? null : parseFloat(line.style.transform.replace("translateX(", ""));
     };
     expect(xIn(screen.getByTestId("song-map"))).toBeCloseTo((5 / SONG_BARS) * 100);
     expect(xIn(screen.getByTestId("time-ruler"))).toBeCloseTo(25);

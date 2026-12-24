@@ -658,11 +658,11 @@
 .ss-playhead {
   position: absolute;
   z-index: 3;
-  inset-block: 0;
-  left: var(--ss-x);
-  width: 2px;
-  background: var(--text);
+  inset: 0;
+  /* The box has the width of its parent, and its left edge is the line. */
+  border-left: 2px solid var(--text);
   pointer-events: none;
+  will-change: transform;
 }
 .ss-playhead[hidden] {
   display: none;
