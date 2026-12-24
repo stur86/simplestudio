@@ -48,13 +48,11 @@ jobs:
       matrix:
         include:
           - { system: windows-latest, zip: simple-studio-windows }
-          - { system: macos-latest, zip: simple-studio-mac-apple }
-          - { system: macos-15-intel, zip: simple-studio-mac-intel }
           - { system: ubuntu-latest, zip: simple-studio-linux }
           - { system: ubuntu-24.04-arm, zip: simple-studio-linux-arm }
     runs-on: ${{ matrix.system }}
     timeout-minutes: 10
-    steps:
+    steps: &start-steps
       - uses: actions/download-artifact@v5
         with:
           name: downloads
@@ -76,6 +74,20 @@ jobs:
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
             --output page.html http://localhost:3456/
           grep "<title>Simple Studio</title>" page.html
+
+  # GitHub sometimes has no free Mac for a long time, so the release does not wait for this job.
+  # If it fails, look at the Mac programs of the release.
+  start-mac:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macos-latest, zip: simple-studio-mac-apple }
+          - { system: macos-15-intel, zip: simple-studio-mac-intel }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 10
+    steps: *start-steps
 
   publish:
     if: github.ref_type == 'tag'
