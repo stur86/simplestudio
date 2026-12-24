@@ -183,13 +183,10 @@ function scaleRows({ root, type }: TrackScale): string {
 /** With more visible bars than this, the grid steps have no lines. */
 const MAX_BARS_WITH_STEPS = 16;
 
-/** With more visible bars than this, the beats have no lines. */
-const MAX_BARS_WITH_BEATS = 48;
-
 /** Give the lines in a bar. Lines that are too near to each other only make the roll grey. */
 function gridLines({ song, range, grid }: PianoRollProps) {
   const visibleBars = range.to - range.from;
-  const beats = visibleBars > MAX_BARS_WITH_BEATS ? 1 : song.beatsPerBar;
+  const beats = song.beatsPerBar;
   const steps = visibleBars > MAX_BARS_WITH_STEPS ? beats : barTicks(song) / GRIDS[grid];
   return { "--ss-beats": beats, "--ss-steps": steps };
 }

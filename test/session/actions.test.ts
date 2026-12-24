@@ -272,7 +272,7 @@ const CASES: Case[] = [
   },
   {
     menu: "View",
-    label: "Whole song",
+    label: "Full view",
     keys: ["Ctrl+0"],
     prepare: (session) => session.setRange({ from: 4, to: 8 }),
     check: ({ session }) => expect(session.getState().range).toEqual({ from: 0, to: 16 }),
@@ -433,7 +433,7 @@ describe("the menus", () => {
         "-",
         "Zoom in | Ctrl++",
         "Zoom out | Ctrl+-",
-        "Whole song | Ctrl+0",
+        "Full view | Ctrl+0",
         "-",
         "Other tracks",
       ],
@@ -601,15 +601,15 @@ describe("disabled items", () => {
     expect(disabledIn(setup, "View")).toEqual(["Zoom in"]);
   });
 
-  test("Zoom out and Whole song when the whole song is visible", () => {
+  test("Zoom out and Full view when the whole song is visible", () => {
     const setup = setUp();
     setup.session.setRange({ from: 0, to: 16 });
-    expect(disabledIn(setup, "View")).toEqual(["Zoom out", "Whole song"]);
+    expect(disabledIn(setup, "View")).toEqual(["Zoom out", "Full view"]);
   });
 
   test("all zoom items for a song of one bar", () => {
     const setup = setUp(createSong({ bars: 1 }));
-    expect(disabledIn(setup, "View")).toEqual(["Zoom in", "Zoom out", "Whole song"]);
+    expect(disabledIn(setup, "View")).toEqual(["Zoom in", "Zoom out", "Full view"]);
   });
 
   test("Add track at 8 tracks, but not at 7", () => {
@@ -652,7 +652,7 @@ describe("on the Instruments tab", () => {
       "Select all",
       "Zoom in",
       "Zoom out",
-      "Whole song",
+      "Full view",
       "Other tracks",
     ]);
     expect(disabledIn(setup, "File", "Play", "Help")).toEqual([]);

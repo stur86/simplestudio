@@ -15,8 +15,8 @@ const GRAB_PIXELS = 4;
 
 /** What the drag changes. */
 interface MapDragOptions {
-  /** Length of the song in bars. */
-  bars: number;
+  /** The bars that the map shows. The visible bars are always in them. */
+  shown: BarRange;
   /** The visible bars. */
   range: BarRange;
   onRange: (range: BarRange) => void;
@@ -66,13 +66,13 @@ export function useMapDrag(strip: RefObject<HTMLElement | null>, options: MapDra
   function handlePointerDown(event: ReactPointerEvent): void {
     if (event.button !== 0 || !strip.current) return;
     if (pressRef.current && pressRef.current.pointerId !== event.pointerId) return;
-    const { bars, range } = options;
+    const { shown, range } = options;
     const { pointerId, clientX } = event;
-    const position = positionAt(strip.current, clientX, bars);
-    const tolerance = GRAB_PIXELS * barsPerPixel(strip.current, bars);
-    // If all bars are visible, there is nothing to move, so the user can select everywhere.
+    const position = positionAt(strip.current, clientX, shown);
+    const tolerance = GRAB_PIXELS * barsPerPixel(strip.current, shown);
+    // If all bars of the map are visible, there is nothing to move, so the user can select everywhere.
     const isOnRange =
-      range.to - range.from < bars &&
+      range.to - range.from < shown.to - shown.from &&
       position >= range.from - tolerance &&
       position < range.to + tolerance;
     const mode = isOnRange ? "move" : "select";
@@ -83,13 +83,13 @@ export function useMapDrag(strip: RefObject<HTMLElement | null>, options: MapDra
   function handleMove(event: PointerEvent): void {
     const press = pressOf(event);
     if (!press || !strip.current) return;
-    const { bars, onRange } = latest.current;
-    const position = positionAt(strip.current, event.clientX, bars);
+    const { shown, onRange } = latest.current;
+    const position = positionAt(strip.current, event.clientX, shown);
 
     if (press.mode === "move") {
       const shift = Math.round(position - press.position);
       const { from, to } = press.startRange;
-      const next = clampRange({ from: from + shift, to: to + shift }, bars);
+      const next = rangeInside({ from: from + shift, to: to + shift }, shown);
       if (next.from === press.sentRange.from) return;
       updatePress({ ...press, sentRange: next });
       onRange(next);
@@ -97,7 +97,7 @@ export function useMapDrag(strip: RefObject<HTMLElement | null>, options: MapDra
     }
     // A selection stays one when the pointer comes back to its start.
     if (!press.selected && Math.abs(event.clientX - press.clientX) < DRAG_PIXELS) return;
-    updatePress({ ...press, selected: barsBetween(press.position, position, bars) });
+    updatePress({ ...press, selected: barsBetween(press.position, position, shown) });
   }
 
   /** Report a selection, or go to the place of a click. */
@@ -107,8 +107,8 @@ export function useMapDrag(strip: RefObject<HTMLElement | null>, options: MapDra
     if (!press) return;
     updatePress(null);
     if (press.mode === "move") return;
-    const { bars, range, onRange } = latest.current;
-    onRange(clampRange(press.selected ?? rangeAround(press.position, range), bars));
+    const { shown, range, onRange } = latest.current;
+    onRange(press.selected ?? rangeInside(rangeAround(press.position, range), shown));
   }
 
   /** Forget the press when the browser takes the pointer away. */
@@ -133,20 +133,27 @@ export function useMapDrag(strip: RefObject<HTMLElement | null>, options: MapDra
 }
 
 /** Give the number of bars in one pixel; 0 without a layout. */
-function barsPerPixel(strip: Element, bars: number): number {
+function barsPerPixel(strip: Element, { from, to }: BarRange): number {
   const { width } = strip.getBoundingClientRect();
-  return width > 0 ? bars / width : 0;
+  return width > 0 ? (to - from) / width : 0;
 }
 
 /** Give the place in the song at a horizontal place in the window, in bars with a fraction. */
-function positionAt(strip: Element, clientX: number, bars: number): number {
-  return (clientX - strip.getBoundingClientRect().left) * barsPerPixel(strip, bars);
+function positionAt(strip: Element, clientX: number, shown: BarRange): number {
+  const { left } = strip.getBoundingClientRect();
+  return shown.from + (clientX - left) * barsPerPixel(strip, shown);
 }
 
 /** Give all bars from one place to another, both included. The order is not important. */
-function barsBetween(a: number, b: number, bars: number): BarRange {
-  const limit = (position: number) => Math.min(bars - 1, Math.max(0, Math.floor(position)));
+function barsBetween(a: number, b: number, shown: BarRange): BarRange {
+  const limit = (position: number) => Math.min(shown.to - 1, Math.max(shown.from, Math.floor(position)));
   return { from: limit(Math.min(a, b)), to: limit(Math.max(a, b)) + 1 };
+}
+
+/** Move a range into the bars of the map, so that the map does not move under the pointer. */
+function rangeInside({ from, to }: BarRange, shown: BarRange): BarRange {
+  const inside = clampRange({ from: from - shown.from, to: to - shown.from }, shown.to - shown.from);
+  return { from: shown.from + inside.from, to: shown.from + inside.to };
 }
 
 /** Move a range so that a place is in its middle. */

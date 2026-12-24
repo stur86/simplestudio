@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import type { JSX, ReactNode } from "react";
-import { GRIDS, zoomIn, zoomOut } from "../editor/geometry.ts";
+import { GRIDS, widestLength, zoomIn, zoomOut, zoomOutFully } from "../editor/geometry.ts";
 import type { GridId } from "../editor/geometry.ts";
 import { CHORD_GROUPS, SINGLE_NOTE } from "../music/chords.ts";
 import type { Session, SessionState } from "../session/session.ts";
@@ -130,7 +130,7 @@ function ViewButtons({ session, song, state }: PartProps): JSX.Element {
   const isHidden = tab !== "song";
   const visibleBars = range.to - range.from;
   const isClosest = isHidden || visibleBars <= 1;
-  const isWhole = isHidden || visibleBars >= bars;
+  const isWidest = isHidden || visibleBars >= widestLength(bars);
   return (
     <div className="ss-toolbar-group">
       <button
@@ -144,7 +144,7 @@ function ViewButtons({ session, song, state }: PartProps): JSX.Element {
       <button
         type="button"
         className="ss-button"
-        disabled={isWhole}
+        disabled={isWidest}
         onClick={() => session.setRange(zoomOut(range, bars))}
       >
         Zoom out
@@ -152,10 +152,10 @@ function ViewButtons({ session, song, state }: PartProps): JSX.Element {
       <button
         type="button"
         className="ss-button"
-        disabled={isWhole}
-        onClick={() => session.setRange({ from: 0, to: bars })}
+        disabled={isWidest}
+        onClick={() => session.setRange(zoomOutFully(range, bars))}
       >
-        Whole song
+        Full view
       </button>
       <Toggle
         isOn={showOthers}

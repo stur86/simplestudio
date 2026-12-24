@@ -98,7 +98,7 @@ test("is a toolbar with the name Tools and has its controls in order", () => {
     button("Redo"),
     button("Zoom in"),
     button("Zoom out"),
-    button("Whole song"),
+    button("Full view"),
     button("Other tracks"),
     field("Tempo"),
     field("Bars"),
@@ -167,7 +167,7 @@ test("Undo and Redo move in the history, and are disabled when there is nothing 
 });
 
 describe("view", () => {
-  const zoomDisabled = () => ["Zoom in", "Zoom out", "Whole song"].map((name) => button(name).disabled);
+  const zoomDisabled = () => ["Zoom in", "Zoom out", "Full view"].map((name) => button(name).disabled);
 
   test("the zoom buttons change the visible bars", () => {
     const session = setUp();
@@ -175,11 +175,11 @@ describe("view", () => {
     expect(session.getState().range).toEqual({ from: 0, to: 4 });
     press("Zoom out");
     expect(session.getState().range).toEqual({ from: 0, to: 8 });
-    press("Whole song");
+    press("Full view");
     expect(session.getState().range).toEqual({ from: 0, to: 16 });
   });
 
-  test("Zoom in is disabled at one bar, Zoom out and Whole song at the whole song", () => {
+  test("Zoom in is disabled at one bar, Zoom out and Full view at the whole song", () => {
     const session = setUp();
     expect(zoomDisabled()).toEqual([false, false, false]);
     act(() => session.setRange({ from: 3, to: 4 }));

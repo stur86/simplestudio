@@ -1,12 +1,9 @@
 // The song: the map, the ruler and all tracks, connected to a session.
 
 import {
-  memo,
   useCallback,
-  useDeferredValue,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -16,10 +13,8 @@ import type { ActionHost, InstrumentTarget } from "../session/actions.ts";
 import type { Session } from "../session/session.ts";
 import { useSession } from "../session/useSession.ts";
 import { SONG_LIMITS } from "../song/model.ts";
-import type { Song } from "../song/model.ts";
 import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
-import type { BarRange } from "./geometry.ts";
 import { Playhead } from "./Playhead.tsx";
 import type { SectionDrop } from "./sectionDrag.ts";
 import { SongMap } from "./SongMap.tsx";
@@ -52,8 +47,6 @@ export function SongTab(props: SongTabProps): JSX.Element {
   const { session, player, host, trackMenu, sectionMenu, onHint } = props;
   const { song, state } = useSession(session);
   const { range, trackId: selectedTrackId } = state;
-  // The map draws all notes of the song, so during a drag it can come a moment later.
-  const mapSong = useDeferredValue(song);
 
   const tabRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -81,7 +74,14 @@ export function SongTab(props: SongTabProps): JSX.Element {
         <p className="ss-song-tab-empty">Add a track to start.</p>
       ) : (
         <>
-          <MapOfSong song={mapSong} player={player} range={range} onRange={session.setRange} />
+          <div className="ss-song-tab-map">
+            <SongMap
+              song={song}
+              range={range}
+              onRange={session.setRange}
+              renderPlayhead={(shown) => <Playhead player={player} range={shown} song={song} />}
+            />
+          </div>
           <div ref={rulerRef} className="ss-song-tab-ruler">
             <TimeRuler
               song={song}
@@ -157,31 +157,6 @@ function useDragHint(drop: SectionDrop | null, onHint: SongTabProps["onHint"]): 
     return () => latestOnHint.current(null);
   }, [isPlacing, latestOnHint]);
 }
-
-/** Properties of `MapOfSong`. */
-interface MapOfSongProps {
-  song: Song;
-  player: Player;
-  /** The visible bars. */
-  range: BarRange;
-  onRange: (range: BarRange) => void;
-}
-
-/** Show the song map with its playhead. Memoized, so that it can wait for the deferred song. */
-const MapOfSong = memo(function MapOfSong(props: MapOfSongProps): JSX.Element {
-  const { song, player, range, onRange } = props;
-  const wholeSong = useMemo(() => ({ from: 0, to: song.bars }), [song.bars]);
-  return (
-    <div className="ss-song-tab-map">
-      <SongMap
-        song={song}
-        range={range}
-        onRange={onRange}
-        playhead={<Playhead player={player} range={wholeSong} song={song} />}
-      />
-    </div>
-  );
-});
 
 /** Properties of `AddTrackButton`. */
 interface AddTrackButtonProps {

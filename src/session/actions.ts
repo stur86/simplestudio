@@ -1,7 +1,7 @@
 // All actions of the menus, with their shortcuts. The menu bar, the right-click menus
 // and the keys use the same list.
 
-import { zoomIn, zoomOut } from "../editor/geometry.ts";
+import { widestLength, zoomIn, zoomOut, zoomOutFully } from "../editor/geometry.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
 import { isTyping, matchesShortcut, type KeyEventLike } from "../ui/shortcuts.ts";
@@ -117,7 +117,7 @@ function viewItems(session: Session): MenuItem[] {
   const isHidden = isSongHidden(session);
   const visibleBars = range.to - range.from;
   const isClosest = isHidden || visibleBars <= 1;
-  const isWhole = isHidden || visibleBars >= bars;
+  const isWidest = isHidden || visibleBars >= widestLength(bars);
   return [
     { label: "Instruments", checked: tab === "instruments", run: () => session.setTab("instruments") },
     { label: "Song", checked: tab === "song", run: () => session.setTab("song") },
@@ -131,14 +131,14 @@ function viewItems(session: Session): MenuItem[] {
     {
       label: "Zoom out",
       shortcut: "Ctrl+-",
-      disabled: isWhole,
+      disabled: isWidest,
       run: () => session.setRange(zoomOut(range, bars)),
     },
     {
-      label: "Whole song",
+      label: "Full view",
       shortcut: "Ctrl+0",
-      disabled: isWhole,
-      run: () => session.setRange({ from: 0, to: bars }),
+      disabled: isWidest,
+      run: () => session.setRange(zoomOutFully(range, bars)),
     },
     "separator",
     {

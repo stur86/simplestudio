@@ -1,16 +1,14 @@
 // Tests SongMap: the strip, the buttons, the ruler, and the choice of bars with a pointer.
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import type { BarRange } from "../../src/editor/geometry.ts";
 import { SongMap } from "../../src/editor/SongMap.tsx";
-import { applyCommand, createSong } from "../../src/song/commands.ts";
-import type { SongCommand } from "../../src/song/commands.ts";
-import { trackWith } from "../song/build.ts";
+import { createSong } from "../../src/song/commands.ts";
 
 afterEach(cleanup);
 
 const BARS = 8;
-const BAR_TICKS = 96;
 
 // The strip does not start at 0, so a position that ignores its left edge is wrong.
 const LEFT = 50;
@@ -27,7 +25,7 @@ function setup(range: BarRange, song = emptySong) {
       song={song}
       range={range}
       onRange={(next) => calls.push(next)}
-      playhead={<i data-testid="playhead" />}
+      renderPlayhead={(shown) => <i data-testid="playhead">{`${shown.from}-${shown.to}`}</i>}
     />,
   );
   const strip = screen.getByTestId("song-map");
@@ -60,24 +58,10 @@ describe("SongMap strip", () => {
     expect(boxes(strip)).toContainEqual([25, 50]);
   });
 
-  test("shows the notes of all tracks and of each copy of a section", () => {
-    const note = { pitch: 60, start: 0, length: BAR_TICKS, velocity: 1 };
-    const commands: SongCommand[] = [
-      ...trackWith("t", "electric-piano"),
-      ...trackWith("u", "electric-piano"),
-      { type: "addNotes", trackId: "t", notes: [{ ...note, id: "a" }] },
-      { type: "createSection", sectionId: "s", placementId: "p", trackIds: ["t"], bar: 0, bars: 1 },
-      { type: "placeSection", sectionId: "s", placementId: "q", bar: 4 },
-      { type: "addNotes", trackId: "u", notes: [{ ...note, id: "b", start: 6 * BAR_TICKS }] },
-    ];
-    const { strip } = setup({ from: 2, to: 4 }, commands.reduce(applyCommand, emptySong));
-    const found = boxes(strip);
-    for (const bar of [0, 4, 6]) expect(found).toContainEqual([bar * 12.5, 12.5]);
-  });
-
   test("shows the playhead", () => {
     const { strip } = setup({ from: 0, to: 8 });
     expect(strip.contains(screen.getByTestId("playhead"))).toBe(true);
+    expect(screen.getByTestId("playhead").textContent).toBe("0-8");
   });
 });
 
@@ -142,28 +126,83 @@ describe("SongMap pointer", () => {
   });
 });
 
-describe("SongMap buttons", () => {
+describe("SongMap of a long song", () => {
   const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+  const disabled = () => [button("Earlier bars").disabled, button("Later bars").disabled];
+  /** The bars on the map, as "from-to". */
+  const shown = () => screen.getByTestId("playhead").textContent;
 
-  test.each<[string, BarRange, BarRange]>([
-    ["Later bars", { from: 0, to: 4 }, { from: 2, to: 6 }],
-    ["Earlier bars", { from: 4, to: 8 }, { from: 2, to: 6 }],
-    ["Later bars", { from: 3, to: 4 }, { from: 4, to: 5 }],
-    ["Later bars", { from: 3, to: 7 }, { from: 4, to: 8 }],
-  ])("%s moves %j to %j", (name, range, expected) => {
-    const { calls } = setup(range);
-    fireEvent.click(button(name));
-    expect(calls).toEqual([expected]);
+  /** Show the map in a parent that keeps the visible bars. */
+  function setupLong(first: BarRange, bars = 72) {
+    const song = createSong({ bars });
+    let range = first;
+    let show: (next: BarRange) => void = () => {};
+    function Parent() {
+      const [current, setCurrent] = useState(first);
+      range = current;
+      show = setCurrent;
+      return (
+        <SongMap
+          song={song}
+          range={current}
+          onRange={setCurrent}
+          renderPlayhead={(on) => <i data-testid="playhead">{`${on.from}-${on.to}`}</i>}
+        />
+      );
+    }
+    render(<Parent />);
+    const strip = screen.getByTestId("song-map");
+    // 10 pixels for each of the 32 bars.
+    strip.getBoundingClientRect = () => new DOMRect(LEFT, 0, 320, 40);
+    return { strip, range: () => range, show: (next: BarRange) => act(() => show(next)) };
+  }
+
+  test("a song that fits on the map has no use for the buttons", () => {
+    setup({ from: 2, to: 4 });
+    expect(shown()).toBe("0-8");
+    expect(disabled()).toEqual([true, true]);
   });
 
-  test.each<[BarRange, boolean, boolean]>([
-    [{ from: 0, to: 4 }, true, false],
-    [{ from: 2, to: 6 }, false, false],
-    [{ from: 4, to: 8 }, false, true],
-    [{ from: 0, to: 8 }, true, true],
-  ])("at %j the ends are disabled correctly", (range, earlier, later) => {
-    setup(range);
-    expect([button("Earlier bars").disabled, button("Later bars").disabled]).toEqual([earlier, later]);
+  test("the buttons move the map and the visible bars together, up to the ends", () => {
+    const { range } = setupLong({ from: 4, to: 8 });
+    expect(shown()).toBe("0-32");
+    expect(disabled()).toEqual([true, false]);
+    fireEvent.click(button("Later bars"));
+    expect([shown(), range()]).toEqual(["16-48", { from: 20, to: 24 }]);
+    expect(disabled()).toEqual([false, false]);
+    fireEvent.click(button("Later bars"));
+    fireEvent.click(button("Later bars"));
+    expect([shown(), range()]).toEqual(["40-72", { from: 44, to: 48 }]);
+    expect(disabled()).toEqual([false, true]);
+    fireEvent.click(button("Earlier bars"));
+    expect([shown(), range()]).toEqual(["24-56", { from: 28, to: 32 }]);
+  });
+
+  test("the map moves only as far as necessary to show the visible bars", () => {
+    const { show } = setupLong({ from: 0, to: 8 });
+    show({ from: 20, to: 28 });
+    expect(shown()).toBe("0-32");
+    show({ from: 28, to: 36 });
+    expect(shown()).toBe("4-36");
+    show({ from: 2, to: 10 });
+    expect(shown()).toBe("2-34");
+  });
+
+  test("the pointer works on the bars that the map shows, and does not move the map", () => {
+    const { strip, range } = setupLong({ from: 40, to: 44 });
+    expect(shown()).toBe("12-44");
+    const at = (x: number) => ({ pointerId: 1, button: 0, clientX: LEFT + x });
+    fireEvent.pointerDown(strip, at(5));
+    fireEvent.pointerUp(strip, at(5));
+    expect([shown(), range()]).toEqual(["12-44", { from: 12, to: 16 }]);
+    fireEvent.pointerDown(strip, at(20));
+    fireEvent.pointerMove(window, at(900));
+    fireEvent.pointerUp(window, at(900));
+    expect([shown(), range()]).toEqual(["12-44", { from: 40, to: 44 }]);
+    fireEvent.pointerDown(strip, at(105));
+    fireEvent.pointerMove(window, at(125));
+    fireEvent.pointerUp(window, at(125));
+    expect(range()).toEqual({ from: 22, to: 25 });
   });
 });
 
@@ -178,9 +217,11 @@ describe("SongMap ruler", () => {
     expect(marks()).toEqual(["1 0:00 @ 0%", "2 0:02 @ 25%", "3 0:04 @ 50%", "4 0:06 @ 75%"]);
   });
 
-  test("shows fewer marks in a long song, and minutes", () => {
-    setup({ from: 0, to: 8 }, createSong({ bars: 64, tempo: 60, beatsPerBar: 4 }));
+  test("shows fewer marks for 32 bars, from the first even place, and minutes", () => {
+    setup({ from: 37, to: 41 }, createSong({ bars: 64, tempo: 60, beatsPerBar: 4 }));
+    // The map shows the bars from 9 to 41.
     expect(marks()).toHaveLength(16);
-    expect(marks()[5]).toBe("21 1:20 @ 31.25%");
+    expect(marks()[0]).toBe("11 0:40 @ 3.125%");
+    expect(marks()[5]).toBe("21 1:20 @ 34.375%");
   });
 });

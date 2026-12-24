@@ -43,18 +43,22 @@
 .ss-song-map {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 4px;
+  column-gap: 4px;
 }
+/* In the row of the strip, so they are as high as the strip. */
 .ss-song-map-button {
-  display: grid;
-  place-items: center;
-  width: 18px;
+  position: relative;
+  width: 22px;
   height: auto;
   padding: 0;
 }
+/* Browsers do not agree on the layout in a button, so the arrow does not use it. */
 .ss-song-map-arrow {
+  position: absolute;
+  inset: 0;
   width: 8px;
   height: 12px;
+  margin: auto;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -72,6 +76,7 @@
 }
 .ss-song-map-ruler {
   position: relative;
+  grid-column: 2;
   overflow: hidden;
   height: 15px;
   /* The border of the strip. */
@@ -93,39 +98,18 @@
   margin-left: 3px;
   opacity: 0.75;
 }
-/* The map never takes more height, so each lane becomes lower with more tracks. */
-.ss-song-map-lanes {
-  display: flex;
-  flex-direction: column;
+/* The map never takes more height, so each track becomes lower with more tracks. */
+.ss-song-map-picture {
+  display: block;
+  width: 100%;
   height: 46px;
-  padding: 2px 0;
-}
-.ss-song-map-lane {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-}
-.ss-song-map-section,
-.ss-song-map-note,
-.ss-song-map-marker {
-  position: absolute;
-  left: var(--ss-x);
-  width: var(--ss-w);
-}
-.ss-song-map-section {
-  inset-block: 0;
-  border-inline: 1px solid var(--ss-section);
-  background: color-mix(in srgb, var(--ss-section) 26%, transparent);
-}
-.ss-song-map-note {
-  top: calc((1 - var(--ss-pitch)) * (100% - 2px));
-  min-width: 1px;
-  height: 2px;
-  background: var(--ss-category);
 }
 /* The wide shadow covers the bars that are not visible. */
 .ss-song-map-marker {
+  position: absolute;
   inset-block: 0;
+  left: var(--ss-x);
+  width: var(--ss-w);
   border: 2px solid var(--accent);
   border-radius: 3px;
   box-shadow: 0 0 0 4000px color-mix(in srgb, var(--bg) 60%, transparent);

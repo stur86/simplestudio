@@ -14,6 +14,7 @@ import {
   zoomAt,
   zoomIn,
   zoomOut,
+  zoomOutFully,
 } from "../../src/editor/geometry.ts";
 
 /** Ticks in a bar of 4 beats. */
@@ -98,6 +99,7 @@ describe("clampRange", () => {
     ["moves a range that is fully after the song", bars(20, 22), 8, bars(6, 8)],
     ["makes a range that is too long as long as the song", bars(3, 20), 8, bars(0, 8)],
     ["gives the only bar of a song of 1 bar", bars(4, 8), 1, bars(0, 1)],
+    ["makes a range at most 32 bars long", bars(10, 90), 256, bars(10, 42)],
   ])("%s", (_name, range, songBars, expected) => {
     expect(clampRange(range, songBars)).toEqual(expected);
   });
@@ -116,7 +118,7 @@ describe("zoomIn", () => {
   test.each([
     ["halves an even length and keeps the first bar", bars(2, 6), 8, bars(2, 4)],
     ["rounds half of an odd length up", bars(2, 7), 8, bars(2, 5)],
-    ["halves the full song", bars(0, 64), 64, bars(0, 32)],
+    ["halves the full song", bars(0, 32), 32, bars(0, 16)],
     ["keeps a range of 1 bar", bars(7, 8), 8, bars(7, 8)],
   ])("%s", (_name, range, songBars, expected) => {
     expect(zoomIn(range, songBars)).toEqual(expected);
@@ -132,9 +134,19 @@ describe("zoomOut", () => {
     ["moves the result into the song at its end", bars(12, 16), 16, bars(8, 16)],
     ["shows at most the full song", bars(2, 7), 8, bars(0, 8)],
     ["keeps the full song", bars(0, 8), 8, bars(0, 8)],
+    ["shows at most 32 bars, around the same centre", bars(100, 120), 256, bars(94, 126)],
+    ["keeps the longest range", bars(100, 132), 256, bars(100, 132)],
     ["keeps the only bar of a song of 1 bar", bars(0, 1), 1, bars(0, 1)],
   ])("%s", (_name, range, songBars, expected) => {
     expect(zoomOut(range, songBars)).toEqual(expected);
+  });
+});
+
+describe("zoomOutFully", () => {
+  test("shows a short song, or 32 bars around the same centre", () => {
+    expect(zoomOutFully(bars(4, 6), 16)).toEqual(bars(0, 16));
+    expect(zoomOutFully(bars(100, 104), 256)).toEqual(bars(86, 118));
+    expect(zoomOutFully(bars(250, 254), 256)).toEqual(bars(224, 256));
   });
 });
 
@@ -151,12 +163,13 @@ describe("zoomAt", () => {
     ["out at the middle keeps the centre", bars(24, 32), 64, 0.5, "out", bars(20, 36)],
     ["out stops at the start of the song", bars(2, 6), 64, 1, "out", bars(0, 8)],
     ["out stops at the end of the song", bars(58, 62), 64, 0, "out", bars(56, 64)],
-    ["out shows at most the full song", bars(10, 50), 64, 0.5, "out", bars(0, 64)],
+    ["out shows at most the full song", bars(4, 20), 24, 0.5, "out", bars(0, 24)],
+    ["out shows at most 32 bars", bars(20, 44), 64, 0.5, "out", bars(16, 48)],
     ["in keeps a range of 1 bar", bars(5, 6), 64, 0.5, "in", bars(5, 6)],
     ["out doubles a range of 1 bar at its left edge", bars(5, 6), 64, 0, "out", bars(5, 7)],
     ["out doubles a range of 1 bar at its right edge", bars(5, 6), 64, 1, "out", bars(4, 6)],
-    ["in halves the full song", bars(0, 64), 64, 0.5, "in", bars(16, 48)],
-    ["out keeps the full song", bars(0, 64), 64, 0.5, "out", bars(0, 64)],
+    ["in halves the full song", bars(0, 32), 32, 0.5, "in", bars(8, 24)],
+    ["out keeps the longest range", bars(20, 52), 64, 0, "out", bars(20, 52)],
     ["in keeps the only bar of a song of 1 bar", bars(0, 1), 1, 1, "in", bars(0, 1)],
     ["out keeps the only bar of a song of 1 bar", bars(0, 1), 1, 1, "out", bars(0, 1)],
   ] as [string, BarRange, number, number, "in" | "out", BarRange][])(

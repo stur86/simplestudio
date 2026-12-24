@@ -1,13 +1,13 @@
-// The whole song as a strip, and the choice of the bars that the views show.
+// The song as a strip, and the choice of the bars that the views show. The strip shows a
+// part of a long song; the buttons at its ends go to the other parts.
 
-import { memo, useRef } from "react";
-import type { CSSProperties, JSX, ReactNode } from "react";
-import type { Section, Song, Track } from "../song/model.ts";
-import { barTicks, flattenSong } from "../song/query.ts";
-import type { FlatNote } from "../song/query.ts";
-import { SECTION_COLORS, trackColor } from "./colors.ts";
-import { clampRange, tickToFraction } from "./geometry.ts";
+import { memo, useMemo, useRef, useState } from "react";
+import type { JSX, ReactNode } from "react";
+import type { Song } from "../song/model.ts";
+import { clampRange, MAX_VISIBLE_BARS, revealRange } from "./geometry.ts";
 import type { BarRange } from "./geometry.ts";
+import { MapPicture } from "./MapPicture.tsx";
+import { cssVariables } from "./trackView.ts";
 import { useMapDrag } from "./useMapDrag.ts";
 
 /** Properties of `SongMap`. */
@@ -16,109 +16,43 @@ export interface SongMapProps {
   /** The visible bars. The parent owns this. */
   range: BarRange;
   onRange: (range: BarRange) => void;
-  playhead?: ReactNode;
+  /** Make the playhead for the bars that the map shows. */
+  renderPlayhead?: (shown: BarRange) => ReactNode;
 }
 
-/** Give CSS variables the type that React wants for `style`. */
-function cssVariables(variables: Record<`--ss-${string}`, string | number>): CSSProperties {
-  return variables as CSSProperties;
-}
-
-/** Give the CSS variables that put a span of ticks in its place in the whole song. */
-function spanVariables(song: Song, start: number, length: number) {
-  const wholeSong = { from: 0, to: song.bars };
-  const left = tickToFraction(start, wholeSong, barTicks(song));
-  const right = tickToFraction(start + length, wholeSong, barTicks(song));
-  return { "--ss-x": `${left * 100}%`, "--ss-w": `${(right - left) * 100}%` };
-}
-
-/** Give the CSS variables that put a range of bars in its place in the whole song. */
-function rangeVariables(song: Song, { from, to }: BarRange) {
-  return spanVariables(song, from * barTicks(song), (to - from) * barTicks(song));
-}
-
-/** Make a function that gives the height of a pitch in a lane: 0 is lowest, 1 highest. */
-function pitchScale(notes: readonly FlatNote[]): (pitch: number) => number {
-  let low = Infinity;
-  let high = -Infinity;
-  for (const { pitch } of notes) {
-    low = Math.min(low, pitch);
-    high = Math.max(high, pitch);
-  }
-  // With only one pitch there is no scale, so the notes go in the middle.
-  return (pitch) => (high === low ? 0.5 : (pitch - low) / (high - low));
-}
-
-/** Show the copies of one section on one track as blocks. */
-function SectionBlocks({ song, section }: { song: Song; section: Section }): JSX.Element {
-  const copies = song.placements.filter(({ sectionId }) => sectionId === section.id);
-  return (
-    <>
-      {copies.map(({ id, bar }) => (
-        <div
-          key={id}
-          className="ss-song-map-section"
-          style={cssVariables({
-            ...rangeVariables(song, { from: bar, to: bar + section.bars }),
-            "--ss-section": SECTION_COLORS[section.color] ?? "currentColor",
-          })}
-        />
-      ))}
-    </>
-  );
-}
-
-/** Show the sections and notes of one track. */
-function TrackLane({ song, track }: { song: Song; track: Track }): JSX.Element {
-  const sections = song.sections.filter(({ parts }) =>
-    parts.some(({ trackId }) => trackId === track.id),
-  );
-  const notes = flattenSong(song).filter(({ trackId }) => trackId === track.id);
-  const heightOf = pitchScale(notes);
-
-  return (
-    <div className="ss-song-map-lane" style={cssVariables({ "--ss-category": trackColor(song, track) })}>
-      {sections.map((section) => (
-        <SectionBlocks key={section.id} song={song} section={section} />
-      ))}
-      {notes.map(({ key, pitch, start, length }) => (
-        <div
-          key={key}
-          className="ss-song-map-note"
-          style={cssVariables({
-            ...spanVariables(song, start, length),
-            "--ss-pitch": heightOf(pitch),
-          })}
-        />
-      ))}
-    </div>
-  );
+/** Give the CSS variables that put some bars in their place on the map. */
+function barsStyle({ from, to }: BarRange, shown: BarRange) {
+  const length = shown.to - shown.from;
+  return cssVariables({
+    "--ss-x": `${((from - shown.from) / length) * 100}%`,
+    "--ss-w": `${((to - from) / length) * 100}%`,
+  });
 }
 
 /**
- * Show one lane for each track. Memoized, because a song can have thousands of
- * notes, and the playhead and drags render the map again many times.
+ * Decide which bars the map shows. They change only as far as necessary to contain the
+ * visible bars.
+ *
+ * @returns The bars, and a function that sets the first one.
  */
-const TrackLanes = memo(function TrackLanes({ song }: { song: Song }): JSX.Element {
-  return (
-    // The notes have no text; the View menu is the way in for assistive technology.
-    <div className="ss-song-map-lanes" aria-hidden="true">
-      {song.tracks.map((track) => (
-        <TrackLane key={track.id} song={song} track={track} />
-      ))}
-    </div>
-  );
-});
-
-/** Properties of `MapButton`. */
-interface MapButtonProps extends Pick<SongMapProps, "song" | "range" | "onRange"> {
-  direction: -1 | 1;
+function useShownBars(song: Song, range: BarRange): [BarRange, (from: number) => void] {
+  const [first, setFirst] = useState(0);
+  const last = clampRange({ from: first, to: first + MAX_VISIBLE_BARS }, song.bars);
+  const { from, to } = revealRange(last, range, song.bars);
+  // The next move starts from here. React permits this for the state of the same component.
+  if (from !== first) setFirst(from);
+  return [useMemo(() => ({ from, to }), [from, to]), setFirst];
 }
 
-/** Show the button at one end, which moves the view by half of its length. */
-function MapButton({ song, range, onRange, direction }: MapButtonProps): JSX.Element {
-  const step = direction * Math.max(1, Math.floor((range.to - range.from) / 2));
-  const isAtEnd = direction < 0 ? range.from <= 0 : range.to >= song.bars;
+/** Properties of `MapButton`. */
+interface MapButtonProps {
+  direction: -1 | 1;
+  disabled: boolean;
+  onClick: () => void;
+}
+
+/** Show the button at one end of the strip. */
+function MapButton({ direction, disabled, onClick }: MapButtonProps): JSX.Element {
   const label = direction < 0 ? "Earlier bars" : "Later bars";
   return (
     <button
@@ -126,8 +60,8 @@ function MapButton({ song, range, onRange, direction }: MapButtonProps): JSX.Ele
       className="ss-button ss-song-map-button"
       aria-label={label}
       title={label}
-      disabled={isAtEnd}
-      onClick={() => onRange(clampRange({ from: range.from + step, to: range.to + step }, song.bars))}
+      disabled={disabled}
+      onClick={onClick}
     >
       <svg className="ss-song-map-arrow" viewBox="0 0 8 12" aria-hidden="true">
         <path d={direction < 0 ? "M6.5 1 1.5 6l5 5" : "M1.5 1l5 5-5 5"} />
@@ -139,21 +73,24 @@ function MapButton({ song, range, onRange, direction }: MapButtonProps): JSX.Ele
 /** With more marks than this, the texts would touch. */
 const MAX_MARKS = 16;
 
-/** Show the bar numbers of the whole song, with the time at which each bar starts. */
-const MapRuler = memo(function MapRuler(props: Pick<Song, "bars" | "beatsPerBar" | "tempo">) {
-  const { bars, beatsPerBar, tempo } = props;
+/** Properties of `MapRuler`. */
+interface MapRulerProps extends Pick<Song, "beatsPerBar" | "tempo"> {
+  shown: BarRange;
+}
+
+/** Show the numbers of the bars on the map, with the time at which each bar starts. */
+const MapRuler = memo(function MapRuler({ shown, beatsPerBar, tempo }: MapRulerProps) {
   let step = 1;
-  while (bars / step > MAX_MARKS) step *= 2;
-  const marks = Array.from({ length: Math.ceil(bars / step) }, (_, index) => index * step);
+  while ((shown.to - shown.from) / step > MAX_MARKS) step *= 2;
+  const marks: number[] = [];
+  // From a multiple of the step, so that a bar keeps its mark when the map moves.
+  const first = Math.ceil(shown.from / step) * step;
+  for (let bar = first; bar < shown.to; bar += step) marks.push(bar);
 
   return (
     <div className="ss-song-map-ruler" aria-hidden="true">
       {marks.map((bar) => (
-        <span
-          key={bar}
-          className="ss-song-map-mark"
-          style={cssVariables({ "--ss-x": `${(bar / bars) * 100}%` })}
-        >
+        <span key={bar} className="ss-song-map-mark" style={barsStyle({ from: bar, to: bar + 1 }, shown)}>
           {bar + 1} <span className="ss-song-map-time">{timeText((bar * beatsPerBar * 60) / tempo)}</span>
         </span>
       ))}
@@ -167,36 +104,41 @@ function timeText(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-/** Show the whole song, and let the user choose the visible bars on it. */
+/** Show the song, or a part of a long one, and let the user choose the visible bars on it. */
 export function SongMap(props: SongMapProps): JSX.Element {
-  const { song, range, onRange, playhead } = props;
+  const { song, range, onRange, renderPlayhead } = props;
   const stripRef = useRef<HTMLDivElement>(null);
-  const { selected, handlePointerDown } = useMapDrag(stripRef, { bars: song.bars, range, onRange });
-  const isWhole = range.to - range.from >= song.bars;
+  const [shown, setFirst] = useShownBars(song, range);
+  const { selected, handlePointerDown } = useMapDrag(stripRef, { shown, range, onRange });
+  const isAll = range.to - range.from >= shown.to - shown.from;
   const markerClasses = ["ss-song-map-marker"];
   if (selected) markerClasses.push("is-dragging");
-  if (!isWhole) markerClasses.push("is-movable");
+  if (!isAll) markerClasses.push("is-movable");
+
+  /** Move the map by half of its length. The visible bars keep their place on it. */
+  function scroll(direction: -1 | 1): void {
+    const step = (direction * MAX_VISIBLE_BARS) / 2;
+    const next = clampRange({ from: shown.from + step, to: shown.to + step }, song.bars);
+    const shift = next.from - shown.from;
+    setFirst(next.from);
+    onRange({ from: range.from + shift, to: range.to + shift });
+  }
 
   return (
     <div className="ss-song-map">
-      <MapButton song={song} range={range} onRange={onRange} direction={-1} />
-      <div className="ss-song-map-middle">
-        <div
-          ref={stripRef}
-          className="ss-song-map-strip"
-          data-testid="song-map"
-          onPointerDown={handlePointerDown}
-        >
-          <TrackLanes song={song} />
-          <div
-            className={markerClasses.join(" ")}
-            style={cssVariables(rangeVariables(song, selected ?? range))}
-          />
-          {playhead}
-        </div>
-        <MapRuler bars={song.bars} beatsPerBar={song.beatsPerBar} tempo={song.tempo} />
+      <MapButton direction={-1} disabled={shown.from <= 0} onClick={() => scroll(-1)} />
+      <div
+        ref={stripRef}
+        className="ss-song-map-strip"
+        data-testid="song-map"
+        onPointerDown={handlePointerDown}
+      >
+        <MapPicture song={song} shown={shown} />
+        <div className={markerClasses.join(" ")} style={barsStyle(selected ?? range, shown)} />
+        {renderPlayhead?.(shown)}
       </div>
-      <MapButton song={song} range={range} onRange={onRange} direction={1} />
+      <MapButton direction={1} disabled={shown.to >= song.bars} onClick={() => scroll(1)} />
+      <MapRuler shown={shown} beatsPerBar={song.beatsPerBar} tempo={song.tempo} />
     </div>
   );
 }

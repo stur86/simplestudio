@@ -9,6 +9,12 @@ export interface BarRange {
   to: number;
 }
 
+/**
+ * No view shows more bars than this. With more, the notes are too small to read, and there
+ * are too many of them to draw. The user moves the view along a longer song.
+ */
+export const MAX_VISIBLE_BARS = 32;
+
 /** Name of a note grid. "1/8T" is the triplet of eighths. */
 export type GridId = "1/4" | "1/8" | "1/16" | "1/8T";
 
@@ -45,9 +51,14 @@ export function fractionToTick(fraction: number, range: BarRange, barTicks: numb
   return (range.from + fraction * rangeLength(range)) * barTicks;
 }
 
-/** Move a range into a song of `bars` bars. It keeps its length if possible. */
+/** Give the largest number of bars of a song that a view can show. */
+export function widestLength(bars: number): number {
+  return Math.min(bars, MAX_VISIBLE_BARS);
+}
+
+/** Move a range into a song of `bars` bars. It keeps its length if a view can show it. */
 export function clampRange(range: BarRange, bars: number): BarRange {
-  const length = clamp(Math.round(rangeLength(range)), 1, bars);
+  const length = clamp(Math.round(rangeLength(range)), 1, widestLength(bars));
   const from = clamp(Math.floor(range.from), 0, bars - length);
   return { from, to: from + length };
 }
@@ -60,10 +71,20 @@ export function zoomIn(range: BarRange, bars: number): BarRange {
 
 /** Show twice as many bars, around the same centre. */
 export function zoomOut(range: BarRange, bars: number): BarRange {
-  const length = rangeLength(range);
+  return lengthenRange(range, 2 * rangeLength(range), bars);
+}
+
+/** Show as many bars as possible, around the same centre. */
+export function zoomOutFully(range: BarRange, bars: number): BarRange {
+  return lengthenRange(range, widestLength(bars), bars);
+}
+
+/** Make a range longer around its centre, up to the longest one. */
+function lengthenRange(range: BarRange, wanted: number, bars: number): BarRange {
+  const length = Math.min(wanted, widestLength(bars));
   // Half of the added bars go before the range, so that the centre stays.
-  const from = Math.floor(range.from - length / 2);
-  return clampRange({ from, to: from + 2 * length }, bars);
+  const from = Math.floor(range.from - (length - rangeLength(range)) / 2);
+  return clampRange({ from, to: from + length }, bars);
 }
 
 /**
@@ -79,7 +100,7 @@ export function zoomAt(
   direction: "in" | "out",
 ): BarRange {
   const length = rangeLength(range);
-  const newLength = direction === "in" ? Math.ceil(length / 2) : length * 2;
+  const newLength = direction === "in" ? Math.ceil(length / 2) : Math.min(length * 2, widestLength(songBars));
   const position = range.from + fraction * length;
   const from = Math.round(position - fraction * newLength);
   return clampRange({ from, to: from + newLength }, songBars);
