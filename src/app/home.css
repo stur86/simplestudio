@@ -331,6 +331,11 @@ img {
   padding-block: 6px;
   color: inherit;
 }
+/* The copyright notice has its own line, below the links. */
+.ss-home-footer p {
+  flex-basis: 100%;
+  font-size: 15px;
+}
 .ss-home-footer :focus-visible {
   outline-color: #fff;
 }

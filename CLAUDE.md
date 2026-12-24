@@ -58,6 +58,7 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   style files to `src/app/main.css` (studio) or `src/app/book.css` (book) with `@import`. The order matters.
 - The programs of a release are in `scripts/build-downloads.ts`. `index.html` has a button for each,
   and `.github/workflows/release.yml` starts each. Tests check this.
+- The last job of `release.yml` puts the website on GitHub Pages. It has no workflow of its own.
 - Links between pages are relative, so that the website also works in a subfolder.
 - The MCP endpoint and the page connection accept only requests from the same computer
   (`src/server/localOnly.ts`). Keep this check on each new agent route.
@@ -86,7 +87,8 @@ the text, the design and what is left to do.
 
 - The text is in `book/`, one HTML file for each page. An element with `data-applet="name"` gets
   the applet of that name from `src/book/applets.tsx`.
-- Add each new page to `src/siteServer.ts` and to `tutorial.html`. A test checks this.
+- Add each new page to `src/siteServer.ts` and to `tutorial.html`, and give it the footer with the
+  copyright notice. Tests check this.
 - All chapters work on one song, which `src/app/bookSong.ts` saves. Each part of it is a track with
   a fixed id (`src/book/parts.ts`), so that a later chapter finds it. Do not change these ids.
 - A chapter must also work if the reader skipped the ones before it.
