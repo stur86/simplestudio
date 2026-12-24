@@ -103,6 +103,7 @@ function setUp(song: Song = makeSong()) {
     addTrack: mock((_position?: { x: number; y: number }) => {}),
     renameSection: mock(() => {}),
     showHelp: mock(() => {}),
+    showAgentHelp: mock(() => {}),
     goHome: mock(() => {}),
   } satisfies ActionHost;
   /** Each call of onHint. */

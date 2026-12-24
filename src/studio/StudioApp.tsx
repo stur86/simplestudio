@@ -37,13 +37,15 @@ export interface StudioAppProps {
   saveFile: (fileName: string, content: string | Blob) => void;
   /** Makes a sound file of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
+  /** Address for AI agents; null if they cannot use this page. */
+  agentUrl: string | null;
   /** Leaves the program for the homepage. */
   goHome: () => void;
 }
 
 /** Show the whole program. It needs an `EngineProvider` above it. */
 export function StudioApp(props: StudioAppProps): JSX.Element {
-  const { session, player, newSong, saveFile, renderAudio, goHome } = props;
+  const { session, player, newSong, saveFile, renderAudio, agentUrl, goHome } = props;
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -87,6 +89,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     renameSection,
     exportAudio: () => setDialog({ kind: "export" }),
     showHelp: () => setDialog({ kind: "help" }),
+    showAgentHelp: () => setDialog({ kind: "agent" }),
     goHome,
   };
   const { menus, trackMenu, sectionMenu } = createActions(session, host);
@@ -132,6 +135,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
           dialog={dialog}
           menus={menus}
           renderAudio={renderAudio}
+          agentUrl={agentUrl}
           saveFile={saveFile}
           onOpen={setDialog}
           onClose={() => setDialog(null)}

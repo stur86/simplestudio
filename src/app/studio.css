@@ -411,6 +411,18 @@ body {
   min-height: 1.35em;
   margin: 8px 0 0;
 }
+/* The user can select a whole command with one click. */
+.ss-agent-dialog-code {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  user-select: all;
+}
+.ss-dialog:has(.ss-agent-dialog-code) {
+  width: min(620px, calc(100vw - 16px));
+}
 .ss-dialog:has(.ss-help-table) {
   width: min(620px, calc(100vw - 16px));
 }

@@ -5,9 +5,11 @@ import type { JSX } from "react";
 import type { Instrument } from "../instruments/model.ts";
 import type { ActionMenu, InstrumentTarget } from "../session/actions.ts";
 import type { Session } from "../session/session.ts";
+import { fileNameFor } from "../song/fileName.ts";
 import type { Section } from "../song/model.ts";
 import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
+import { AgentDialog } from "./AgentDialog.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
 import type { RenderAudio } from "./ExportDialog.tsx";
 import { HelpDialog } from "./HelpDialog.tsx";
@@ -16,7 +18,6 @@ import { addDrumTrack, addImported, addNewInstrument, addTrackWith, changeSound 
 import { MessageDialog } from "./MessageDialog.tsx";
 import { RenameDialog } from "./RenameDialog.tsx";
 import { SoundDialog } from "./SoundDialog.tsx";
-import { fileNameFor } from "./useSongFiles.tsx";
 
 /** The dialog that is open, with what it needs. */
 export type OpenDialog =
@@ -28,7 +29,8 @@ export type OpenDialog =
   | { kind: "new-instrument"; target: InstrumentTarget }
   | { kind: "change-sound"; instrument: Instrument }
   | { kind: "export" }
-  | { kind: "help" };
+  | { kind: "help" }
+  | { kind: "agent" };
 
 /** Properties of `StudioDialogs`. */
 export interface StudioDialogsProps {
@@ -38,6 +40,8 @@ export interface StudioDialogsProps {
   menus: readonly ActionMenu[];
   /** Makes a sound file of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
+  /** Address for agents; null if they cannot use this page. */
+  agentUrl: string | null;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: Blob) => void;
   /** Open another dialog in place of this one. */
@@ -111,7 +115,7 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
         />
       );
     case "export": {
-      // The song cannot change while the dialog is open.
+      // An agent can change the song while the dialog is open. The file then has the new one.
       const song = session.getSong();
       return (
         <ExportDialog
@@ -128,6 +132,8 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
     }
     case "help":
       return <HelpDialog menus={menus} onClose={onClose} />;
+    case "agent":
+      return <AgentDialog agentUrl={props.agentUrl} onClose={onClose} />;
   }
 }
 

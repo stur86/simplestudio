@@ -1,6 +1,6 @@
 // Tests pitch arithmetic: MIDI pitch to frequency, and MIDI pitch to note name.
 import { describe, expect, test } from "bun:test";
-import { midiToFreq, noteName } from "../../src/music/notes.ts";
+import { midiToFreq, noteName, parseNoteName, parsePitch } from "../../src/music/notes.ts";
 
 describe("midiToFreq", () => {
   test("gives 440 Hz for A4 (69)", () => {
@@ -53,4 +53,34 @@ describe("noteName", () => {
   test.each([-1, 128, 60.5, NaN])("throws RangeError for %p", (pitch) => {
     expect(() => noteName(pitch)).toThrow(RangeError);
   });
+});
+
+describe("parsePitch", () => {
+  test("reads the names that noteName gives", () => {
+    for (let pitch = 0; pitch <= 127; pitch++) expect(parsePitch(noteName(pitch))).toBe(pitch);
+  });
+
+  test.each([
+    ["c4", 60],
+    [" F#3 ", 54],
+    ["Bb2", 46],
+    ["B♭2", 46],
+    ["bb2", 46],
+    ["Cb4", 59],
+    ["B#4", 72],
+    ["E#4", 65],
+    ["C-1", 0],
+  ])("reads %p", (text, pitch) => {
+    expect(parsePitch(text)).toBe(pitch);
+  });
+
+  test.each(["", "4", "H4", "C", "C##4", "C10", "G#9", "Cb-1", "C4x"])("refuses %p", (text) => {
+    expect(parsePitch(text)).toBeNull();
+  });
+});
+
+test("parseNoteName reads a name without an octave", () => {
+  expect(["C", "f#", "Bb", "Cb", "B#", "H", "C4", ""].map(parseNoteName)).toEqual([
+    0, 6, 10, 11, 0, null, null, null,
+  ]);
 });

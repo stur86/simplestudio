@@ -78,7 +78,7 @@ function setUp(song: Song = TWO_TRACKS) {
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ session, player, newSong, saveFile, renderAudio, goHome }} />
+      <StudioApp {...{ session, player, newSong, saveFile, renderAudio, goHome, agentUrl: "http://localhost:3000/mcp" }} />
     </EngineProvider>,
   );
   return { session, saveFile, renderAudio, goHome, unmount };
@@ -744,6 +744,14 @@ describe("Change the base sound", () => {
 });
 
 describe("Help and Homepage", () => {
+  test("Connect an agent shows the address and the commands", () => {
+    setUp();
+    chooseMenu("Help", "Connect an agent...");
+    const text = dialog("Connect an agent").textContent;
+    expect(text).toContain("claude mcp add --transport http simple-studio http://localhost:3000/mcp");
+    expect(text).toContain("codex mcp add simple-studio --url http://localhost:3000/mcp");
+  });
+
   test("Mouse and keys opens the help with the shortcuts of the menus, and Close closes it", () => {
     setUp();
     chooseMenu("Help", "Mouse and keys");

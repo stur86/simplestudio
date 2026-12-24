@@ -4,6 +4,7 @@ import { useRef } from "react";
 import type { ChangeEvent, JSX, RefObject } from "react";
 import type { Session } from "../session/session.ts";
 import { parseSong, serialiseSong } from "../song/file.ts";
+import { fileNameFor } from "../song/fileName.ts";
 import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import { isTyping } from "../ui/shortcuts.ts";
@@ -136,10 +137,4 @@ function commitTypedText(): void {
   if (!(field instanceof HTMLElement) || !isTyping(field)) return;
   field.blur();
   field.focus({ preventScroll: true });
-}
-
-/** Make a file name from a title, without characters that some systems refuse. */
-export function fileNameFor(title: string, extension: string): string {
-  const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim();
-  return `${name || "song"}.${extension}`;
 }

@@ -28,6 +28,8 @@ export interface ActionHost {
   /** Rename the selected section. */
   renameSection(): void;
   showHelp(): void;
+  /** Tell how to connect an AI agent. */
+  showAgentHelp(): void;
   goHome(): void;
 }
 
@@ -73,7 +75,13 @@ export function createActions(session: Session, host: ActionHost): Actions {
     { label: "Track", items: trackMenu },
     { label: "Section", items: sectionMenu },
     { label: "Play", items: playItems(session) },
-    { label: "Help", items: [{ label: "Mouse and keys", run: () => host.showHelp() }] },
+    {
+      label: "Help",
+      items: [
+        { label: "Mouse and keys", run: () => host.showHelp() },
+        { label: "Connect an agent...", run: () => host.showAgentHelp() },
+      ],
+    },
   ];
   const items = menus.flatMap((menu) => menu.items);
   return { menus, trackMenu, sectionMenu, handleKey: (event) => runShortcut(items, event) };

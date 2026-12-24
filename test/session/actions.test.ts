@@ -86,6 +86,7 @@ function setUp(song: Song = exampleSong()): Setup {
     addTrack: record("addTrack"),
     renameSection: record("renameSection"),
     showHelp: record("showHelp"),
+    showAgentHelp: record("showAgentHelp"),
     goHome: record("goHome"),
   };
   return { session, calls, actions: () => createActions(session, host) };
@@ -401,6 +402,7 @@ const CASES: Case[] = [
     },
   },
   hostCase("Help", "Mouse and keys", "showHelp"),
+  hostCase("Help", "Connect an agent...", "showAgentHelp"),
 ];
 
 const KEY_CASES = CASES.flatMap((item) => (item.keys ?? []).map((keys) => ({ ...item, keys })));
@@ -453,7 +455,7 @@ describe("the menus", () => {
         "Delete all copies",
       ],
       ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
-      ["Help", "Mouse and keys"],
+      ["Help", "Mouse and keys", "Connect an agent..."],
     ]);
   });
 

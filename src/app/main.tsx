@@ -2,6 +2,9 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { startPageLink } from "../agent/pageLink.ts";
+import { LOCAL_NAMES, MCP_PATH } from "../agent/protocol.ts";
+import { createToolRunner } from "../agent/runTool.ts";
 import { EngineProvider } from "../applets/EngineContext.tsx";
 import { createWebAudioEngine } from "../engine/webAudio.ts";
 import { renderSong } from "../player/renderSong.ts";
@@ -31,6 +34,9 @@ const renderAudio: RenderAudio = async (song, bars, onProgress) => {
   return audio.samples.length > 0 ? new Blob([encodeWav(audio)], { type: "audio/wav" }) : null;
 };
 
+startPageLink(createToolRunner(session, renderAudio));
+const isLocal = LOCAL_NAMES.includes(location.hostname);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <EngineProvider engine={engine}>
@@ -40,6 +46,7 @@ createRoot(document.getElementById("root")!).render(
         newSong={() => createSong()}
         saveFile={downloadFile}
         renderAudio={renderAudio}
+        agentUrl={isLocal ? new URL(MCP_PATH, location.href).href : null}
         // Relative, so that the pages also work in a folder of another site.
         goHome={() => location.assign("./")}
       />

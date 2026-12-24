@@ -34,6 +34,7 @@ function realMenus(): ActionMenu[] {
     addTrack: nothing,
     renameSection: nothing,
     showHelp: nothing,
+    showAgentHelp: nothing,
     goHome: nothing,
   };
   return createActions(session, host).menus;

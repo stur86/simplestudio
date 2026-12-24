@@ -1,0 +1,364 @@
+// Tests of the tools of an agent, on a real session with a silent engine.
+import { beforeEach, describe, expect, test } from "bun:test";
+import { createToolRunner, type RunTool } from "../../src/agent/runTool.ts";
+import { TOOLS, type ToolName } from "../../src/agent/tools.ts";
+import { createFakeEngine } from "../../src/engine/fake.ts";
+import { createPlayer } from "../../src/player/player.ts";
+import { createSession, type Session } from "../../src/session/session.ts";
+import { applyCommand, createSong } from "../../src/song/commands.ts";
+import type { Song } from "../../src/song/model.ts";
+import { flattenSong } from "../../src/song/query.ts";
+import { createSongStore } from "../../src/song/store.ts";
+import { trackWith } from "../song/build.ts";
+import { expectValidSong } from "../song/songRules.ts";
+
+let session: Session;
+let runTool: RunTool;
+/** The songs and bars of the exports. */
+let exported: { song: Song; bars: { from: number; to: number } }[];
+let wav: Blob | null;
+
+/** Run a tool as the server does: the arguments go through the check first. */
+async function run(name: ToolName, args: object = {}): Promise<any> {
+  const { value } = await runTool(name, TOOLS[name].input.parse(args));
+  return JSON.parse(JSON.stringify(value));
+}
+
+/** Give the text of the error of a call. */
+async function errorOf(name: ToolName, args: object = {}): Promise<string> {
+  return run(name, args).then(
+    () => "no error",
+    (reason: Error) => reason.message,
+  );
+}
+
+const song = () => session.getSong();
+const starts = () => flattenSong(song()).map(({ pitch, start, length }) => [pitch, start, length]);
+
+beforeEach(() => {
+  const first = [...trackWith("lead", "kick"), ...trackWith("bass", "snare")].reduce(
+    applyCommand,
+    createSong({ bars: 8 }),
+  );
+  const store = createSongStore(first);
+  const engine = createFakeEngine();
+  const player = createPlayer({ engine, store });
+  session = createSession({ store, player, engine });
+  exported = [];
+  wav = new Blob(["sound"]);
+  runTool = createToolRunner(session, async (exportedSong, bars) => {
+    exported.push({ song: exportedSong, bars });
+    return wav;
+  });
+});
+
+describe("reading", () => {
+  test("get_song gives settings, parts and the view, with bars from 1", async () => {
+    await run("add_notes", { track: "lead", notes: [{ bar: 3, pitch: "C4" }] });
+    await run("create_section", { tracks: ["lead"], from_bar: 3, to_bar: 4, name: "Verse" });
+    const result = await run("get_song");
+    expect(result).toMatchObject({ title: "Untitled", tempo: 110, beats_per_bar: 4, bars: 8 });
+    expect(result.instruments[0]).toMatchObject({ id: "lead", name: "Kick", sound: "kick" });
+    expect(result.tracks[0]).toMatchObject({ id: "lead", notes: 1, instrument: "lead", scale: null });
+    expect(result.sections[0]).toMatchObject({ name: "Verse", bars: 2, tracks: ["lead"] });
+    expect(result.sections[0].copies[0].bar).toBe(3);
+    expect(result.view).toMatchObject({ selected_track: "lead", visible_bars: [1, 8] });
+  });
+
+  test("get_notes gives the notes of the bars, and names their sections", async () => {
+    const notes = [{ bar: 1, pitch: "C4" }, { bar: 2, beat: 2.5, length: 0.5, pitch: "F#3" }];
+    await run("add_notes", { track: "lead", notes });
+    await run("create_section", { tracks: ["lead"], from_bar: 2, to_bar: 2, name: "Verse" });
+    await run("place_section", { section: "verse", bar: 5 });
+    const { notes: found } = await run("get_notes", { track: "lead", from_bar: 2 });
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatchObject({ bar: 2, beat: 2.5, length: 0.5, pitch: "F♯3", section: "Verse" });
+    expect(found[1]).toMatchObject({ bar: 5, beat: 2.5 });
+    expect(found[0].id).not.toBe(found[1].id);
+  });
+
+  test("get_notes does not give more than 1000 notes, and tells it", async () => {
+    const notes = Array.from({ length: 1001 }, () => ({ bar: 1, pitch: 60 }));
+    await run("add_notes", { track: "lead", notes });
+    const result = await run("get_notes", { track: "lead" });
+    expect(result.notes).toHaveLength(1000);
+    expect(result.hint).toContain("1 later");
+  });
+
+  test("list_sounds finds sounds by category and by words", async () => {
+    const all = (await run("list_sounds")).sounds;
+    const drums = (await run("list_sounds", { category: "drums" })).sounds;
+    expect(drums.length).toBeGreaterThan(3);
+    expect(all.length).toBeGreaterThan(drums.length);
+    expect((await run("list_sounds", { search: "snare" })).sounds[0].id).toBe("snare");
+  });
+
+  test("reading makes no undo step and no message", async () => {
+    await run("get_song");
+    await run("get_notes", { track: "lead" });
+    expect(session.getState()).toMatchObject({ canUndo: false, message: null });
+  });
+});
+
+describe("each change", () => {
+  test("is one undo step and tells the user what it did", async () => {
+    const before = song();
+    const scale = { root: "Bb", type: "minor-pentatonic" };
+    await run("add_track", { sound: "tom", volume: 0.5, scale });
+    expect(session.getState().message).toEqual({
+      text: expect.stringMatching(/^Agent: added a track/),
+      isError: false,
+    });
+    session.undo();
+    expect(song()).toBe(before);
+  });
+
+  test("quick changes of one track are separate steps", async () => {
+    await run("change_track", { track: "lead", volume: 0.1 });
+    await run("change_track", { track: "lead", volume: 0.2 });
+    await run("undo");
+    expect(song().tracks[0]!.volume).toBe(0.1);
+    await run("redo");
+    expect(song().tracks[0]!.volume).toBe(0.2);
+  });
+
+  test("that the song refuses gives an error to the agent and none to the user", async () => {
+    const before = song();
+    expect(await errorOf("remove_instrument", { instrument: "lead" })).toContain("A track uses");
+    expect(song()).toBe(before);
+    expect(session.getState().message).toBeNull();
+  });
+
+  test("undo and redo tell when there is nothing to do", async () => {
+    expect(await errorOf("undo")).toContain("nothing to undo");
+    expect(await errorOf("redo")).toContain("nothing to redo");
+  });
+});
+
+describe("song and instruments", () => {
+  test("new_song removes everything, and undo brings it back", async () => {
+    await run("add_notes", { track: "lead", notes: [{ bar: 1, pitch: 60 }] });
+    await run("create_section", { tracks: ["lead", "bass"], from_bar: 1, to_bar: 2 });
+    const before = song();
+    await run("new_song", { title: "Waltz", beats_per_bar: 3, bars: 4 });
+    expect(song()).toMatchObject({ title: "Waltz", tempo: 110, beatsPerBar: 3, bars: 4 });
+    expect([song().tracks, song().instruments, song().sections, song().placements]).toEqual([[], [], [], []]);
+    await run("undo");
+    expect(song()).toEqual(before);
+  });
+
+  test("change_song changes only what it gets", async () => {
+    await run("change_song", { tempo: 90, bars: 12 });
+    expect(song()).toMatchObject({ title: "Untitled", tempo: 90, bars: 12 });
+    expect(await errorOf("change_song")).toContain("at least one");
+  });
+
+  test("add_instrument gives a name that is not in use, and sets controls", async () => {
+    const added = await run("add_instrument", { sound: "kick", controls: { attack: 0.5 } });
+    expect(added.name).toBe("Kick 2");
+    expect(song().instruments.at(-1)!.controls.attack).toBe(0.5);
+    await run("change_instrument", { instrument: added.instrument, name: "Boom", controls: { sustain: 0.2 } });
+    expect(song().instruments.at(-1)).toMatchObject({ name: "Boom", controls: { attack: 0.5, sustain: 0.2 } });
+    await run("change_instrument", { instrument: "boom", sound: "snare" });
+    expect(song().instruments.at(-1)).toMatchObject({ name: "Boom", presetId: "snare" });
+    await run("remove_instrument", { instrument: "Boom" });
+    expect(song().instruments).toHaveLength(2);
+  });
+
+  test("an unknown sound or instrument gives an error", async () => {
+    expect(await errorOf("add_instrument", { sound: "nothing" })).toContain('"nothing"');
+    expect(await errorOf("remove_instrument", { instrument: "nothing" })).toContain('"nothing"');
+  });
+
+  test("a name of two instruments needs an id", async () => {
+    await run("change_instrument", { instrument: "bass", name: "Kick" });
+    expect(await errorOf("change_instrument", { instrument: "kick", name: "A" })).toContain("Use an id");
+    await run("change_instrument", { instrument: "lead", name: "A" });
+    expect(song().instruments[0]!.name).toBe("A");
+  });
+});
+
+describe("tracks", () => {
+  test("add_track uses an instrument of the song, or makes one", async () => {
+    const known = await run("add_track", { instrument: "kick" });
+    expect(known.instrument).toBe("lead");
+    await run("add_track", { sound: "tom" });
+    expect(song().tracks).toHaveLength(4);
+    expect(song().instruments.map(({ name }) => name)).toEqual(["Kick", "Snare", expect.any(String)]);
+    expect(await errorOf("add_track")).toContain("sound or an instrument");
+    expect(await errorOf("add_track", { sound: "tom", instrument: "kick" })).toContain("not both");
+  });
+
+  test("change_track changes the mix, the scale and the place", async () => {
+    const scale = { root: "Bb", type: "minor-pentatonic" };
+    await run("change_track", { track: "lead", muted: true, scale, position: 2, instrument: "snare" });
+    expect(song().tracks[1]).toMatchObject({
+      id: "lead",
+      muted: true,
+      instrumentId: "bass",
+      scale: { root: 10, type: "minor-pentatonic" },
+    });
+    await run("change_track", { track: "lead", scale: null });
+    expect(song().tracks[1]!.scale).toBeUndefined();
+    expect(await errorOf("change_track", { track: "lead", scale: { ...scale, root: "H" } })).toContain('"H"');
+  });
+
+  test("remove_track removes it", async () => {
+    await run("remove_track", { track: "lead" });
+    expect(song().tracks.map(({ id }) => id)).toEqual(["bass"]);
+  });
+
+  test("a drum track has rows, which count from 1 at the bottom", async () => {
+    const { track, rows } = await run("add_drum_track");
+    expect(rows[0]).toEqual({ row: 1, instrument: "Kick" });
+    expect(rows).toHaveLength(4);
+    const { row } = await run("add_drum", { track, sound: "tom", pitch: "C3" });
+    expect(row).toBe(5);
+    await run("add_notes", { track, notes: [{ bar: 1, row: 5 }, { bar: 1, beat: 2, row: 1 }] });
+    expect(starts()).toEqual([[4, 0, 24], [0, 24, 24]]);
+    await run("change_drum", { track, row: 5, pitch: 50 });
+    await run("change_drum", { track, row: 1, instrument: "snare" });
+    expect(song().tracks[2]!.rows![4]!.pitch).toBe(50);
+    expect(song().tracks[2]!.rows![0]!.instrumentId).toBe("bass");
+    await run("remove_drum", { track, row: 5 });
+    expect(starts()).toEqual([[0, 24, 24]]);
+    expect(await errorOf("remove_drum", { track, row: 5 })).toContain("only 4 rows");
+    expect(await errorOf("remove_drum", { track: "lead", row: 1 })).toContain("not a drum track");
+    expect(await errorOf("add_notes", { track, notes: [{ bar: 1, pitch: 60 }] })).toContain("`row`");
+  });
+
+  test("drums can mix sounds and instruments, and share a new instrument", async () => {
+    const drums = [{ instrument: "snare" }, { sound: "tom" }, { sound: "tom", pitch: 40 }];
+    const { rows } = await run("add_drum_track", { drums });
+    expect(rows.map((row: any) => row.instrument)).toEqual(["Snare", "Tom", "Tom"]);
+    expect(song().instruments).toHaveLength(3);
+    expect(song().tracks[2]!.rows![2]!.pitch).toBe(40);
+  });
+});
+
+describe("notes", () => {
+  test("add_notes puts notes and chords at bars and beats", async () => {
+    const notes = [
+      { bar: 2, beat: 1.5, length: 0.25, pitch: "A4", velocity: 0.3 },
+      { bar: 1, pitch: "Bb2", chord: "minor" },
+      { bar: 1, beat: 2 + 1 / 3, length: 1 / 3, pitch: 60 },
+    ];
+    const { ids } = await run("add_notes", { track: "lead", notes });
+    expect(ids).toHaveLength(5);
+    expect(starts()).toEqual([[46, 0, 24], [49, 0, 24], [53, 0, 24], [60, 32, 8], [69, 108, 6]]);
+    const first = (await run("get_notes", { track: "lead", from_bar: 2 })).notes[0];
+    expect(first).toEqual({ id: ids[0], bar: 2, beat: 1.5, length: 0.25, pitch: "A4", velocity: 0.3 });
+    expectValidSong(song());
+  });
+
+  test("a note outside the song or the bar gives an error, and nothing changes", async () => {
+    const add = (note: object) => errorOf("add_notes", { track: "lead", notes: [{ bar: 1, pitch: 60 }, note] });
+    expect(await add({ bar: 9, pitch: 60 })).toContain("8 bars");
+    expect(await add({ bar: 1, beat: 5, pitch: 60 })).toContain("4 beats");
+    expect(await add({ bar: 1, pitch: "H4" })).toContain('"H4"');
+    expect(await add({ bar: 1 })).toContain("needs a `pitch`");
+    expect(await add({ bar: 1, row: 1 })).toContain("`pitch`");
+    expect(starts()).toEqual([]);
+  });
+
+  test("change_notes keeps all that it does not get", async () => {
+    const { ids } = await run("add_notes", { track: "lead", notes: [{ bar: 2, beat: 3, pitch: 60 }] });
+    await run("change_notes", { notes: [{ id: ids[0], beat: 1 }] });
+    await run("change_notes", { notes: [{ id: ids[0], pitch: "D4", length: 2 }] });
+    expect(starts()).toEqual([[62, 96, 48]]);
+    expect(await errorOf("change_notes", { notes: [{ id: "x", pitch: 1 }] })).toContain('no note "x"');
+  });
+
+  test("a change in one copy of a section changes the others, and the ids stay correct", async () => {
+    await run("add_notes", { track: "lead", notes: [{ bar: 1, pitch: 60 }] });
+    const { copy } = await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 1 });
+    await run("place_section", { section: "A", bar: 3 });
+    const second = (await run("get_notes", { track: "lead", from_bar: 3 })).notes[0];
+    const { ids } = await run("change_notes", { notes: [{ id: second.id, beat: 2, pitch: 65 }] });
+    expect(ids).toEqual([second.id]);
+    expect(starts()).toEqual([[65, 24, 24], [65, 216, 24]]);
+    // Out of the section: the note is then a usual one, only once.
+    const { ids: free } = await run("change_notes", { notes: [{ id: second.id, bar: 5 }] });
+    expect(free[0]).not.toContain("@");
+    expect(starts()).toEqual([[65, 408, 24]]);
+    // Into it again.
+    const { ids: back } = await run("change_notes", { notes: [{ id: free[0], bar: 1 }] });
+    expect(back[0]).toEndWith(`@${copy}`);
+  });
+
+  test("remove_notes takes ids, or a track with bars", async () => {
+    const notes = [1, 2, 3, 4].map((bar) => ({ bar, pitch: 60 }));
+    const { ids } = await run("add_notes", { track: "lead", notes });
+    expect((await run("remove_notes", { ids: [ids[0]] })).removed).toBe(1);
+    expect((await run("remove_notes", { track: "lead", from_bar: 3 })).removed).toBe(2);
+    expect(starts()).toEqual([[60, 96, 24]]);
+    expect(await errorOf("remove_notes")).toContain("ids of notes, or a track");
+    expect(await errorOf("remove_notes", { ids, from_bar: 1 })).toContain("only for a track");
+  });
+});
+
+describe("sections", () => {
+  test("copies can move, become independent and go away", async () => {
+    await run("add_notes", { track: "lead", notes: [{ bar: 1, pitch: 60 }] });
+    const made = await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 2 });
+    expect(made.name).toBe("A");
+    const { copy } = await run("place_section", { section: made.section, bar: 3 });
+    expect(await errorOf("place_section", { section: "A", bar: 4 })).toContain("already a section");
+    await run("move_section", { copy, bar: 5 });
+    expect((await run("make_section_independent", { copy })).name).toBe("B");
+    // The copied note has an id with two parts, which is not the id of the first note.
+    const [first, second] = (await run("get_notes", { track: "lead" })).notes;
+    await run("change_notes", { notes: [{ id: second.id, pitch: 70 }] });
+    await run("change_notes", { notes: [{ id: first.id, pitch: 50 }] });
+    expect(starts().map(([pitch]) => pitch)).toEqual([50, 70]);
+    await run("rename_section", { section: "B", name: "End" });
+    expect(song().sections.map(({ name }) => name)).toEqual(["A", "End"]);
+    await run("remove_section", { copy, keep_notes: true });
+    await run("remove_section", { copy: made.copy });
+    expect(starts()).toEqual([[70, 384, 24]]);
+    expect(song().sections).toEqual([]);
+  });
+
+  test("a copy replaces notes only with permission", async () => {
+    await run("add_notes", { track: "lead", notes: [{ bar: 1, pitch: 60 }, { bar: 3, pitch: 62 }] });
+    await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 1 });
+    expect(await errorOf("place_section", { section: "A", bar: 3 })).toContain("already notes");
+    await run("place_section", { section: "A", bar: 3, replace: true });
+    expect(starts().map(([pitch]) => pitch)).toEqual([60, 60]);
+  });
+});
+
+describe("view, playback and export", () => {
+  test("show selects the track and the bars", async () => {
+    session.setTab("instruments");
+    expect(await run("show", { track: "bass", from_bar: 3, to_bar: 4 })).toEqual({ visible_bars: [3, 4] });
+    expect(session.getState()).toMatchObject({ tab: "song", trackId: "bass", range: { from: 2, to: 4 } });
+    await run("show", { track: "lead" });
+    expect(session.getState()).toMatchObject({ trackId: "lead", range: { from: 2, to: 4 } });
+  });
+
+  test("play starts at a bar, also during playback, and stop stops", async () => {
+    expect(await run("play", { from_bar: 2 })).toEqual({ is_playing: true });
+    expect(session.getState().startTick).toBe(96);
+    expect(await run("play", { from_bar: 3 })).toEqual({ is_playing: true });
+    expect(session.getState().startTick).toBe(192);
+    await run("stop");
+    expect(session.getState().isPlaying).toBe(false);
+    await run("stop");
+    expect(session.getState().isPlaying).toBe(false);
+  });
+
+  test("export_audio makes a file of the bars", async () => {
+    const { audio } = await runTool("export_audio", { from_bar: 2, to_bar: 3 });
+    expect(audio).toBe(wav!);
+    expect(exported).toEqual([{ song: song(), bars: { from: 1, to: 3 } }]);
+    expect(await errorOf("export_audio", { from_bar: 3, to_bar: 2 })).toContain("after the last");
+    wav = null;
+    expect(await errorOf("export_audio")).toContain("Nothing can be heard");
+  });
+});
+
+test("the check refuses names that a tool does not know", () => {
+  expect(TOOLS.add_notes.input.safeParse({ track: "a", notes: [{ bar: 1, tone: 3 }] }).success).toBe(false);
+  expect(TOOLS.add_notes.input.safeParse({ track: "a", notes: [{ bar: 0, pitch: 3 }] }).success).toBe(false);
+});

@@ -114,6 +114,8 @@ export interface Session {
 
   undo(): void;
   redo(): void;
+  /** Show a text to the user until the next change; null shows none. */
+  tell(text: string | null): void;
   /** Open another song and start with a new view. */
   replaceSong(song: Song): void;
   /** Play one short note with the instrument of the selected track. */
@@ -322,6 +324,7 @@ export function createSession(options: SessionOptions): Session {
     copyAfter,
     undo: () => moveInHistory(store.undo),
     redo: () => moveInHistory(store.redo),
+    tell: (text) => update({ message: text === null ? null : { text, isError: false } }),
     replaceSong,
     previewNote,
     newId,

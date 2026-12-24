@@ -2,12 +2,13 @@
 // one undo step, and selects what it added.
 
 import { getPreset } from "../instruments/catalogue.ts";
-import { changePreset, createInstrument } from "../instruments/instrument.ts";
+import { changePreset } from "../instruments/instrument.ts";
 import type { Instrument } from "../instruments/model.ts";
 import type { InstrumentTarget } from "../session/actions.ts";
 import type { Session } from "../session/session.ts";
 import type { SongCommand } from "../song/commands.ts";
 import { uniqueName } from "../song/instrumentNames.ts";
+import { FIRST_DRUMS, newInstrument, rowsWithSounds } from "../song/newInstruments.ts";
 
 /** Add a track that uses an instrument of the song. */
 export function addTrackWith(session: Session, instrumentId: string): void {
@@ -15,25 +16,12 @@ export function addTrackWith(session: Session, instrumentId: string): void {
   if (session.send({ type: "addTrack", trackId, instrumentId })) session.selectTrack(trackId);
 }
 
-/** The drums of a new drum track, from the lowest row up. */
-const FIRST_DRUMS = ["kick", "snare", "closed-hat", "open-hat"];
-
 /**
  * Add a drum track. It uses the instruments of the song that have the sound of a drum,
  * and makes the missing ones.
  */
 export function addDrumTrack(session: Session): void {
-  const { instruments } = session.getSong();
-  const commands: SongCommand[] = [];
-  const rows = FIRST_DRUMS.map((presetId) => {
-    const known = instruments.find((instrument) => instrument.presetId === presetId);
-    const { auditionPitch: pitch } = getPreset(presetId);
-    if (known) return { instrumentId: known.id, pitch };
-    const preset = createInstrument(session.newId(), presetId);
-    const instrument = { ...preset, name: uniqueName(preset.name, instrumentNames(session)) };
-    commands.push({ type: "addInstrument", instrument });
-    return { instrumentId: instrument.id, pitch };
-  });
+  const { rows, commands } = rowsWithSounds(session.getSong(), FIRST_DRUMS, session.newId);
   const trackId = session.newId();
   commands.push({ type: "addDrumTrack", trackId, rows });
   if (session.send(commands)) session.selectTrack(trackId);
@@ -45,8 +33,7 @@ export function addNewInstrument(
   target: InstrumentTarget,
   presetId: string,
 ): void {
-  const preset = createInstrument(session.newId(), presetId);
-  const instrument = { ...preset, name: uniqueName(preset.name, instrumentNames(session)) };
+  const instrument = newInstrument(session.getSong(), session.newId(), presetId);
   const commands: SongCommand[] = [{ type: "addInstrument", instrument }];
   let newTrackId: string | null = null;
   if (target.kind === "track") {
