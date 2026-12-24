@@ -1,5 +1,5 @@
 // Tests TrackControls: the name, the choice of instrument, the mix, the selection and the menu.
-import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { trackColor } from "../../src/editor/colors.ts";
 import { TrackControls, type TrackControlsProps } from "../../src/editor/TrackControls.tsx";
@@ -168,9 +168,10 @@ describe("TrackControls mix", () => {
 
 /** Focus a control. happy-dom does not know which focus is visible. */
 function focusIn(element: HTMLElement, isVisible: boolean): void {
-  const matches = spyOn(element, "matches").mockReturnValue(isVisible);
+  // An own copy, because a spy has no effect on a select element of happy-dom.
+  Object.assign(element, { matches: () => isVisible });
   fireEvent.focus(element);
-  matches.mockRestore();
+  Reflect.deleteProperty(element, "matches");
 }
 
 describe("TrackControls selection", () => {
