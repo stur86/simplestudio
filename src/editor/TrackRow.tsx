@@ -167,6 +167,7 @@ function RollOfTrack(props: RollOfTrackProps): JSX.Element {
       range={range}
       grid={state.grid}
       tool={state.tool}
+      chord={state.chord}
       rowHeight={drumRows(song, trackId) ? DRUM_ROW_HEIGHT : rowHeightFor(range)}
       selection={state.notes}
       onSelect={session.selectNotes}

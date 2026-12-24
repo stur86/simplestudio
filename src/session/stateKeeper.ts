@@ -2,6 +2,7 @@
 // correct for the song, and tells the listeners about each change.
 
 import type { BarRange } from "../editor/geometry.ts";
+import { SINGLE_NOTE } from "../music/chords.ts";
 import type { Player } from "../player/player.ts";
 import { barTicks } from "../song/query.ts";
 import type { SongStore } from "../song/store.ts";
@@ -13,6 +14,7 @@ const FIRST_STATE: SessionState = {
   tab: "song",
   tool: "draw",
   grid: "1/8",
+  chord: SINGLE_NOTE.id,
   range: { from: 0, to: 8 },
   showOthers: false,
   follow: true,

@@ -8,7 +8,7 @@ import type { Instrument } from "../instruments/model.ts";
 import { invalidData } from "./checks.ts";
 import { addInstrument, removeInstrument, updateInstrument } from "./instrumentCommands.ts";
 import { addDrumRow, removeDrumRow, setDrumRow } from "./drumCommands.ts";
-import type { BeatsPerBar, DrumRow, Song } from "./model.ts";
+import type { BeatsPerBar, DrumRow, Song, TrackScale } from "./model.ts";
 import { addNotes, removeNotes, updateNotes } from "./noteCommands.ts";
 import {
   createSection,
@@ -26,6 +26,7 @@ import {
   moveTrack,
   removeTrack,
   setMix,
+  setScale,
   setTrackInstrument,
 } from "./trackCommands.ts";
 
@@ -88,6 +89,8 @@ export type SongCommand =
   /** `toIndex` is the index after the move. */
   | { type: "moveTrack"; trackId: string; toIndex: number }
   | { type: "setTrackInstrument"; trackId: string; instrumentId: string }
+  /** The scale that the roll shows; null for none. Not for a drum track. */
+  | { type: "setScale"; trackId: string; scale: TrackScale | null }
   | { type: "setMix"; trackId: string; volume?: number; muted?: boolean; solo?: boolean }
   /** A note that starts inside a copy of a section goes into the section. */
   | { type: "addNotes"; trackId: string; notes: NewNote[] }
@@ -174,6 +177,8 @@ export function applyCommand(song: Song, command: SongCommand): Song {
       return moveTrack(song, command.trackId, command.toIndex);
     case "setTrackInstrument":
       return setTrackInstrument(song, command.trackId, command.instrumentId);
+    case "setScale":
+      return setScale(song, command.trackId, command.scale);
     case "setMix":
       return setMix(song, command.trackId, command);
     case "addNotes":

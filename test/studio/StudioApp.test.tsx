@@ -765,3 +765,33 @@ test("only one dialog is open at a time", () => {
   pressKey("F2");
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });
+
+describe("chords and scales", () => {
+  test("a choice of a chord also selects the Draw tool; a drum track has no chords", () => {
+    const { session } = setUp();
+    act(() => session.setTool("select"));
+    const field = screen.getByRole<HTMLSelectElement>("combobox", { name: "Chord" });
+    fireEvent.change(field, { target: { value: "minor" } });
+    expect(session.getState()).toMatchObject({ chord: "minor", tool: "draw" });
+    chooseMenu("Track", "Add track...");
+    chooseItem("Add track", "Drum track");
+    expect(field.disabled).toBe(true);
+    expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull();
+  });
+
+  test("each track has its own scale, and the root stays when the type changes", () => {
+    const { session } = setUp();
+    const type = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Scale" });
+    const root = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Root of the scale" });
+    expect(root().disabled).toBe(true);
+    fireEvent.change(type(), { target: { value: "minor-pentatonic" } });
+    fireEvent.change(root(), { target: { value: "9" } });
+    fireEvent.change(type(), { target: { value: "blues" } });
+    expect(session.getSong().tracks[0]!.scale).toEqual({ root: 9, type: "blues" });
+    act(() => session.selectTrack("back"));
+    expect(type().value).toBe("");
+    act(() => session.selectTrack("lead"));
+    fireEvent.change(type(), { target: { value: "" } });
+    expect(session.getSong()).toEqual(TWO_TRACKS);
+  });
+});

@@ -4,6 +4,7 @@ import { useId } from "react";
 import type { JSX, ReactNode } from "react";
 import { GRIDS, zoomIn, zoomOut } from "../editor/geometry.ts";
 import type { GridId } from "../editor/geometry.ts";
+import { CHORD_GROUPS, SINGLE_NOTE } from "../music/chords.ts";
 import type { Session, SessionState } from "../session/session.ts";
 import { useSession } from "../session/useSession.ts";
 import { SONG_LIMITS } from "../song/model.ts";
@@ -27,6 +28,7 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
     <div className="ss-toolbar" role="toolbar" aria-label="Tools">
       <PlayButtons {...parts} />
       <ToolButtons {...parts} />
+      <ChordChoice {...parts} />
       <Choice label="Grid" options={GRID_IDS} value={state.grid} onChange={session.setGrid} />
       <HistoryButtons {...parts} />
       <ViewButtons {...parts} />
@@ -74,6 +76,34 @@ function ToolButtons({ session, state }: PartProps): JSX.Element {
       <Toggle isOn={state.tool === "select"} onClick={() => session.setTool("select")}>
         Select
       </Toggle>
+    </div>
+  );
+}
+
+/** Show the chords that the Draw tool can add. A drum track has none. */
+function ChordChoice({ session, song, state }: PartProps): JSX.Element {
+  const track = song.tracks.find(({ id }) => id === state.trackId);
+  return (
+    <div className="ss-select ss-toolbar-select">
+      <select
+        className="ss-select-input ss-toolbar-chord"
+        aria-label="Chord"
+        title="What a click adds with the Draw tool. The clicked note is the root of the chord."
+        value={state.chord}
+        disabled={track?.rows !== undefined}
+        onChange={(event) => session.setChord(event.currentTarget.value)}
+      >
+        <option value={SINGLE_NOTE.id}>{SINGLE_NOTE.name}</option>
+        {CHORD_GROUPS.map(({ name, chords }) => (
+          <optgroup key={name} label={name}>
+            {chords.map(({ id, name: chordName }) => (
+              <option key={id} value={id}>
+                {chordName}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
     </div>
   );
 }
@@ -155,7 +185,7 @@ function SongSettings({ session, song }: PartProps): JSX.Element {
         onChange={(bars) => session.send({ type: "setBars", bars })}
       />
       <Choice
-        label="Beats in a bar"
+        label="Beats"
         options={BEATS_CHOICES}
         value={song.beatsPerBar}
         onChange={(beatsPerBar) => session.send({ type: "setBeatsPerBar", beatsPerBar })}

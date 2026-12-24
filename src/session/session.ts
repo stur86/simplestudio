@@ -30,6 +30,8 @@ export interface SessionState {
   readonly tab: Tab;
   readonly tool: Tool;
   readonly grid: GridId;
+  /** The id of the `Chord` that the Draw tool adds. */
+  readonly chord: string;
   /** The visible bars. Always inside the song. */
   readonly range: BarRange;
   /** Show the notes of the other tracks behind those of the selected track. */
@@ -75,6 +77,8 @@ export interface Session {
   setTab(tab: Tab): void;
   setTool(tool: Tool): void;
   setGrid(grid: GridId): void;
+  /** Choose the chord to draw, by its id. This also selects the Draw tool. */
+  setChord(chord: string): void;
   setShowOthers(on: boolean): void;
   setFollow(on: boolean): void;
   setRange(range: BarRange): void;
@@ -300,6 +304,7 @@ export function createSession(options: SessionOptions): Session {
     setTab: (tab) => update({ tab }),
     setTool: (tool) => update({ tool }),
     setGrid: (grid) => update({ grid }),
+    setChord: (chord) => update({ chord, tool: "draw" }),
     setShowOthers: (showOthers) => update({ showOthers }),
     setFollow: (follow) => update({ follow }),
     setRange: (range) => update({ range: clampRange(range, getSong().bars) }),

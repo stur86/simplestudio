@@ -49,10 +49,20 @@ interface TrackBase {
   notes: SongNote[];
 }
 
+/** A scale that the roll of a track shows. It has no effect on the sound. */
+export interface TrackScale {
+  /** Semitones above C, integer 0..11. */
+  root: number;
+  /** The id of a `ScaleType`. */
+  type: string;
+}
+
 /** A track that plays all its notes with one instrument. */
 export interface MelodyTrack extends TrackBase {
   /** An instrument of the song. Several tracks can use the same one. */
   instrumentId: string;
+  /** Absent if the roll shows no scale. */
+  scale?: TrackScale;
   rows?: undefined;
 }
 
@@ -69,6 +79,7 @@ export interface DrumTrack extends TrackBase {
   /** From the lowest row on the screen up; 1 to 16. The pitch of a note is an index here. */
   rows: DrumRow[];
   instrumentId?: undefined;
+  scale?: undefined;
 }
 
 /** One line of music with its free notes: those that belong to no section. */

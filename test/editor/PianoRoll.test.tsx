@@ -14,7 +14,7 @@ import {
   type SongCommand,
 } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
-import { barTicks } from "../../src/song/query.ts";
+import { barTicks, flattenSong } from "../../src/song/query.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { deepFreeze } from "../song/songRules.ts";
 import { trackWith } from "../song/build.ts";
@@ -880,5 +880,57 @@ describe("PianoRoll that is read-only", () => {
     const { at, pitches } = setup({ readOnly: true });
     click(screen.getByRole("button", { name: "C4" }), at(0, 60));
     expect(pitches).toEqual([60]);
+  });
+});
+
+describe("PianoRoll chords", () => {
+  /** All notes that start at a tick, as pitches. */
+  const pitchesAt = (song: Song, tick: number) =>
+    flattenSong(song)
+      .filter(({ start, trackId }) => start === tick && trackId === "lead")
+      .map(({ pitch }) => pitch);
+
+  test("a click adds, selects and plays the whole chord, in one undo step", () => {
+    const { at, store, selection, pitches, initial } = setup({ chord: "minor-7" });
+    fireEvent.pointerDown(surface(), { ...at(0, 60), button: 0, pointerId: 1 });
+    fireEvent.pointerUp(surface(), { ...at(0, 60), pointerId: 1 });
+    expect(pitchesAt(store.getSong(), 0)).toEqual([60, 63, 67, 70]);
+    expect(selection()).toHaveLength(4);
+    expect(pitches).toEqual([60, 63, 67, 70]);
+    store.undo();
+    expect(store.getSong()).toEqual(initial);
+  });
+
+  test("a drag gives all notes the same length", () => {
+    const { at, store } = setup({ chord: "major" });
+    fireEvent.pointerDown(surface(), { ...at(192, 60), button: 0, pointerId: 1 });
+    fireEvent.pointerMove(surface(), { ...at(264, 60), pointerId: 1 });
+    fireEvent.pointerUp(surface(), { ...at(264, 60), pointerId: 1 });
+    const added = flattenSong(store.getSong()).filter(({ start }) => start === 192);
+    expect(added.map(({ length }) => length)).toEqual([72, 72, 72]);
+  });
+
+  test("does not double a note that already sounds there", () => {
+    const { at, store } = setup({ chord: "major" });
+    fireEvent.pointerDown(surface(), { ...at(72, 60), button: 0, pointerId: 1 });
+    // f2 sounds with pitch 64 from 48 to 96.
+    expect(pitchesAt(store.getSong(), 72)).toEqual([60, 67]);
+  });
+});
+
+describe("PianoRoll scale", () => {
+  test("marks the root and the notes of the scale", () => {
+    const scale = { root: 9, type: "minor-pentatonic" };
+    const song = applyCommand(makeSong(), { type: "setScale", trackId: "lead", scale });
+    setup({ song });
+    const stops = surface().style.getPropertyValue("--ss-octave").match(/scale-(\w+)/g)!;
+    // From B down to C: A is the root, and C, D, E and G are in the scale.
+    const marked = stops.map((name) => name.slice("scale-".length));
+    expect(marked).toEqual("out out root out in out out in out in out in".split(" "));
+  });
+
+  test("shows the usual rows without a scale", () => {
+    setup();
+    expect(surface().style.getPropertyValue("--ss-octave")).toBe("");
   });
 });

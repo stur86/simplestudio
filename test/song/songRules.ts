@@ -2,6 +2,7 @@
 //
 // It calculates everything itself and does not use query.ts, so that an error there
 // cannot hide an invalid song.
+import { findScaleType } from "../../src/music/scales.ts";
 import { expect } from "bun:test";
 import { parseInstrument, serialiseInstrument } from "../../src/instruments/instrument.ts";
 import {
@@ -123,6 +124,11 @@ function trackProblems(song: Song): string[] {
         [
           !track.rows || track.notes.every(({ pitch }) => pitch < track.rows.length),
           `${where}: a hit has no row`,
+        ],
+        [
+          !track.scale ||
+            (isIntegerIn(track.scale.root, 0, 11) && !!findScaleType(track.scale.type)),
+          `${where}: a wrong scale`,
         ],
         [isNumberIn(track.volume, 0, 1), `${where}: volume ${track.volume}`],
         [typeof track.muted === "boolean", `${where}: muted is not a boolean`],

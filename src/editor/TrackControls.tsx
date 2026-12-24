@@ -9,6 +9,7 @@ import { trackColor } from "./colors.ts";
 import { DrumControls } from "./DrumControls.tsx";
 import { InstrumentSelect } from "./InstrumentSelect.tsx";
 import { trackName } from "./labels.ts";
+import { ScaleControls } from "./ScaleControls.tsx";
 import { cssVariables } from "./trackView.ts";
 
 /** Properties of `TrackControls`. */
@@ -59,7 +60,12 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
         <TrackInstrument {...props} track={track} />
       )}
       <MixControls {...props} />
-      {selected && track.rows && <DrumControls {...props} track={track} />}
+      {selected &&
+        (track.rows ? (
+          <DrumControls {...props} track={track} />
+        ) : (
+          <ScaleControls track={track} onCommand={props.onCommand} />
+        ))}
       {selected && <DeleteButton {...props} />}
     </div>
   );

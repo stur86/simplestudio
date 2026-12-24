@@ -5,7 +5,8 @@ const A4_FREQ = 440;
 const MIN_PITCH = 0;
 const MAX_PITCH = 127;
 const SEMITONES_PER_OCTAVE = 12;
-const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+/** The names of the 12 notes of an octave, from C up. */
+export const NOTE_NAMES: readonly string[] = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
 /**
  * Convert a pitch to a frequency (equal temperament, A4 = 440 Hz).

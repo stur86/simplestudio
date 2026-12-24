@@ -8,6 +8,7 @@ import { parseInstrument, serialiseInstrument } from "../instruments/instrument.
 import { InstrumentError } from "../instruments/model.ts";
 import type { Instrument } from "../instruments/model.ts";
 import {
+  checkedScale,
   checkFilledText,
   checkFlag,
   checkInteger,
@@ -69,8 +70,8 @@ function upgradeData(data: Data): Data {
   const old = data.version === 1 ? toVersion2(data) : data;
   if (old.version !== 2) return old;
   const tracks = readList(old.tracks, "tracks", (value) => {
-    // This field had no meaning before version 3.
-    const { rows: _rows, ...track } = readObject(value, "track");
+    // These fields had no meaning before version 3.
+    const { rows: _rows, scale: _scale, ...track } = readObject(value, "track");
     return track;
   });
   return { ...old, version: FORMAT_VERSION, tracks };
@@ -135,7 +136,8 @@ function readSong(data: Data): Song {
 
 /** Read a track with its free notes, which must end at or before `songEnd`. */
 function readTrack(value: unknown, songEnd: number): Track {
-  const { id, instrumentId, rows, volume, muted, solo, notes } = readObject(value, "track");
+  const data = readObject(value, "track");
+  const { id, instrumentId, scale, rows, volume, muted, solo, notes } = data;
   checkFilledText(id, "id of the track");
   checkNumber(volume, 0, 1, "volume");
   checkFlag(muted, "mute setting");
@@ -149,7 +151,11 @@ function readTrack(value: unknown, songEnd: number): Track {
   };
   if (rows !== undefined) return { ...base, rows: readRows(rows) };
   checkFilledText(instrumentId, "instrument id of the track");
-  return { ...base, instrumentId: instrumentId as string };
+  const track = { ...base, instrumentId: instrumentId as string };
+  // The first files of version 3 have no scales.
+  if (scale === undefined) return track;
+  const { root, type } = readObject(scale, "scale");
+  return { ...track, scale: checkedScale({ root, type }) };
 }
 
 /** Read the rows of a drum track. */

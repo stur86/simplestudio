@@ -26,6 +26,7 @@ const MOUSE_ROWS: readonly Row[] = [
   ["Ruler", "Click", "Set where playback starts"],
   ["Ruler", "Drag", "Set the loop"],
   ["Notes", "Click or drag an empty place (Draw)", "Add a note"],
+  ["Notes", "Click with a chord in the toolbar (Draw)", "Add the chord on that note"],
   ["Notes", "Drag an empty place (Select)", "Select the notes in the area"],
   ["Notes", "Click a note", "Select it"],
   ["Notes", "Shift+click a note", "Add it to the selection or remove it"],

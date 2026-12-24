@@ -1,8 +1,16 @@
 // The commands that add, remove, move and set up tracks.
 
-import { checkFlag, checkInteger, checkNewId, checkNumber, findById, invalidData } from "./checks.ts";
+import {
+  checkedScale,
+  checkFlag,
+  checkInteger,
+  checkNewId,
+  checkNumber,
+  findById,
+  invalidData,
+} from "./checks.ts";
 import { SONG_LIMITS } from "./model.ts";
-import type { DrumRow, MelodyTrack, Section, Song, Track } from "./model.ts";
+import type { DrumRow, MelodyTrack, Section, Song, Track, TrackScale } from "./model.ts";
 import { checkedRow, checkRowCount } from "./drumCommands.ts";
 import { mapShared } from "./noteLists.ts";
 
@@ -56,6 +64,14 @@ export function setTrackInstrument(song: Song, trackId: string, instrumentId: st
   if (track.rows) throw invalidData("Each row of a drum track has its own instrument.");
   findById(song.instruments, instrumentId, "instrument");
   return replaceTrack(song, { ...track, instrumentId });
+}
+
+/** Show another scale on the roll of a track; null shows none. */
+export function setScale(song: Song, trackId: string, scale: TrackScale | null): Song {
+  const track = findById(song.tracks, trackId, "track");
+  if (track.rows) throw invalidData("A drum track has no scale.");
+  const { scale: _old, ...plain } = track;
+  return replaceTrack(song, scale ? { ...plain, scale: checkedScale(scale) } : plain);
 }
 
 /** Change the mixer values of a track. Absent values stay. */

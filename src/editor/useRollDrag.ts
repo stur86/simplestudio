@@ -82,17 +82,17 @@ export function useRollDrag(
     }
   }
 
-  /** Start a note, or a row of hits, at a point of the surface, and add it at once. */
+  /** Start a note, a chord or a row of hits at a point of the surface, and add it at once. */
   function beginDraw(pointerId: number, point: RollPoint): void {
     const { song, trackId, onSelect, onPreviewNote } = latest.current;
     const createDrag = drumRows(song, trackId) ? createPaintDrag : createDrawDrag;
-    const { drag: next, start } = createDrag(latest.current, { pointerId, pitches }, point);
-    const { id, pitch } = next.note;
+    const { drag: next, start, added } = createDrag(latest.current, { pointerId, pitches }, point);
     begin(next);
     // A click has no move, so the first step must come from the press.
-    sendStep(next, { tick: start, pitch });
-    onSelect([{ noteId: id, placementId: placementAt(song, trackId, start)?.id ?? null }]);
-    onPreviewNote?.(pitch);
+    sendStep(next, { tick: start, pitch: next.note.pitch });
+    const placementId = placementAt(song, trackId, start)?.id ?? null;
+    onSelect(added.map(({ id }) => ({ noteId: id, placementId })));
+    for (const { pitch } of added) onPreviewNote?.(pitch);
   }
 
   /** Select the pressed note if necessary, and start to move or resize the selection. */

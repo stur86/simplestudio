@@ -249,6 +249,12 @@
   font-weight: 600;
   line-height: var(--target);
 }
+.ss-scale-controls {
+  display: grid;
+  flex: none;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 2px;
+}
 .ss-drum-controls {
   display: grid;
   align-content: start;
@@ -263,6 +269,8 @@
   grid-template-columns: minmax(0, 1fr) 48px 18px;
   gap: 2px;
 }
+.ss-scale-controls-root,
+.ss-scale-controls-type,
 .ss-drum-controls-instrument,
 .ss-drum-controls-note,
 .ss-drum-controls-add {
@@ -525,6 +533,10 @@
   white-space: nowrap;
 }
 .ss-roll-surface {
+  /* The rows of a scale. They are here because the colour of the track is known here. */
+  --scale-root: color-mix(in srgb, var(--ss-category) 42%, transparent);
+  --scale-in: color-mix(in srgb, var(--ss-category) 17%, transparent);
+  --scale-out: transparent;
   position: relative;
   overflow: clip;
   height: calc(var(--ss-rows) * var(--ss-row-height));
@@ -537,7 +549,7 @@
     linear-gradient(to right, var(--bar-line) 1px, transparent 1px),
     linear-gradient(to right, var(--line) 1px, transparent 1px),
     linear-gradient(to right, color-mix(in srgb, var(--line) 50%, transparent) 1px, transparent 1px),
-    linear-gradient(
+    var(--ss-octave, linear-gradient(
       to bottom,
       transparent calc(100% / 12), var(--black-row) 0 calc(200% / 12),
       transparent 0 calc(300% / 12), var(--black-row) 0 calc(400% / 12),
@@ -545,7 +557,7 @@
       transparent 0 calc(800% / 12), var(--black-row) 0 calc(900% / 12),
       transparent 0 calc(1000% / 12), var(--black-row) 0 calc(1100% / 12),
       transparent 0 calc(100% - 1px), var(--line) 0
-    );
+    ));
   background-size:
     calc(100% / var(--ss-bars)) 100%,
     calc(100% / var(--ss-bars) / var(--ss-beats)) 100%,
@@ -692,6 +704,10 @@
   }
   .ss-track-controls-name {
     flex: 1;
+  }
+  .ss-scale-controls {
+    order: 1;
+    flex: 1 0 100%;
   }
   .ss-drum-controls {
     order: 1;

@@ -1,7 +1,9 @@
 // Checks of the values in commands, shared by all command files. Each one raises a
 // SongError with a message that a user can read.
 
+import { findScaleType } from "../music/scales.ts";
 import { SongError } from "./model.ts";
+import type { TrackScale } from "./model.ts";
 
 /** Make the error for a value that is not permitted. */
 export function invalidData(message: string): SongError {
@@ -51,4 +53,11 @@ export function checkNumber(value: unknown, min: number, max: number, name: stri
 export function checkInteger(value: unknown, min: number, max: number, name: string): void {
   checkNumber(value, min, max, name);
   if (!Number.isInteger(value)) throw invalidData(`The ${name} must be a whole number.`);
+}
+
+/** Copy a scale after a check of its values. */
+export function checkedScale({ root, type }: Record<keyof TrackScale, unknown>): TrackScale {
+  checkInteger(root, 0, 11, "root of the scale");
+  if (!findScaleType(type)) throw invalidData("This type of scale is unknown.");
+  return { root: root as number, type: type as string };
 }

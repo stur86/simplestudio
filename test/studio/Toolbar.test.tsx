@@ -92,6 +92,7 @@ test("is a toolbar with the name Tools and has its controls in order", () => {
     button("Follow"),
     button("Draw"),
     button("Select"),
+    select("Chord"),
     select("Grid"),
     button("Undo"),
     button("Redo"),
@@ -101,7 +102,7 @@ test("is a toolbar with the name Tools and has its controls in order", () => {
     button("Other tracks"),
     field("Tempo"),
     field("Bars"),
-    select("Beats in a bar"),
+    select("Beats"),
   ];
   const toolbar = screen.getByRole("toolbar", { name: "Tools" });
   const shown = [...toolbar.querySelectorAll("button, select, input")];
@@ -240,16 +241,16 @@ describe("song settings", () => {
     expect(field(name).value).toBe(before);
   });
 
-  test("Beats in a bar offers 2, 3 and 4, shows the present number and sets it", () => {
+  test("Beats offers 2, 3 and 4, shows the present number and sets it", () => {
     const session = setUp();
-    expect(optionTexts("Beats in a bar")).toEqual(["2", "3", "4"]);
-    expect(shownOption("Beats in a bar")).toBe("4");
-    choose("Beats in a bar", "3");
+    expect(optionTexts("Beats")).toEqual(["2", "3", "4"]);
+    expect(shownOption("Beats")).toBe("4");
+    choose("Beats", "3");
     expect(session.getSong().beatsPerBar).toBe(3);
-    expect(shownOption("Beats in a bar")).toBe("3");
+    expect(shownOption("Beats")).toBe("3");
   });
 
-  test("Beats in a bar gives the session's message if the song has sections", () => {
+  test("Beats gives the session's message if the song has sections", () => {
     const song = songWith({
       type: "createSection",
       sectionId: "sec",
@@ -259,9 +260,9 @@ describe("song settings", () => {
       bars: 2,
     });
     const session = setUp(song);
-    choose("Beats in a bar", "3");
+    choose("Beats", "3");
     const text = refusalOf(song, { type: "setBeatsPerBar", beatsPerBar: 3 });
     expect(session.getState().message).toEqual({ text, isError: true });
-    expect(shownOption("Beats in a bar")).toBe("4");
+    expect(shownOption("Beats")).toBe("4");
   });
 });

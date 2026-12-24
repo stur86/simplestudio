@@ -2,8 +2,9 @@
 
 import { useCallback, useMemo, useRef } from "react";
 import type { JSX, ReactNode } from "react";
+import { findScaleType } from "../music/scales.ts";
 import type { SongCommand } from "../song/commands.ts";
-import type { Song } from "../song/model.ts";
+import type { Song, TrackScale } from "../song/model.ts";
 import { barTicks } from "../song/query.ts";
 import type { NoteRef, RollArea } from "./edits.ts";
 import { GRIDS, rollPitches } from "./geometry.ts";
@@ -29,6 +30,8 @@ export interface PianoRollProps {
   range: BarRange;
   grid: GridId;
   tool: Tool;
+  /** The id of the `Chord` that the Draw tool adds. Default: a single note. Drum tracks ignore it. */
+  chord?: string;
   /** Height of one pitch in pixels. */
   rowHeight: number;
   /** The selected notes. The parent owns this. */
@@ -98,6 +101,7 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
     "--ss-bars": range.to - range.from,
     ...gridLines(props),
     "--ss-top-step": high % 12,
+    ...(track?.scale && { "--ss-octave": scaleRows(track.scale) }),
   });
 
   return (
@@ -163,6 +167,17 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
       </div>
     </div>
   );
+}
+
+/** Give the CSS picture of one octave, from B down to C, with the notes of a scale marked. */
+function scaleRows({ root, type }: TrackScale): string {
+  const steps = findScaleType(type)?.steps ?? [];
+  const stops = Array.from({ length: 12 }, (_, row) => {
+    const step = (11 - row - root + 12) % 12;
+    const name = step === 0 ? "root" : steps.includes(step) ? "in" : "out";
+    return `var(--scale-${name}) ${(row * 100) / 12}% ${((row + 1) * 100) / 12}%`;
+  });
+  return `linear-gradient(to bottom, ${stops.join(", ")})`;
 }
 
 /** With more visible bars than this, the grid steps have no lines. */

@@ -108,6 +108,7 @@ const FIRST_STATE: SessionState = {
   tab: "song",
   tool: "draw",
   grid: "1/8",
+  chord: "single",
   range: { from: 0, to: 8 },
   showOthers: false,
   follow: true,

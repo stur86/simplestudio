@@ -185,6 +185,10 @@ body {
 .ss-toolbar .ss-select-input {
   padding: 0 4px;
 }
+/* A fixed width, so that a longer name does not move the other tools. */
+.ss-toolbar-chord {
+  width: 112px;
+}
 .ss-status {
   display: flex;
   flex: none;

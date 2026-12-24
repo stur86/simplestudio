@@ -3,6 +3,7 @@
 // An edit always calculates its commands from the song at the press. So the parent can
 // replace the previous step of the gesture, and rounding errors do not add up.
 
+import { getChord, SINGLE_NOTE } from "../music/chords.ts";
 import type { NewNote, SongCommand } from "../song/commands.ts";
 import type { Song } from "../song/model.ts";
 import { barTicks, flattenSong, placementAt, songTicks } from "../song/query.ts";
@@ -13,6 +14,9 @@ import { GRIDS, snapTick } from "./geometry.ts";
 import type { PianoRollProps } from "./PianoRoll.tsx";
 import type { RollPoint } from "./rollPoint.ts";
 import type { PitchWindow } from "./trackView.ts";
+
+/** The highest MIDI pitch. */
+const HIGHEST_PITCH = 127;
 
 /** Velocity of a drawn note. */
 const DRAWN_VELOCITY = 0.8;
@@ -47,24 +51,53 @@ export interface AreaDrag extends DragBase {
 }
 
 /** The song and the settings at the press. */
-type RollSettings = Pick<PianoRollProps, "song" | "trackId" | "range" | "grid" | "newId">;
+type RollSettings = Pick<PianoRollProps, "song" | "trackId" | "range" | "grid" | "chord" | "newId">;
 
-/** Make the drag that draws a note from a point of the roll. */
+/** A drag that adds notes, with what it adds at the press. */
+interface AddingDrag {
+  drag: EditDrag;
+  /** The tick at which the first notes start. */
+  start: number;
+  /** The notes of the press: one, or a chord. */
+  added: { id: string; pitch: number }[];
+}
+
+/** Make the drag that draws a note, or a chord on it, from a point of the roll. */
 export function createDrawDrag(
   settings: RollSettings,
   base: DragBase,
   { tick, pitch }: RollPoint,
-): { drag: EditDrag; start: number } {
+): AddingDrag {
   const { song, trackId, range, newId } = settings;
   const grid = GRIDS[settings.grid];
   // The right edge of the surface belongs to the last step, not to the one after it.
   const start = snapTick(Math.min(tick, range.to * barTicks(song) - 1), grid, "floor");
-  const id = newId();
+  const root = { id: newId(), pitch };
+  const added = [root];
+  for (const step of getChord(settings.chord ?? SINGLE_NOTE.id).steps.slice(1)) {
+    const voice = pitch + step;
+    // A second note at the same place would only make the first one louder.
+    if (voice > HIGHEST_PITCH || isSounding(song, trackId, voice, start)) continue;
+    added.push({ id: newId(), pitch: voice });
+  }
   const commandsAt = (point: RollPoint) => {
     const end = snapTick(point.tick, grid, "round");
-    return [drawNote({ id, trackId, pitch, start, end, grid, velocity: DRAWN_VELOCITY })];
+    return added.map((note) =>
+      drawNote({ ...note, trackId, start, end, grid, velocity: DRAWN_VELOCITY }),
+    );
   };
-  return { drag: createEditDrag(base, newId(), { id, pitch }, commandsAt), start };
+  return { drag: createEditDrag(base, newId(), root, commandsAt), start, added };
+}
+
+/** Tell if a track already has a note of this pitch at a tick. */
+function isSounding(song: Song, trackId: string, pitch: number, tick: number): boolean {
+  return flattenSong(song).some(
+    (note) =>
+      note.trackId === trackId &&
+      note.pitch === pitch &&
+      note.start <= tick &&
+      tick < note.start + note.length,
+  );
 }
 
 /** Length of a hit on a drum track in ticks. A drum sounds to its end after a short note. */
@@ -75,7 +108,7 @@ export function createPaintDrag(
   settings: RollSettings,
   base: DragBase,
   { tick, pitch }: RollPoint,
-): { drag: EditDrag; start: number } {
+): AddingDrag {
   const { song, trackId, range, newId } = settings;
   const grid = GRIDS[settings.grid];
   const start = snapTick(Math.min(tick, range.to * barTicks(song) - 1), grid, "floor");
@@ -105,7 +138,8 @@ export function createPaintDrag(
     }
     return notes.length > 0 ? [{ type: "addNotes", trackId, notes }] : [];
   };
-  return { drag: createEditDrag(base, newId(), { id: idAt(start), pitch }, commandsAt), start };
+  const first = { id: idAt(start), pitch };
+  return { drag: createEditDrag(base, newId(), first, commandsAt), start, added: [first] };
 }
 
 /** Name the place where the song stores a note at a tick. */
