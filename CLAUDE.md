@@ -70,3 +70,23 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   labels, as a user finds them, and use the fake engine.
 - Commit subjects are one sentence that starts with a verb and tells the effect, for example
   "Export audio as a WAV file".
+
+## The tutorial book
+
+This is a plan for the coming tutorial book; update this section once it's done.
+
+The core idea is a book with interactive applets (using the components of Simple Studio) that teaches the basics of composition/music theory and lets the user build a small song.
+
+Most important: the style should be simple, direct, basic. This is aimed at non-professionals aiming to e.g. compose a bit of music for a game, not actual aspiring composers.
+
+It should cover the core ideas in general, though pointing at Simple Studio for examples. I'm no expert so I don't know the exact key concepts but I can imagine something going about:
+
+- tempo, bars, beat
+- core melody
+- accompainment
+- scales, how to pick one, how to use it
+- chords, how/when to pick them
+- chord progressions
+- drumline
+
+Particularly useful would also be to have reference pages/table listing all the scales and chords supported by SimpleStudio and a guide to how/when to use them (mood etc).
