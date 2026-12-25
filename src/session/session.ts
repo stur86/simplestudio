@@ -34,8 +34,6 @@ export interface SessionState {
   readonly chord: string;
   /** The visible bars. Always inside the song. */
   readonly range: BarRange;
-  /** Show the notes of the other tracks behind those of the selected track. */
-  readonly showOthers: boolean;
   /** The view goes on with the playback. */
   readonly follow: boolean;
   /** The selected track shows its roll. If false, all tracks are closed. */
@@ -81,7 +79,6 @@ export interface Session {
   setGrid(grid: GridId): void;
   /** Choose the chord to draw, by its id. This also selects the Draw tool. */
   setChord(chord: string): void;
-  setShowOthers(on: boolean): void;
   setFollow(on: boolean): void;
   setRange(range: BarRange): void;
   /** Move the visible range only as far as necessary to show these bars. */
@@ -148,6 +145,12 @@ const PROBLEM_TEXTS: Record<NonNullable<SectionDrop["problem"]>, string> = {
   overlap: "There is already a section here.",
   "outside-song": "This does not fit in the song.",
 };
+
+/** Write a number of things, for example "2 notes"; null for none. */
+function countText(count: number, kind: string): string | null {
+  if (count === 0) return null;
+  return count === 1 ? `1 ${kind}` : `${count} ${kind}s`;
+}
 
 /** Make a session for the song in a store. */
 export function createSession(options: SessionOptions): Session {
@@ -266,10 +269,12 @@ export function createSession(options: SessionOptions): Session {
       });
       if (!isDone) return;
       selectPlacement(placementId);
-      const count = dropped.covered.length;
-      if (count === 0) return;
-      const text = `Replaced ${count === 1 ? "1 note" : `${count} notes`}`;
-      update({ message: { text, isError: false } });
+      const replaced = [
+        countText(dropped.covered.length, "note"),
+        countText(dropped.coveredChords.length, "chord"),
+      ].filter((part) => part !== null);
+      if (replaced.length === 0) return;
+      update({ message: { text: `Replaced ${replaced.join(" and ")}`, isError: false } });
     });
   }
 
@@ -322,7 +327,6 @@ export function createSession(options: SessionOptions): Session {
     setTool: (tool) => update({ tool }),
     setGrid: (grid) => update({ grid }),
     setChord: (chord) => update({ chord, tool: "draw" }),
-    setShowOthers: (showOthers) => update({ showOthers }),
     setFollow: (follow) => update({ follow }),
     setRange: (range) => update({ range: clampRange(range, getSong().bars) }),
     reveal,

@@ -16,7 +16,6 @@ const FIRST_STATE: SessionState = {
   grid: "1/8",
   chord: SINGLE_NOTE.id,
   range: { from: 0, to: 8 },
-  showOthers: false,
   follow: true,
   isTrackOpen: true,
   trackId: null,

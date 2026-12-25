@@ -1,8 +1,9 @@
 // Facts calculated from a song. Nothing here changes a song.
 
 import type { Instrument } from "../instruments/model.ts";
+import { chordNotes } from "./chordNotes.ts";
 import { SongError, TICKS_PER_BEAT } from "./model.ts";
-import type { MelodyTrack, Placement, Section, Song, SongNote, Track } from "./model.ts";
+import type { BarChord, ChordTrack, MelodyTrack, Placement, Section, Song, SongNote, Track } from "./model.ts";
 
 /** One note at one place where it sounds. */
 export interface FlatNote {
@@ -28,6 +29,15 @@ export interface PlacementCheck {
   problem: "outside-song" | "overlap" | null;
   /** Free notes that the section would replace. Empty if there is a problem. */
   covered: FlatNote[];
+  /** Free chords that the section would replace. Empty if there is a problem. */
+  coveredChords: FlatChord[];
+}
+
+/** One chord at one place where it sounds. `bar` counts from the start of the song. */
+export interface FlatChord extends BarChord {
+  trackId: string;
+  /** The copy that this entry comes from; null for a free chord. */
+  placementId: string | null;
 }
 
 /**
@@ -47,8 +57,8 @@ export function songTicks(song: Song): number {
 }
 
 /**
- * List every note where it sounds: free notes, and section notes once for each
- * copy. Sorted by start, track order, pitch and key. The same song object always
+ * List every note where it sounds: free notes, section notes once for each copy, and the
+ * calculated notes of chord tracks. Sorted by start, track order, pitch and key. The same song object always
  * gives the same list object, so callers can compare it by identity.
  */
 export function flattenSong(song: Song): FlatNote[] {
@@ -125,12 +135,16 @@ export function checkPlacement(
 ): PlacementCheck {
   const section = findSection(song, sectionId);
   if (!Number.isInteger(bar) || bar < 0 || bar + section.bars > song.bars) {
-    return { problem: "outside-song", covered: [] };
+    return { problem: "outside-song", covered: [], coveredChords: [] };
   }
   if (meetsPlacement(song, section, bar, ignorePlacementId)) {
-    return { problem: "overlap", covered: [] };
+    return { problem: "overlap", covered: [], coveredChords: [] };
   }
-  return { problem: null, covered: freeNotesUnder(song, section, bar) };
+  return {
+    problem: null,
+    covered: freeNotesUnder(song, section, bar),
+    coveredChords: freeChordsUnder(song, section, bar),
+  };
 }
 
 /**
@@ -143,9 +157,9 @@ export function nextFreeBar(song: Song, sectionId: string, fromBar: number): num
   const section = findSection(song, sectionId);
   let firstWithNotes: number | null = null;
   for (let bar = Math.max(0, Math.ceil(fromBar)); bar + section.bars <= song.bars; bar++) {
-    const { problem, covered } = checkPlacement(song, sectionId, bar);
+    const { problem, covered, coveredChords } = checkPlacement(song, sectionId, bar);
     if (problem) continue;
-    if (covered.length === 0) return bar;
+    if (covered.length + coveredChords.length === 0) return bar;
     firstWithNotes ??= bar;
   }
   return firstWithNotes;
@@ -189,19 +203,56 @@ function meetsPlacement(
 function freeNotesUnder(song: Song, section: Section, bar: number): FlatNote[] {
   const from = bar * barTicks(song);
   const to = from + section.bars * barTicks(song);
+  // The notes of a chord track are not in the song, so nothing can remove or move them.
+  const chordTrackIds = new Set(song.tracks.filter(({ chords }) => chords).map(({ id }) => id));
   return flattenSong(song).filter(
     (note) =>
       note.placementId === null &&
       note.start >= from &&
       note.start < to &&
+      !chordTrackIds.has(note.trackId) &&
       usesTrack(section, note.trackId),
   );
+}
+
+/** List the free chords on a section's tracks in its range at a bar. */
+function freeChordsUnder(song: Song, section: Section, bar: number): FlatChord[] {
+  return section.parts.flatMap(({ trackId }) =>
+    chordsOfTrack(song, trackId).filter(
+      (chord) => chord.placementId === null && barsOverlap(bar, section.bars, chord.bar, 1),
+    ),
+  );
+}
+
+/** List the chords of a track where they sound, in all copies of its sections, by bar. */
+export function chordsOfTrack(song: Song, trackId: string): FlatChord[] {
+  const free = song.tracks.find(({ id }) => id === trackId)?.chords ?? [];
+  const placed = song.placements.flatMap(({ id, sectionId, bar }) => {
+    const part = findSection(song, sectionId).parts.find((candidate) => candidate.trackId === trackId);
+    return (part?.chords ?? []).map((chord) => ({
+      ...chord,
+      bar: chord.bar + bar,
+      trackId,
+      placementId: id,
+    }));
+  });
+  return [...free.map((chord) => ({ ...chord, trackId, placementId: null })), ...placed].sort(
+    (a, b) => a.bar - b.bar,
+  );
+}
+
+/** Find a chord track by its id; undefined for another kind of track. */
+function chordTrackOf(song: Song, trackId: string): ChordTrack | undefined {
+  const track = song.tracks.find(({ id }) => id === trackId);
+  return track?.chords ? track : undefined;
 }
 
 /** Make the entries for all free notes, not yet in the final order. */
 function freeNotes(song: Song): FlatNote[] {
   return song.tracks.flatMap((track) =>
-    track.notes.map((note) => flatNote(note, track.id, null, 0)),
+    (track.chords ? chordNotes(track.chords, track.mode, barTicks(song), track.id) : track.notes).map(
+      (note) => flatNote(note, track.id, null, 0),
+    ),
   );
 }
 
@@ -209,9 +260,12 @@ function freeNotes(song: Song): FlatNote[] {
 function placedNotes(song: Song): FlatNote[] {
   return song.placements.flatMap((placement) => {
     const offset = placement.bar * barTicks(song);
-    return findSection(song, placement.sectionId).parts.flatMap((part) =>
-      part.notes.map((note) => flatNote(note, part.trackId, placement, offset)),
-    );
+    return findSection(song, placement.sectionId).parts.flatMap(({ trackId, notes, chords }) => {
+      const track = chordTrackOf(song, trackId);
+      const owner = `${placement.sectionId}~${trackId}`;
+      const all = track ? chordNotes(chords ?? [], track.mode, barTicks(song), owner) : notes;
+      return all.map((note) => flatNote(note, trackId, placement, offset));
+    });
   });
 }
 

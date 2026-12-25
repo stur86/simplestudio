@@ -20,6 +20,7 @@ const DEFAULT_VELOCITY = 0.8;
 /** Add notes and chords to a track. */
 export function addNotes(song: Song, args: ToolArgs<"add_notes">, newId: () => string): Edit {
   const track = findTrack(song, args.track);
+  checkHasNotes(track);
   const notes = args.notes.flatMap((wanted): NewNote[] => {
     const { bar, beat = 1, length = 1, velocity = DEFAULT_VELOCITY, chord } = wanted;
     const pitch = songPitch(track, wanted);
@@ -49,7 +50,7 @@ export function changeNotes(song: Song, args: ToolArgs<"change_notes">): Edit {
   const notes = findNotes(song, args.notes.map(({ id }) => id));
   const tracks = new Map(song.tracks.map((track) => [track.id, track]));
   const changes = notes.map((note, index) =>
-    noteChange(song, tracks.get(note.trackId)!, note, args.notes[index]!),
+    noteChange(song, checkHasNotes(tracks.get(note.trackId)!), note, args.notes[index]!),
   );
   return {
     commands: [{ type: "updateNotes", changes }],
@@ -70,7 +71,7 @@ export function removeNotes(song: Song, args: ToolArgs<"remove_notes">): Edit {
   if (ids && (from_bar !== undefined || to_bar !== undefined)) {
     throw new ToolError("Bars are only for a track, not for the ids of notes.");
   }
-  const notes = ids ? findNotes(song, ids) : notesInBars(song, findTrack(song, track!), args);
+  const notes = ids ? findNotes(song, ids) : notesInBars(song, checkHasNotes(findTrack(song, track!)), args);
   // Two copies of a section have the same note.
   const noteIds = [...new Set(notes.map(({ noteId }) => noteId))];
   return {
@@ -78,6 +79,16 @@ export function removeNotes(song: Song, args: ToolArgs<"remove_notes">): Edit {
     answer: () => ({ removed: noteIds.length }),
     text: `removed ${countOf(noteIds.length, "note")}`,
   };
+}
+
+/** Make sure that a track has its own notes, and give it back. */
+function checkHasNotes(track: Track): Track {
+  if (track.chords) {
+    throw new ToolError(
+      "The notes of a chord track come from its chords. Use change_chords, or turn_into_note_track first.",
+    );
+  }
+  return track;
 }
 
 /** List the notes of a track that start in some bars, in order. */

@@ -2,6 +2,7 @@
 //
 // It calculates everything itself and does not use query.ts, so that an error there
 // cannot hide an invalid song.
+import { CHORD_GROUPS } from "../../src/music/chords.ts";
 import { findScaleType } from "../../src/music/scales.ts";
 import { expect } from "bun:test";
 import { parseInstrument, serialiseInstrument } from "../../src/instruments/instrument.ts";
@@ -130,14 +131,67 @@ function trackProblems(song: Song): string[] {
             (isIntegerIn(track.scale.root, 0, 11) && !!findScaleType(track.scale.type)),
           `${where}: a wrong scale`,
         ],
+        [
+          (track.overlays ?? []).every((id) =>
+            song.tracks.some((other) => other.id === id && id !== track.id && !other.rows),
+          ),
+          `${where}: a wrong overlay`,
+        ],
+        [new Set(track.overlays).size === (track.overlays?.length ?? 0), `${where}: overlays repeat`],
+        [track.overlays?.length !== 0, `${where}: an empty list of overlays`],
         [isNumberIn(track.volume, 0, 1), `${where}: volume ${track.volume}`],
         [typeof track.muted === "boolean", `${where}: muted is not a boolean`],
         [typeof track.solo === "boolean", `${where}: solo is not a boolean`],
       ]),
       ...noteProblems(track.notes, song.bars * barTicks, where),
+      ...chordProblems(song, track, barTicks, where),
       ...covered.map(({ id }) => `${where}: free note ${id} starts inside a placement`),
     ];
   });
+}
+
+/** Check the chords and the rhythm of a track, also in its sections. */
+function chordProblems(song: Song, track: Song["tracks"][number], barTicks: number, where: string) {
+  const parts = song.sections.flatMap(({ bars, parts }) =>
+    parts.filter(({ trackId }) => trackId === track.id).map((part) => ({ ...part, bars })),
+  );
+  if (!track.chords) {
+    return failed([[parts.every(({ chords }) => chords === undefined), `${where}: chords in a section`]]);
+  }
+  const coveredBars = song.placements.flatMap(({ bar, sectionId }) => {
+    const section = song.sections.find(({ id }) => id === sectionId);
+    if (!section || !usesTrack(section, track.id)) return [];
+    return Array.from({ length: section.bars }, (_, index) => bar + index);
+  });
+  const known = CHORD_GROUPS.flatMap(({ chords }) => chords);
+  const lists = [{ chords: track.chords, notes: track.notes, bars: song.bars }, ...parts];
+  return failed([
+    [lists.every(({ notes }) => notes.length === 0), `${where}: a chord track has notes`],
+    [lists.every(({ chords }) => chords !== undefined), `${where}: a section without chords`],
+    [
+      lists.every(({ chords = [], bars }) =>
+        chords.every(({ bar, pitch, type }) => {
+          const chord = known.find(({ id }) => id === type);
+          return chord && isIntegerIn(bar, 0, bars - 1) && isIntegerIn(pitch, 0, 127 - Math.max(...chord.steps));
+        }),
+      ),
+      `${where}: a wrong chord`,
+    ],
+    [lists.every(({ chords = [] }) => isRising(chords, (a, b) => a.bar - b.bar)), `${where}: chords not sorted`],
+    [track.chords.every(({ bar }) => !coveredBars.includes(bar)), `${where}: a free chord inside a placement`],
+    [["together", "up", "down"].includes(track.mode), `${where}: mode ${track.mode}`],
+    [
+      lists.every(({ chords = [] }) =>
+        chords.every(({ rhythm }) =>
+          rhythm.every(({ start, length, velocity }, index) => {
+            const end = rhythm[index + 1]?.start ?? barTicks;
+            return start >= 0 && length >= 1 && start + length <= end && isNumberIn(velocity, 0, 1);
+          }),
+        ),
+      ),
+      `${where}: a wrong rhythm`,
+    ],
+  ]);
 }
 
 function sectionProblems(song: Song): string[] {

@@ -3,6 +3,7 @@
 
 import { useMemo } from "react";
 import type { JSX } from "react";
+import { ChordMarks } from "../editor/ChordMarks.tsx";
 import { rollPitches } from "../editor/geometry.ts";
 import type { PianoRollProps } from "../editor/PianoRoll.tsx";
 import { PianoRoll } from "../editor/PianoRoll.tsx";
@@ -10,7 +11,7 @@ import { Playhead } from "../editor/Playhead.tsx";
 import { notesOfTrack } from "../editor/trackView.ts";
 import type { Player } from "../player/player.ts";
 import { BeatHeader } from "./BeatHeader.tsx";
-import { ChordMarks, ChordRoll } from "./ChordRoll.tsx";
+import { ChordRoll } from "./ChordRoll.tsx";
 import { readChords } from "./harmony.ts";
 
 /** Height of one pitch in pixels. */

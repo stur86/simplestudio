@@ -8,9 +8,10 @@ import type {
 } from "react";
 import type { SongCommand } from "../song/commands.ts";
 import type { InstrumentTarget } from "../session/actions.ts";
-import type { MelodyTrack, Song, Track } from "../song/model.ts";
+import type { ChordTrack, MelodyTrack, Song, Track } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
 import { Slider } from "../ui/Slider.tsx";
+import { ChordControls } from "./ChordControls.tsx";
 import { trackColor } from "./colors.ts";
 import { DrumControls } from "./DrumControls.tsx";
 import { InstrumentSelect } from "./InstrumentSelect.tsx";
@@ -31,6 +32,8 @@ export interface TrackControlsProps {
   /** Select the track and show its roll. */
   onOpen: () => void;
   onClose: () => void;
+  /** Start to drag the track to another place. */
+  onGrip: (event: ReactPointerEvent) => void;
   onCommand: (command: SongCommand) => void;
   /** Open an instrument of this track. */
   onEditInstrument: (instrumentId: string) => void;
@@ -49,7 +52,7 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
    * moves, so with a press on a button the release would come at another place.
    */
   function handlePointerDown(event: ReactPointerEvent): void {
-    const isControl = (event.target as Element).closest("button, input, select") !== null;
+    const isControl = (event.target as Element).closest("button, input, select, .ss-track-controls-grip") !== null;
     if (event.button === 0 && !open && !isControl) onOpen();
   }
 
@@ -84,6 +87,8 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
       {open &&
         (track.rows ? (
           <DrumControls {...props} track={track} />
+        ) : track.chords ? (
+          <ChordControls track={track} onCommand={props.onCommand} />
         ) : (
           <ScaleControls track={track} onCommand={props.onCommand} />
         ))}
@@ -93,7 +98,8 @@ export function TrackControls(props: TrackControlsProps): JSX.Element {
 }
 
 /** Show the arrow that opens and closes the track, and the name, which the user can change. */
-function TrackHead({ song, track, open, onOpen, onClose, onCommand }: TrackControlsProps): JSX.Element {
+function TrackHead(props: TrackControlsProps): JSX.Element {
+  const { song, track, open, onOpen, onClose, onGrip, onCommand } = props;
   const number = trackNumber(song, track);
   const { id: trackId, name = "" } = track;
   const label = `${open ? "Close" : "Open"} track ${number}`;
@@ -121,15 +127,27 @@ function TrackHead({ song, track, open, onOpen, onClose, onCommand }: TrackContr
       <CommitField
         label={`Name of track ${number}`}
         value={name}
-        placeholder={track.rows ? "Drums" : `Track ${number}`}
+        placeholder={track.rows ? "Drums" : track.chords ? "Chords" : `Track ${number}`}
         onCommit={rename}
       />
+      {/* Only for the pointer. The Track menu has the same for the keyboard. */}
+      <span
+        className="ss-track-controls-grip"
+        aria-hidden="true"
+        title="Drag to move the track"
+        data-testid={`grip-${trackId}`}
+        onPointerDown={onGrip}
+      >
+        <svg viewBox="0 0 8 14" width="8" height="14">
+          {[2, 7, 12].flatMap((y) => [2, 6].map((x) => <circle key={`${x}/${y}`} cx={x} cy={y} r="1" />))}
+        </svg>
+      </span>
     </div>
   );
 }
 
 /** Show the instruments of the song for a track that has one instrument. */
-function TrackInstrument(props: TrackControlsProps & { track: MelodyTrack }): JSX.Element {
+function TrackInstrument(props: TrackControlsProps & { track: MelodyTrack | ChordTrack }): JSX.Element {
   const { song, track, onCommand, onEditInstrument, onNewInstrument } = props;
   const { id: trackId, instrumentId } = track;
   return (

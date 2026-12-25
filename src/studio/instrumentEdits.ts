@@ -8,7 +8,7 @@ import type { InstrumentTarget } from "../session/actions.ts";
 import type { Session } from "../session/session.ts";
 import type { SongCommand } from "../song/commands.ts";
 import { uniqueName } from "../song/instrumentNames.ts";
-import { FIRST_DRUMS, newInstrument, rowsWithSounds } from "../song/newInstruments.ts";
+import { chordTrackCommands, FIRST_DRUMS, newInstrument, rowsWithSounds } from "../song/newInstruments.ts";
 
 /** Add a track that uses an instrument of the song. */
 export function addTrackWith(session: Session, instrumentId: string): void {
@@ -24,6 +24,13 @@ export function addDrumTrack(session: Session): void {
   const { rows, commands } = rowsWithSounds(session.getSong(), FIRST_DRUMS, session.newId);
   const trackId = session.newId();
   commands.push({ type: "addDrumTrack", trackId, rows });
+  if (session.send(commands)) session.openTrack(trackId);
+}
+
+/** Add a chord track. It uses the instrument of a note track, or else a new one. */
+export function addChordTrack(session: Session): void {
+  const trackId = session.newId();
+  const { commands } = chordTrackCommands(session.getSong(), trackId, session.newId);
   if (session.send(commands)) session.openTrack(trackId);
 }
 

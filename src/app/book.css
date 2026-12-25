@@ -283,25 +283,6 @@
 .ss-book-chord-roll .ss-roll-surface {
   touch-action: auto;
 }
-/* The marks are above the rows of the scale and below the notes. */
-.ss-book-roll .ss-roll-surface {
-  isolation: isolate;
-}
-.ss-book-chord-marks {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-}
-.ss-book-chord-mark {
-  position: absolute;
-  top: var(--ss-y);
-  left: var(--ss-x);
-  width: var(--ss-w);
-  height: var(--ss-h);
-  border-block: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
-}
 .ss-key.is-marked {
   background: #bcd6f5;
   color: #23242a;

@@ -374,3 +374,68 @@ test("the check refuses names that a tool does not know", () => {
   expect(TOOLS.add_notes.input.safeParse({ track: "a", notes: [{ bar: 1, tone: 3 }] }).success).toBe(false);
   expect(TOOLS.add_notes.input.safeParse({ track: "a", notes: [{ bar: 0, pitch: 3 }] }).success).toBe(false);
 });
+
+describe("chord tracks", () => {
+  test("add_chord_track writes chords and a rhythm, and get_song gives them back", async () => {
+    const { track } = await run("add_chord_track", {
+      instrument: "lead",
+      name: "Pad",
+      chords: [{ bar: 1, root: "A3", type: "minor" }, { bar: 2, root: "F3", rhythm: [{ beat: 2 }] }],
+      rhythm: [{ beat: 1 }, { beat: 3, length: 1 }],
+      mode: "up",
+    });
+    expectValidSong(song());
+    const { tracks } = await run("get_song");
+    expect(tracks[2]).toMatchObject({
+      id: track,
+      name: "Pad",
+      notes: 3,
+      chords: [
+        { bar: 1, root: "A3", type: "minor", rhythm: [{ beat: 1, length: 2 }, { beat: 3, length: 1 }] },
+        { bar: 2, root: "F3", type: "major", rhythm: [{ beat: 2, length: 3 }] },
+      ],
+      mode: "up",
+    });
+    const { notes } = await run("get_notes", { track, to_bar: 1 });
+    expect(notes[0]).toMatchObject({ bar: 1, beat: 1, pitch: "A3" });
+    expect(notes[0].id).toBeUndefined();
+
+    // A bar can change its rhythm and keep its chord.
+    await run("change_chords", { track, chords: [{ bar: 1, rhythm: [{ beat: 4 }] }] });
+    expect((await run("get_song")).tracks[2].chords[0]).toMatchObject({ type: "minor", rhythm: [{ beat: 4 }] });
+    await run("change_chords", { track, rhythm: [{ beat: 3 }] });
+    const all = (await run("get_song")).tracks[2].chords;
+    expect(all.map((chord: any) => chord.rhythm[0].beat)).toEqual([3, 3]);
+
+    await run("change_chords", { track, chords: [{ bar: 1, root: null }] });
+    expect((await run("get_song")).tracks[2].chords).toHaveLength(1);
+  });
+
+  test("its notes can change only after turn_into_note_track", async () => {
+    const { track } = await run("add_chord_track", { instrument: "lead", chords: [{ bar: 1, root: "C4" }] });
+    const note = { bar: 1, pitch: "C4" };
+    expect(await errorOf("add_notes", { track, notes: [note] })).toContain("change_chords");
+    expect(await errorOf("remove_notes", { track })).toContain("change_chords");
+    await run("turn_into_note_track", { track });
+    await run("add_notes", { track, notes: [note] });
+    expect(await errorOf("change_chords", { track, mode: "up" })).toContain("not a chord track");
+  });
+
+  test("wrong bars, beats and empty changes give an error", async () => {
+    const { track } = await run("add_chord_track", { instrument: "lead" });
+    expect(await errorOf("change_chords", { track })).toContain("Give chords");
+    expect(await errorOf("change_chords", { track, chords: [{ bar: 9, root: "C4" }] })).toContain("no bar 9");
+    expect(await errorOf("change_chords", { track, rhythm: [{ beat: 5 }] })).toContain("only 4 beats");
+    expect(await errorOf("change_chords", { track, rhythm: [{ beat: 1 }] })).toContain("no chords");
+    expect(await errorOf("change_chords", { track, chords: [{ bar: 1, type: "minor" }] })).toContain("Give a root");
+  });
+});
+
+test("duplicate_track and the overlays of change_track", async () => {
+  const { track } = await run("duplicate_track", { track: "lead" });
+  expect((await run("get_song")).tracks.map(({ id }: { id: string }) => id)).toEqual(["lead", track, "bass"]);
+  await run("change_track", { track: "lead", overlays: [track, "bass"] });
+  expect((await run("get_song")).tracks[0].overlays).toEqual([track, "bass"]);
+  await run("change_track", { track: "lead", overlays: [] });
+  expect((await run("get_song")).tracks[0].overlays).toBeUndefined();
+});

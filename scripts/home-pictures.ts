@@ -9,7 +9,7 @@ import { formCommands, setPlaysIn } from "../src/book/sections.ts";
 import { setReaderScale } from "../src/book/harmony.ts";
 import { applyCommand, type SongCommand } from "../src/song/commands.ts";
 import { serialiseSong } from "../src/song/file.ts";
-import type { Song } from "../src/song/model.ts";
+import { TICKS_PER_BEAT, type Song } from "../src/song/model.ts";
 import { barTicks } from "../src/song/query.ts";
 import { findChromium } from "./chromium.ts";
 
@@ -22,25 +22,60 @@ let count = 0;
 const newId = () => `p${count++}`;
 const run = (song: Song, commands: readonly SongCommand[]) => commands.reduce(applyCommand, song);
 
-/** The example song of the book in its scale. */
-const loop = run(createBookExample(), [
+/** The chord of each bar, and when it sounds: the start and length of each hit, in beats. */
+const CHORDS = [
+  { pitch: 57, type: "minor", hits: [[0, 1.5], [2, 1.5]] },
+  { pitch: 53, type: "major", hits: [[0, 1.5], [2, 1.5]] },
+  { pitch: 60, type: "major", hits: [[0, 1.5], [2, 1.5]] },
+  { pitch: 55, type: "major", hits: [[0, 1.5], [2, 0.5], [3, 0.5]] },
+] as const;
+
+/** Make the commands that replace the notes of the chords by a chord track, and show it behind the melody. */
+function useChordTrack(song: Song): SongCommand[] {
+  const index = song.tracks.findIndex(({ id }) => id === "chords");
+  const { instrumentId, volume } = song.tracks[index]!;
+  return [
+    { type: "removeTrack", trackId: "chords" },
+    { type: "addChordTrack", trackId: "chords", instrumentId: instrumentId! },
+    { type: "moveTrack", trackId: "chords", toIndex: index },
+    { type: "setMix", trackId: "chords", volume },
+    ...Array.from({ length: song.bars }, (_, bar): SongCommand => {
+      const { pitch, type, hits } = CHORDS[bar % CHORDS.length]!;
+      const rhythm = hits.map(([start, length]) => ({
+        start: start * TICKS_PER_BEAT,
+        length: length * TICKS_PER_BEAT,
+        velocity: 0.8,
+      }));
+      return { type: "setChord", trackId: "chords", bar, chord: { pitch, type, rhythm } };
+    }),
+    { type: "setOverlays", trackId: "melody", overlayIds: ["chords"] },
+  ];
+}
+
+/** The example song of the book in its scale, with a chord track. */
+const example = run(createBookExample(), [
   { type: "setTitle", title: "Night walk" },
   ...setReaderScale(createBookExample(), { root: 9, type: "minor" }, newId),
 ]);
+const loop = run(example, useChordTrack(example));
 
-/** Find the notes of some tracks from bar 5 on. */
-function notesOfSecondHalf(trackIds: readonly string[]): string[] {
+/** Make the commands that clear some tracks and the chords from bar 5 on. */
+function clearSecondHalf(trackIds: readonly string[]): SongCommand[] {
   const half = 4 * barTicks(loop);
-  return loop.tracks
+  const noteIds = loop.tracks
     .filter(({ id }) => trackIds.includes(id))
     .flatMap(({ notes }) => notes.filter(({ start }) => start >= half).map(({ id }) => id));
+  return [
+    { type: "removeNotes", noteIds },
+    ...[4, 5, 6, 7].map((bar): SongCommand => ({ type: "setChord", trackId: "chords", bar, chord: null })),
+  ];
 }
 
 /** The same song, with an accompaniment that is a section with two linked copies. */
 function linkedSong(): Song {
   const trackIds = ["drums", "chords", "bass"];
   return run(loop, [
-    { type: "removeNotes", noteIds: notesOfSecondHalf(trackIds) },
+    ...clearSecondHalf(trackIds),
     { type: "createSection", sectionId: "a", placementId: "a-1", trackIds, bar: 0, bars: 4 },
     { type: "placeSection", sectionId: "a", placementId: "a-2", bar: 4 },
   ]);
@@ -55,7 +90,7 @@ function pieceSong(): Song {
 /** Only the first half of the song, so that its notes are large. */
 function halfSong(): Song {
   return run(loop, [
-    { type: "removeNotes", noteIds: notesOfSecondHalf(loop.tracks.map(({ id }) => id)) },
+    ...clearSecondHalf(loop.tracks.map(({ id }) => id)),
     { type: "setBars", bars: 4 },
   ]);
 }
@@ -84,6 +119,13 @@ const PICTURES: readonly Picture[] = [
     size: { width: 760, height: 660 },
     prepare: openRow("melody"),
     part: { first: row("melody") },
+  },
+  {
+    name: "chords",
+    song: halfSong(),
+    size: { width: 760, height: 660 },
+    prepare: openRow("chords"),
+    part: { first: row("chords") },
   },
   { name: "drums", song: halfSong(), size: { width: 760, height: 660 }, part: { first: row("drums") } },
   {

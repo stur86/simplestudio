@@ -169,6 +169,27 @@
 .ss-track-row.is-open {
   flex: 1 0 240px;
 }
+.ss-track-row.is-moved {
+  opacity: 0.45;
+}
+/* The line where a dragged track would go. It is above all that the row has. */
+.ss-track-row.is-before,
+.ss-track-row.is-after {
+  position: relative;
+}
+.ss-track-row.is-before::after,
+.ss-track-row.is-after::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.ss-track-row.is-after::after {
+  inset: auto 0 0;
+}
 .ss-track-row-music {
   position: relative;
   display: flex;
@@ -248,6 +269,21 @@
 .ss-track-controls-toggle:hover {
   color: var(--text);
 }
+.ss-track-controls-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  color: var(--dim);
+  cursor: grab;
+  touch-action: none;
+}
+.ss-track-controls-grip svg {
+  fill: currentColor;
+}
+.ss-track-controls-grip:hover {
+  color: var(--text);
+}
 .ss-track-controls-arrow {
   width: 12px;
   height: 12px;
@@ -296,6 +332,11 @@
   grid-template-columns: 48px minmax(0, 1fr);
   gap: 2px;
 }
+.ss-chord-controls {
+  display: grid;
+  flex: none;
+  gap: 4px;
+}
 .ss-drum-controls {
   display: grid;
   align-content: start;
@@ -312,6 +353,7 @@
 }
 .ss-scale-controls-root,
 .ss-scale-controls-type,
+.ss-chord-controls-mode,
 .ss-drum-controls-instrument,
 .ss-drum-controls-note,
 .ss-drum-controls-add {
@@ -503,15 +545,272 @@
   white-space: nowrap;
 }
 
+/* The marks are above the rows of the scale and below the notes. */
+.ss-roll-surface {
+  isolation: isolate;
+}
+.ss-chord-marks {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+.ss-chord-mark {
+  position: absolute;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  width: var(--ss-w);
+  height: var(--ss-h);
+  border-block: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+/* ---- Chords ------------------------------------------------------------ */
+.ss-chord-names {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(var(--ss-bars), minmax(0, 1fr));
+  height: 17px;
+  margin-left: var(--keys-width);
+  background: var(--sunken);
+  font-size: var(--small);
+  line-height: 17px;
+}
+.ss-chord-name {
+  grid-row: 1;
+  grid-column: var(--ss-column);
+  overflow: hidden;
+  padding-left: 4px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-chord-name.is-marked,
+.ss-chord-cell.is-marked {
+  background: repeating-linear-gradient(45deg, var(--bad) 0 3px, transparent 3px 6px);
+}
+.ss-chord-editor {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.ss-chord-lane {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(var(--ss-bars), minmax(0, 1fr));
+  height: calc(var(--target) + 10px);
+  margin-left: var(--keys-width);
+}
+.ss-chord-cell {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 2px;
+  border: 0;
+  border-left: 1px solid var(--bar-line);
+  background: none;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-chord-cell.is-empty {
+  color: var(--dim);
+  font-weight: 400;
+}
+.ss-chord-cell:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.ss-chord-cell[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ss-chord-cell:focus-visible {
+  outline-offset: -2px;
+}
+.ss-chord-choice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(var(--target) + 10px);
+  padding: 4px 6px;
+  border-block: 1px solid var(--line);
+  margin-left: var(--keys-width);
+  color: var(--dim);
+}
+.ss-chord-choice .ss-select-input {
+  min-width: 0;
+  color: var(--text);
+}
+.ss-chord-choice-bar {
+  min-width: 48px;
+  white-space: nowrap;
+}
+.ss-chord-editor-notes {
+  flex: 1 0 48px;
+  margin-left: var(--keys-width);
+}
+.ss-beat-line {
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+.ss-beat-line-gap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--ss-x);
+  width: var(--ss-w);
+  /* The focus line of the roll must show through. */
+  background: color-mix(in srgb, var(--dim) 22%, transparent);
+  pointer-events: none;
+}
+.ss-beat-line .ss-roll {
+  overflow: hidden;
+}
+.ss-roll-line-name {
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  font-size: var(--small);
+}
+
+/* ---- The list of chords with a note, and its drag --------------------- */
+.ss-chord-finder {
+  position: fixed;
+  z-index: 40;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  width: min(320px, 100vw);
+  max-height: min(420px, 100vh);
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px #0005;
+}
+.ss-chord-finder:focus {
+  outline: none;
+}
+.ss-chord-finder.is-dragging {
+  opacity: 0.12;
+  pointer-events: none;
+}
+.ss-chord-finder p {
+  margin: 0 0 4px;
+}
+.ss-chord-finder h3,
+.ss-chord-finder summary {
+  margin: 8px 0 4px;
+  color: var(--dim);
+  font-size: var(--small);
+  font-weight: 600;
+}
+.ss-chord-finder summary {
+  cursor: pointer;
+}
+.ss-chord-finder .ss-chord-finder-help {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: var(--small);
+}
+.ss-chord-finder-chords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ss-chord-finder-chord {
+  min-height: var(--target);
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ss-chord-finder-chord:hover {
+  border-color: var(--accent);
+}
+.ss-chord-finder-chord small {
+  color: var(--dim);
+  font-size: var(--small);
+}
+.ss-chord-drag {
+  position: fixed;
+  z-index: 45;
+  top: calc(var(--ss-y) - 30px);
+  left: calc(var(--ss-x) + 8px);
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: var(--action);
+  color: #fff;
+  font-weight: 600;
+  pointer-events: none;
+}
+.ss-chord-drag.is-refused {
+  opacity: 0.55;
+}
+/* It takes the place of the button that adds a track, so that the rows do not move. */
+.ss-new-chord-track {
+  display: grid;
+  flex: none;
+  grid-template-columns: calc(var(--controls-width) + var(--keys-width)) minmax(0, 1fr);
+  height: calc(var(--target) + 10px);
+  /* The same free place for a scrollbar as the rows, so that the bars are in line with theirs. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ss-new-chord-track-name {
+  align-self: center;
+  padding-left: 8px;
+  font-weight: 600;
+}
+.ss-new-chord-track-bars {
+  --lane-height: 0px;
+  position: relative;
+  overflow: hidden;
+}
+.ss-found-row {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  top: var(--ss-y);
+  height: var(--ss-row-height);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  pointer-events: none;
+}
+.ss-preview-notes {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+.ss-preview-notes .ss-note {
+  outline: 2px dashed var(--accent);
+  opacity: 0.6;
+}
+
 /* ---- Strip and roll --------------------------------------------------- */
 .ss-track-row-strip {
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
   min-height: 0;
   margin-left: var(--keys-width);
   cursor: pointer;
 }
+.ss-track-row-strip .ss-chord-names {
+  margin-left: 0;
+}
 .ss-track-strip {
   position: relative;
+  flex: 1 1 0;
   overflow: hidden;
   height: 100%;
   background-image: linear-gradient(to right, var(--bar-line) 1px, transparent 1px);
@@ -634,6 +933,10 @@
 .ss-roll.is-select .ss-roll-surface {
   cursor: crosshair;
 }
+.ss-roll.is-chords .ss-roll-surface,
+.ss-roll.is-chords .ss-note:not(.is-ghost) {
+  cursor: help;
+}
 .ss-roll.is-read-only .ss-roll-surface {
   touch-action: pan-y;
 }
@@ -733,6 +1036,11 @@
   .ss-song-tab-ruler {
     padding-left: var(--keys-width);
   }
+  .ss-new-chord-track {
+    grid-template-columns: var(--keys-width) minmax(0, 1fr);
+    overflow-wrap: anywhere;
+    line-height: 1.1;
+  }
   .ss-track-row {
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
@@ -751,6 +1059,7 @@
     flex: 1 1 25%;
     min-width: 0;
   }
+  .ss-chord-controls,
   .ss-scale-controls {
     order: 1;
     flex: 1 0 100%;

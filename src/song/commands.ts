@@ -8,10 +8,12 @@ import type { Instrument } from "../instruments/model.ts";
 import { invalidData } from "./checks.ts";
 import { addInstrument, removeInstrument, updateInstrument } from "./instrumentCommands.ts";
 import { addDrumRow, removeDrumRow, setDrumRow } from "./drumCommands.ts";
-import type { BeatsPerBar, DrumRow, Song, TrackScale } from "./model.ts";
+import { convertChordTrack, setChord, setChordMode, setRhythm } from "./chordCommands.ts";
+import type { BeatsPerBar, BarChord, ChordHit, ChordMode, DrumRow, Song, TrackScale } from "./model.ts";
 import { addNotes, removeNotes, updateNotes } from "./noteCommands.ts";
 import {
   createSection,
+  duplicateTrack,
   makeIndependent,
   movePlacement,
   placeSection,
@@ -21,11 +23,13 @@ import {
 } from "./sectionCommands.ts";
 import { setBars, setBeatsPerBar, setTempo, setTitle } from "./songCommands.ts";
 import {
+  addChordTrack,
   addDrumTrack,
   addTrack,
   moveTrack,
   removeTrack,
   setMix,
+  setOverlays,
   setScale,
   renameTrack,
   setTrackInstrument,
@@ -78,6 +82,23 @@ export type SongCommand =
   /** Only for an instrument that no track uses. */
   | { type: "removeInstrument"; instrumentId: string }
   | { type: "addTrack"; trackId: string; instrumentId: string }
+  /** A track that plays chords. */
+  | { type: "addChordTrack"; trackId: string; instrumentId: string }
+  /**
+   * The chord of one bar; null for none. Without a rhythm it keeps that of the present chord, and
+   * a new chord gets one long hit.
+   */
+  | {
+      type: "setChord";
+      trackId: string;
+      bar: number;
+      chord: (Omit<BarChord, "bar" | "rhythm"> & Partial<Pick<BarChord, "rhythm">>) | null;
+    }
+  /** The hits of one bar, which must have a chord. A hit ends where the next one starts. */
+  | { type: "setRhythm"; trackId: string; bar: number; rhythm: ChordHit[] }
+  | { type: "setChordMode"; trackId: string; mode: ChordMode }
+  /** Turns a chord track into a usual track with the same notes. No command does the opposite. */
+  | { type: "convertChordTrack"; trackId: string }
   /** The rows go from the lowest one up. */
   | { type: "addDrumTrack"; trackId: string; rows: DrumRow[] }
   /** Adds a row at the top. */
@@ -87,6 +108,10 @@ export type SongCommand =
   /** Also removes the notes of the row. */
   | { type: "removeDrumRow"; trackId: string; row: number }
   | { type: "removeTrack"; trackId: string }
+  /** Adds a copy below a track, with its own sections. */
+  | { type: "duplicateTrack"; trackId: string; newTrackId: string }
+  /** The tracks that the roll of a note track shows behind its notes. */
+  | { type: "setOverlays"; trackId: string; overlayIds: string[] }
   /** `toIndex` is the index after the move. */
   | { type: "moveTrack"; trackId: string; toIndex: number }
   /** An empty name removes the name. */
@@ -166,6 +191,16 @@ export function applyCommand(song: Song, command: SongCommand): Song {
       return removeInstrument(song, command.instrumentId);
     case "addTrack":
       return addTrack(song, command.trackId, command.instrumentId);
+    case "addChordTrack":
+      return addChordTrack(song, command.trackId, command.instrumentId);
+    case "setChord":
+      return setChord(song, command.trackId, command.bar, command.chord);
+    case "setRhythm":
+      return setRhythm(song, command.trackId, command.bar, command.rhythm);
+    case "setChordMode":
+      return setChordMode(song, command.trackId, command.mode);
+    case "convertChordTrack":
+      return convertChordTrack(song, command.trackId);
     case "addDrumTrack":
       return addDrumTrack(song, command.trackId, command.rows);
     case "addDrumRow":
@@ -176,6 +211,10 @@ export function applyCommand(song: Song, command: SongCommand): Song {
       return removeDrumRow(song, command.trackId, command.row);
     case "removeTrack":
       return removeTrack(song, command.trackId);
+    case "duplicateTrack":
+      return duplicateTrack(song, command.trackId, command.newTrackId);
+    case "setOverlays":
+      return setOverlays(song, command.trackId, command.overlayIds);
     case "moveTrack":
       return moveTrack(song, command.trackId, command.toIndex);
     case "renameTrack":

@@ -46,3 +46,25 @@ export function rowsWithSounds(
   });
   return { rows, commands };
 }
+
+/** The sound for the first chord track of a song without instruments. */
+const CHORD_SOUND = "electric-piano";
+
+/**
+ * Make the commands that add a chord track. It uses the instrument of a note track, or else a
+ * new one.
+ *
+ * @returns Also a pitch that suits the instrument.
+ */
+export function chordTrackCommands(
+  song: Song,
+  trackId: string,
+  newId: () => string,
+): { commands: SongCommand[]; examplePitch: number } {
+  const usedId = song.tracks.find(({ instrumentId }) => instrumentId !== undefined)?.instrumentId;
+  const used = song.instruments.find(({ id }) => id === usedId);
+  const instrument = used ?? newInstrument(song, newId(), CHORD_SOUND);
+  const commands: SongCommand[] = used ? [] : [{ type: "addInstrument", instrument }];
+  commands.push({ type: "addChordTrack", trackId, instrumentId: instrument.id });
+  return { commands, examplePitch: getPreset(instrument.presetId).auditionPitch };
+}

@@ -32,6 +32,7 @@ function realMenus(): ActionMenu[] {
     importInstruments: nothing,
     newInstrument: nothing,
     addTrack: nothing,
+    showOverlays: nothing,
     renameSection: nothing,
     showHelp: nothing,
     showAgentHelp: nothing,

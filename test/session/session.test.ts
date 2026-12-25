@@ -110,7 +110,6 @@ const FIRST_STATE: SessionState = {
   grid: "1/8",
   chord: "single",
   range: { from: 0, to: 8 },
-  showOthers: false,
   isTrackOpen: true,
   follow: true,
   trackId: "lead",
@@ -209,7 +208,6 @@ describe("setters", () => {
     ["setTool", (s) => s.setTool("select"), { tool: "select" }],
     ["setGrid", (s) => s.setGrid("1/8T"), { grid: "1/8T" }],
     ["setFollow", (s) => s.setFollow(false), { follow: false }],
-    ["setShowOthers", (s) => s.setShowOthers(true), { showOthers: true }],
     ["setRange", (s) => s.setRange({ from: 3, to: 5 }), { range: { from: 3, to: 5 } }],
     ["selectTrack", (s) => s.selectTrack("bass"), { trackId: "bass" }],
     ["selectInstrument", (s) => s.selectInstrument("spare"), { instrumentId: "spare" }],
@@ -820,7 +818,6 @@ describe("replaceSong", () => {
     session.setTab("instruments");
     session.setTool("select");
     session.setGrid("1/4");
-    session.setShowOthers(true);
     session.selectTrack("bass");
     session.selectInstrument("spare");
     session.selectPlacement("p2");

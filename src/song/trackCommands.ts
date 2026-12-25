@@ -11,7 +11,7 @@ import {
   invalidData,
 } from "./checks.ts";
 import { SONG_LIMITS } from "./model.ts";
-import type { DrumRow, MelodyTrack, Section, Song, Track, TrackScale } from "./model.ts";
+import type { ChordTrack, DrumRow, MelodyTrack, Section, Song, Track, TrackScale } from "./model.ts";
 import { checkedRow, checkRowCount } from "./drumCommands.ts";
 import { mapShared } from "./noteLists.ts";
 
@@ -34,6 +34,18 @@ export function addDrumTrack(song: Song, trackId: string, rows: readonly DrumRow
   });
 }
 
+/** Add a chord track without chords at the end. */
+export function addChordTrack(song: Song, trackId: string, instrumentId: string): Song {
+  findById(song.instruments, instrumentId, "instrument");
+  const track: ChordTrack = {
+    ...emptyTrack(trackId),
+    instrumentId,
+    chords: [],
+    mode: "together",
+  };
+  return withNewTrack(song, track);
+}
+
 /** Remove a track with all its notes, and the sections that used only this track. */
 export function removeTrack(song: Song, trackId: string): Song {
   findById(song.tracks, trackId, "track");
@@ -43,7 +55,7 @@ export function removeTrack(song: Song, trackId: string): Song {
   const sectionIds = new Set(sections.map(({ id }) => id));
   return {
     ...song,
-    tracks: song.tracks.filter(({ id }) => id !== trackId),
+    tracks: song.tracks.filter(({ id }) => id !== trackId).map((track) => withoutOverlay(track, trackId)),
     sections,
     placements: song.placements.filter(({ sectionId }) => sectionIds.has(sectionId)),
   };
@@ -66,6 +78,32 @@ export function renameTrack(song: Song, trackId: string, name: string): Song {
   return replaceTrack(song, name === "" ? plain : { ...plain, name });
 }
 
+/** Choose the tracks that the roll of a track shows behind its notes. */
+export function setOverlays(song: Song, trackId: string, overlayIds: readonly string[]): Song {
+  const track = findById(song.tracks, trackId, "track");
+  checkOverlays(song, track, overlayIds);
+  if (track.rows || track.chords) return song;
+  const { overlays: _old, ...plain } = track;
+  // In song order, so that the same choice always gives the same data.
+  const overlays = song.tracks.map(({ id }) => id).filter((id) => overlayIds.includes(id));
+  return replaceTrack(song, overlays.length > 0 ? { ...plain, overlays } : plain);
+}
+
+/** Make sure that a track can show other tracks behind its notes. */
+export function checkOverlays(song: Song, track: Track, overlayIds: readonly string[]): void {
+  if (overlayIds.length === 0) return;
+  if (track.rows || track.chords) throw invalidData("Only a note track can show other tracks.");
+  if (new Set(overlayIds).size < overlayIds.length) {
+    throw invalidData("A track can show each other track only once.");
+  }
+  for (const id of overlayIds) {
+    if (id === track.id) throw invalidData("A track cannot show itself behind its notes.");
+    if (findById(song.tracks, id, "track").rows) {
+      throw invalidData("A drum track has no pitches, so no other track can show it.");
+    }
+  }
+}
+
 /** Let a track use another instrument of the song. */
 export function setTrackInstrument(song: Song, trackId: string, instrumentId: string): Song {
   const track = findById(song.tracks, trackId, "track");
@@ -78,6 +116,7 @@ export function setTrackInstrument(song: Song, trackId: string, instrumentId: st
 export function setScale(song: Song, trackId: string, scale: TrackScale | null): Song {
   const track = findById(song.tracks, trackId, "track");
   if (track.rows) throw invalidData("A drum track has no scale.");
+  if (track.chords) throw invalidData("A chord track has no scale.");
   const { scale: _old, ...plain } = track;
   return replaceTrack(song, scale ? { ...plain, scale: checkedScale(scale) } : plain);
 }
@@ -112,6 +151,14 @@ function withNewTrack(song: Song, track: Track): Song {
 /** Put a changed track in the place of the track with the same id. */
 function replaceTrack(song: Song, changed: Track): Song {
   return { ...song, tracks: song.tracks.map((track) => (track.id === changed.id ? changed : track)) };
+}
+
+/** Remove a track from those that another one shows behind its notes. */
+function withoutOverlay(track: Track, removedId: string): Track {
+  if (!track.overlays?.includes(removedId)) return track;
+  const { overlays, ...plain } = track;
+  const others = overlays.filter((id) => id !== removedId);
+  return others.length > 0 ? { ...plain, overlays: others } : plain;
 }
 
 /** Remove the part of a track from a section, if it has one. */

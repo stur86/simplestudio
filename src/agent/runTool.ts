@@ -6,6 +6,7 @@ import type { Session } from "../session/session.ts";
 import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import type { RenderAudio } from "../studio/ExportDialog.tsx";
+import { addChordTrack, changeChords, turnIntoNoteTrack } from "./chordEdits.ts";
 import { describeNotes, describeSong, describeSounds } from "./describe.ts";
 import type { Edit } from "./edit.ts";
 import { findTrack } from "./ids.ts";
@@ -34,6 +35,7 @@ import {
   addTrack,
   changeDrum,
   changeTrack,
+  duplicateTrack,
   removeDrum,
   removeTrack,
 } from "./trackEdits.ts";
@@ -64,8 +66,12 @@ const EDITS = {
   change_instrument: changeInstrument,
   remove_instrument: removeInstrument,
   add_track: addTrack,
+  add_chord_track: addChordTrack,
+  change_chords: changeChords,
+  turn_into_note_track: turnIntoNoteTrack,
   add_drum_track: addDrumTrack,
   change_track: changeTrack,
+  duplicate_track: duplicateTrack,
   remove_track: removeTrack,
   add_drum: addDrum,
   change_drum: changeDrum,

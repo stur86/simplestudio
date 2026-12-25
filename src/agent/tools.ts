@@ -8,6 +8,7 @@ import type { ArpeggioName, NumericControl } from "../instruments/model.ts";
 import { CATEGORIES } from "../instruments/catalogue.ts";
 import { CHORD_GROUPS } from "../music/chords.ts";
 import { SCALE_GROUPS } from "../music/scales.ts";
+import { CHORD_MODES } from "../song/chordCommands.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 
 /** What an agent must know before it uses the tools. */
@@ -23,6 +24,9 @@ half a beat after beat 2. Lengths are in beats (quarter notes). The smallest ste
 
 Pitch: a name such as "C4", "F#3" or "Bb2", or a MIDI number (C4 is 60). A drum track has rows \
 in place of pitches, counted from 1 at the bottom.
+
+A chord track has one chord for each bar, and each chord has its own rhythm. Its notes come \
+from these, so the tools for notes cannot change them.
 
 A section is a group of bars that repeats. All its copies are linked: a change of a note in one \
 copy changes all copies.
@@ -60,6 +64,46 @@ const scale = z
     type: z.enum(SCALE_GROUPS.flatMap(({ scales }) => scales.map(({ id }) => id))),
   })
   .describe("Scale to highlight for the user. It does not change the sound");
+
+const chordType = z.enum(CHORD_GROUPS.flatMap(({ chords }) => chords.map(({ id }) => id)));
+
+const rhythm = z.array(
+  z.strictObject({
+    beat,
+    length: length.optional().describe("Length in beats. Default: until the next hit"),
+    velocity: velocity.optional().describe("Loudness, 0 to 1. Default 0.8"),
+  }),
+);
+
+const chords = z
+  .array(
+    z.strictObject({
+      bar,
+      root: pitch
+        .nullable()
+        .optional()
+        .describe('Lowest note, with its octave: "A3". Null removes the chord. Default: as now'),
+      type: chordType.optional().describe('Default: "major" with a root, or else as now'),
+      rhythm: rhythm
+        .optional()
+        .describe("All hits of this bar. Default: as now; a new chord has one long hit"),
+    }),
+  )
+  .min(1)
+  .describe("One chord for each bar. Other bars stay as they are");
+
+const chordPlay = {
+  rhythm: rhythm
+    .optional()
+    .describe(
+      "One rhythm for all bars in `chords` that have none there. Without `chords`, for all chords " +
+        "of the track",
+    ),
+  mode: z
+    .enum(CHORD_MODES)
+    .optional()
+    .describe("Each hit plays all notes together, or the next note of the chord: up or down"),
+};
 
 /** Texts for the controls, with their units. */
 const CONTROL_TEXTS: Record<NumericControl, string> = {
@@ -184,6 +228,31 @@ export const TOOLS = {
       scale: scale.optional(),
     }),
   },
+  add_chord_track: {
+    description:
+      "Add a chord track below the others: it plays one chord for each bar. " +
+      "Give an instrument of the song, or a sound to make a new instrument.",
+    input: z.strictObject({
+      instrument: instrument.optional(),
+      sound: sound.optional(),
+      name: trackLabel.optional(),
+      volume: volume.optional().describe("Default 0.8"),
+      chords: chords.optional(),
+      ...chordPlay,
+    }),
+  },
+  change_chords: {
+    description:
+      "Change the chords of some bars of a chord track, their rhythm, or how the track plays them. " +
+      "A chord in a section changes in all copies.",
+    input: z.strictObject({ track, chords: chords.optional(), ...chordPlay }),
+  },
+  turn_into_note_track: {
+    description:
+      "Turn a chord track into a usual track with the same notes, to change them one by one. " +
+      "Only undo makes it a chord track again.",
+    input: z.strictObject({ track }),
+  },
   add_drum_track: {
     description:
       "Add a drum track: one row for each drum. Without `drums` it has a kick, a snare, a " +
@@ -200,7 +269,7 @@ export const TOOLS = {
     }),
   },
   change_track: {
-    description: "Change the name, instrument, mix, scale or place of a track.",
+    description: "Change the name, instrument, mix, scale, overlays or place of a track.",
     input: z.strictObject({
       track,
       name: trackLabel.optional().describe("New name; empty to use the name of the instrument"),
@@ -209,8 +278,19 @@ export const TOOLS = {
       muted: z.boolean().optional(),
       solo: z.boolean().optional(),
       scale: scale.nullable().optional().describe("Scale to highlight; null for none"),
+      overlays: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "Ids of the note and chord tracks to show the user behind the notes of this note track. " +
+            "They replace the present ones",
+        ),
       position: z.number().int().min(1).optional().describe("New place, from 1 at the top"),
     }),
+  },
+  duplicate_track: {
+    description: "Add a copy of a track below it. The copy has its own notes and sections.",
+    input: z.strictObject({ track }),
   },
   remove_track: {
     description: "Remove a track with all its notes.",
@@ -242,8 +322,7 @@ export const TOOLS = {
             length: length.optional().describe("Length in beats. Default 1"),
             pitch: pitch.optional().describe("Necessary, except on a drum track"),
             row: row.optional().describe("Only on a drum track: the row, from 1 at the bottom"),
-            chord: z
-              .enum(CHORD_GROUPS.flatMap(({ chords }) => chords.map(({ id }) => id)))
+            chord: chordType
               .optional()
               .describe("Add this chord, with `pitch` as its root"),
             velocity: velocity.optional().describe("Loudness, 0 to 1. Default 0.8"),

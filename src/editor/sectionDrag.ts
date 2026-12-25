@@ -5,7 +5,7 @@ import { findById } from "../song/checks.ts";
 import type { SongCommand } from "../song/commands.ts";
 import type { Song } from "../song/model.ts";
 import { barTicks, checkPlacement, placementAt } from "../song/query.ts";
-import type { FlatNote } from "../song/query.ts";
+import type { FlatChord, FlatNote } from "../song/query.ts";
 
 /**
  * What a drag does: "create" makes a new section, "link" places a linked copy, and
@@ -30,6 +30,8 @@ export interface SectionDrop {
   problem: "overlap" | "outside-song" | null;
   /** Free notes that the drop would replace. Empty if there is a problem. */
   covered: FlatNote[];
+  /** Free chords that the drop would replace. Empty if there is a problem. */
+  coveredChords: FlatChord[];
 }
 
 /** One bar of one track. */
@@ -72,6 +74,7 @@ export function createDrop(song: Song, from: LanePoint, to: LanePoint): SectionD
     problem: hasPlacementIn(song, trackIds, bar, bars) ? "overlap" : null,
     // The notes go into the new section, so it replaces none.
     covered: [],
+    coveredChords: [],
   };
 }
 
@@ -181,7 +184,7 @@ function copyCommands(
   return { commands, placementId };
 }
 
-/** Permit a command to remove notes only if the drop showed that it covers some. */
-function replaceOption({ covered }: SectionDrop): { replace?: true } {
-  return covered.length > 0 ? { replace: true } : {};
+/** Permit a command to remove notes and chords only if the drop showed that it covers some. */
+function replaceOption({ covered, coveredChords }: SectionDrop): { replace?: true } {
+  return covered.length + coveredChords.length > 0 ? { replace: true } : {};
 }

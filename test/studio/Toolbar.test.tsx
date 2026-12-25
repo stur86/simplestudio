@@ -1,5 +1,5 @@
 // Tests of the toolbar with a real session: each control's effect, shown state and disabled cases.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createFakeEngine } from "../../src/engine/fake.ts";
 import { createPlayer } from "../../src/player/player.ts";
@@ -31,10 +31,12 @@ function openSession(song: Song): Session {
   return session;
 }
 
+const onOverlays = mock(() => {});
+
 /** Show the toolbar for a song. */
 function setUp(song: Song = songWith()): Session {
   const session = openSession(song);
-  render(<Toolbar session={session} />);
+  render(<Toolbar session={session} onOverlays={onOverlays} />);
   return session;
 }
 
@@ -92,6 +94,7 @@ test("is a toolbar with the name Tools and has its controls in order", () => {
     button("Follow"),
     button("Draw"),
     button("Select"),
+    button("Chords"),
     select("Chord"),
     select("Grid"),
     button("Undo"),
@@ -99,7 +102,7 @@ test("is a toolbar with the name Tools and has its controls in order", () => {
     button("Zoom in"),
     button("Zoom out"),
     button("Full view"),
-    button("Other tracks"),
+    button("Overlays..."),
     field("Tempo"),
     field("Bars"),
     select("Beats"),
@@ -197,21 +200,18 @@ describe("view", () => {
     expect(session.getState().follow).toBe(true);
   });
 
-  test("Other tracks shows and hides the other tracks", () => {
-    const session = setUp();
-    expect(button("Other tracks").getAttribute("aria-pressed")).toBe("false");
-    press("Other tracks");
-    expect(session.getState().showOthers).toBe(true);
-    expect(isPressed("Other tracks")).toBe(true);
-    press("Other tracks");
-    expect(session.getState().showOthers).toBe(false);
+  test("Overlays opens the choice of the overlays", () => {
+    setUp();
+    onOverlays.mockClear();
+    press("Overlays...");
+    expect(onOverlays).toHaveBeenCalledTimes(1);
   });
 
-  test("the zoom buttons and Other tracks are disabled on the Instruments tab", () => {
+  test("the zoom buttons and Overlays are disabled on the Instruments tab", () => {
     const session = setUp();
-    expect(button("Other tracks").disabled).toBe(false);
+    expect(button("Overlays...").disabled).toBe(false);
     act(() => session.setTab("instruments"));
-    expect([...zoomDisabled(), button("Other tracks").disabled]).toEqual([true, true, true, true]);
+    expect([...zoomDisabled(), button("Overlays...").disabled]).toEqual([true, true, true, true]);
   });
 });
 

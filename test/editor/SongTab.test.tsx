@@ -101,6 +101,7 @@ function setUp(song: Song = makeSong()) {
     importInstruments: mock(() => {}),
     newInstrument: mock((_target: Parameters<ActionHost["newInstrument"]>[0]) => {}),
     addTrack: mock((_position?: { x: number; y: number }) => {}),
+    showOverlays: mock(() => {}),
     renameSection: mock(() => {}),
     showHelp: mock(() => {}),
     showAgentHelp: mock(() => {}),
@@ -501,10 +502,10 @@ describe("roll", () => {
     expect(roll().style.getPropertyValue("--ss-row-height")).toBe(height);
   });
 
-  test("shows the other tracks as ghosts only if the session says so", () => {
+  test("shows the overlays of the track as ghosts", () => {
     const { session } = setUp();
     expect(document.querySelectorAll(".ss-ghost-notes")).toHaveLength(0);
-    act(() => session.setShowOthers(true));
+    act(() => void session.send({ type: "setOverlays", trackId: "lead", overlayIds: ["bass", "drums"] }));
     expect(roll().querySelectorAll(".ss-ghost-notes")).toHaveLength(2);
   });
 });
@@ -587,7 +588,14 @@ describe("menus", () => {
     const menu = screen.getByRole("menu", { name: "Track" });
     expect(menu.style.getPropertyValue("--ss-x")).toBe("50px");
     expect(menu.style.getPropertyValue("--ss-y")).toBe("130px");
-    expect(menuLabels(menu)).toEqual(["Add track...", "Move up", "Move down", "Delete track"]);
+    expect(menuLabels(menu)).toEqual([
+      "Add track...",
+      "Move up",
+      "Move down",
+      "Duplicate track",
+      "Turn into note track",
+      "Delete track",
+    ]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Move up" }));
     expect(session.getSong().tracks.map(({ id }) => id)).toEqual(["bass", "lead", "drums"]);
     expect(screen.queryByRole("menu")).toBeNull();

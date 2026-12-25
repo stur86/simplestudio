@@ -25,6 +25,7 @@ const DROP: SectionDrop = {
   placementId: null,
   problem: null,
   covered: [],
+  coveredChords: [],
 };
 
 afterEach(cleanup);

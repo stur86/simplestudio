@@ -6,7 +6,7 @@ import { groupPresets } from "../instruments/search.ts";
 import { NOTE_NAMES, noteName } from "../music/notes.ts";
 import type { SessionState } from "../session/session.ts";
 import type { Song, Track } from "../song/model.ts";
-import { flattenSong, instrumentOf, songTicks } from "../song/query.ts";
+import { chordsOfTrack, flattenSong, instrumentOf, songTicks } from "../song/query.ts";
 import type { FlatNote } from "../song/query.ts";
 import { TICKS_PER_BEAT } from "../song/model.ts";
 import { findTrack, noteRefId, shortId } from "./ids.ts";
@@ -83,12 +83,31 @@ function describeTrack(song: Song, track: Track): object {
     });
     return { ...common, notes: noteCount, drum_rows: rows };
   }
-  const { scale } = track;
+  if (track.chords) {
+    return {
+      ...common,
+      notes: noteCount,
+      instrument: shortId(track.instrumentId),
+      chords: chordsOfTrack(song, id).map(({ bar, pitch, type, rhythm }) => ({
+        bar: bar + 1,
+        root: noteName(pitch),
+        type,
+        rhythm: rhythm.map(({ start, length, velocity }) => ({
+          beat: 1 + beatsOf(start),
+          length: beatsOf(length),
+          velocity,
+        })),
+      })),
+      mode: track.mode,
+    };
+  }
+  const { scale, overlays = [] } = track;
   return {
     ...common,
     notes: noteCount,
     instrument: shortId(track.instrumentId),
     scale: scale ? { root: NOTE_NAMES[scale.root], type: scale.type } : null,
+    ...(overlays.length > 0 && { overlays: overlays.map(shortId) }),
   };
 }
 
@@ -97,7 +116,8 @@ function describeNote(song: Song, track: Track, note: FlatNote): object {
   const { pitch, start, length, velocity, sectionId } = note;
   const section = song.sections.find(({ id }) => id === sectionId);
   return {
-    id: noteRefId(note),
+    // The notes of a chord track cannot change, so they have no id for the agent.
+    ...(!track.chords && { id: noteRefId(note) }),
     ...placeAt(song, start),
     length: beatsOf(length),
     ...(track.rows ? { row: pitch + 1 } : { pitch: noteName(pitch) }),

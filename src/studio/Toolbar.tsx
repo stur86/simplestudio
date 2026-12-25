@@ -17,6 +17,8 @@ const BEATS_CHOICES: readonly BeatsPerBar[] = [2, 3, 4];
 /** Properties of `Toolbar`. */
 export interface ToolbarProps {
   session: Session;
+  /** Open the choice of the tracks that show behind others. */
+  onOverlays: () => void;
 }
 
 /** Show the most used actions and the settings of the song. */
@@ -31,7 +33,7 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
       <ChordChoice {...parts} />
       <Choice label="Grid" options={GRID_IDS} value={state.grid} onChange={session.setGrid} />
       <HistoryButtons {...parts} />
-      <ViewButtons {...parts} />
+      <ViewButtons {...parts} onOverlays={props.onOverlays} />
       <SongSettings {...parts} />
     </div>
   );
@@ -76,11 +78,14 @@ function ToolButtons({ session, state }: PartProps): JSX.Element {
       <Toggle isOn={state.tool === "select"} onClick={() => session.setTool("select")}>
         Select
       </Toggle>
+      <Toggle isOn={state.tool === "chords"} onClick={() => session.setTool("chords")}>
+        Chords
+      </Toggle>
     </div>
   );
 }
 
-/** Show the chords that the Draw tool can add. A drum track has none. */
+/** Show the chords that the Draw tool can add. Only a note track can have them. */
 function ChordChoice({ session, song, state }: PartProps): JSX.Element {
   const track = song.tracks.find(({ id }) => id === state.trackId);
   return (
@@ -90,7 +95,7 @@ function ChordChoice({ session, song, state }: PartProps): JSX.Element {
         aria-label="Chord"
         title="What a click adds with the Draw tool. The clicked note is the root of the chord."
         value={state.chord}
-        disabled={track?.rows !== undefined}
+        disabled={track?.rows !== undefined || track?.chords !== undefined}
         onChange={(event) => session.setChord(event.currentTarget.value)}
       >
         <option value={SINGLE_NOTE.id}>{SINGLE_NOTE.name}</option>
@@ -123,8 +128,9 @@ function HistoryButtons({ session, state }: PartProps): JSX.Element {
 }
 
 /** Show the buttons that change what is visible on the Song tab. */
-function ViewButtons({ session, song, state }: PartProps): JSX.Element {
-  const { tab, range, showOthers } = state;
+function ViewButtons(props: PartProps & Pick<ToolbarProps, "onOverlays">): JSX.Element {
+  const { session, song, state, onOverlays } = props;
+  const { tab, range } = state;
   const { bars } = song;
   // As in the menus: the user must not change a view that another tab covers.
   const isHidden = tab !== "song";
@@ -157,13 +163,9 @@ function ViewButtons({ session, song, state }: PartProps): JSX.Element {
       >
         Full view
       </button>
-      <Toggle
-        isOn={showOthers}
-        disabled={isHidden}
-        onClick={() => session.setShowOthers(!showOthers)}
-      >
-        Other tracks
-      </Toggle>
+      <button type="button" className="ss-button" disabled={isHidden} onClick={onOverlays}>
+        Overlays...
+      </button>
     </div>
   );
 }
@@ -197,21 +199,18 @@ function SongSettings({ session, song }: PartProps): JSX.Element {
 /** Properties of `Toggle`. */
 interface ToggleProps {
   isOn: boolean;
-  /** Default false. */
-  disabled?: boolean;
   onClick: () => void;
   /** The name of the button. */
   children: ReactNode;
 }
 
 /** Show a button that is on or off. */
-function Toggle({ isOn, disabled = false, onClick, children }: ToggleProps): JSX.Element {
+function Toggle({ isOn, onClick, children }: ToggleProps): JSX.Element {
   return (
     <button
       type="button"
       className="ss-button"
       aria-pressed={isOn}
-      disabled={disabled}
       onClick={onClick}
     >
       {children}

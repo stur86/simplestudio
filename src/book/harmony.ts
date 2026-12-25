@@ -1,7 +1,7 @@
 // The scale of the reader's song, and the chords that fit in a scale. Pure functions only.
 
 import { CHORD_GROUPS, getChord } from "../music/chords.ts";
-import type { Chord } from "../music/chords.ts";
+import type { Chord, KeyChord } from "../music/chords.ts";
 import { NOTE_NAMES } from "../music/notes.ts";
 import { findScaleType } from "../music/scales.ts";
 import type { ScaleType } from "../music/scales.ts";
@@ -11,14 +11,10 @@ import { barTicks, flattenSong } from "../song/query.ts";
 import { findPart, startPart } from "./parts.ts";
 import type { PartId } from "./parts.ts";
 
-const OCTAVE = 12;
+export { chordName } from "../music/chords.ts";
+export type { KeyChord } from "../music/chords.ts";
 
-/** A chord on a root, without an octave. */
-export interface KeyChord {
-  /** Semitones above C, 0..11. */
-  readonly root: number;
-  readonly chord: Chord;
-}
+const OCTAVE = 12;
 
 /** The scale that the book recommends: A minor, which has only white keys. */
 export const FIRST_SCALE: TrackScale = { root: 9, type: "minor" };
@@ -72,19 +68,6 @@ export function chordsOfScale(scale: TrackScale): KeyChord[] {
     if (!chord) throw new Error(`The scale "${scale.type}" has no chord on its note ${degree + 1}.`);
     return { root: toStep(scale.root + step), chord };
   });
-}
-
-/** What follows the root in the short name of a chord. */
-const SUFFIXES: Readonly<Record<string, string>> = {
-  major: "",
-  minor: "m",
-  diminished: " dim",
-  augmented: " aug",
-};
-
-/** Name a chord in the short way, for example "Am" or "B dim". */
-export function chordName({ root, chord }: KeyChord): string {
-  return `${NOTE_NAMES[root]}${SUFFIXES[chord.id] ?? ` ${chord.name}`}`;
 }
 
 /** Give the notes of a chord, 0..11 above C, from the root up. */

@@ -73,6 +73,11 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     if (instrument) setDialog({ kind: "change-sound", instrument });
   }
 
+  /** Let the user choose which tracks show behind others. */
+  function showOverlays(): void {
+    setDialog({ kind: "overlays" });
+  }
+
   /** Let the user rename the section of the selected copy. */
   function renameSection(): void {
     const { placements, sections } = session.getSong();
@@ -87,6 +92,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     addTrack,
     newInstrument,
     renameSection,
+    showOverlays,
     exportAudio: () => setDialog({ kind: "export" }),
     showHelp: () => setDialog({ kind: "help" }),
     showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
@@ -108,7 +114,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
         </div>
         <TabButtons openTab={state.tab} onOpen={session.setTab} />
       </div>
-      {state.tab === "song" && <Toolbar session={session} />}
+      {state.tab === "song" && <Toolbar session={session} onOverlays={showOverlays} />}
       <div className="ss-studio-main">
         {state.tab === "song" ? (
           <SongTab

@@ -2,11 +2,13 @@
 
 import { checkFilledText, checkInteger, checkNewId, findById, invalidData } from "./checks.ts";
 import { SECTION_COLOR_COUNT, SONG_LIMITS, SongError } from "./model.ts";
-import type { Placement, Section, Song } from "./model.ts";
+import type { BarChord, Placement, Section, SectionPart, Song, Track } from "./model.ts";
 import { cutNote, locateNotes, withNotes, withoutNotes } from "./noteLists.ts";
 import type { LocatedNote } from "./noteLists.ts";
+import { sortChords } from "./chordCommands.ts";
 import { barTicks, checkPlacement } from "./query.ts";
-import type { FlatNote } from "./query.ts";
+import type { FlatChord, FlatNote, PlacementCheck } from "./query.ts";
+import { uniqueName } from "./instrumentNames.ts";
 
 /** What is necessary to make a section from a range of bars. */
 export interface SectionRange {
@@ -30,11 +32,11 @@ export function createSection(song: Song, range: SectionRange): Song {
 
   const parts = song.tracks
     .filter(({ id }) => range.trackIds.includes(id))
-    .map(({ id }) => ({ trackId: id, notes: [] }));
+    .map(emptyPart);
   const section: Section = { id: sectionId, name, color: defaultColor(song), bars, parts };
   const withSection = { ...song, sections: [...song.sections, section] };
 
-  const covered = findCoveredNotes(withSection, sectionId, bar);
+  const { covered, coveredChords } = checkPlace(withSection, sectionId, bar);
   const from = bar * barTicks(song);
   const sectionNotes = covered.map((flat) => ({
     trackId: flat.trackId,
@@ -42,7 +44,11 @@ export function createSection(song: Song, range: SectionRange): Song {
     note: cutNote({ ...songNote(flat), start: flat.start - from }, bars * barTicks(song)),
   }));
   const moved = withNotes(withoutNotes(withSection, noteIdsOf(covered)), sectionNotes);
-  return withPlacement(moved, { id: placementId, sectionId, bar });
+  const withChords = coveredChords.reduce(
+    (result, chord) => addChord(result, sectionId, chord.trackId, { ...plainChord(chord), bar: chord.bar - bar }),
+    withoutChords(moved, coveredChords),
+  );
+  return withPlacement(withChords, { id: placementId, sectionId, bar });
 }
 
 /** Give a section another name. */
@@ -94,7 +100,7 @@ export function makeIndependent(song: Song, placementId: string, sectionId: stri
     name: defaultName(song),
     color: defaultColor(song),
     bars: original.bars,
-    parts: original.parts.map(({ trackId }) => ({ trackId, notes: [] })),
+    parts: original.parts.map((part) => ({ ...part, notes: [] })),
   };
   const notes = notesOf(original).map(({ trackId, note }) => ({
     trackId,
@@ -125,7 +131,12 @@ export function removeBracket(song: Song, placementId: string): Song {
     },
   }));
   if (needsNewIds) checkNewNoteIds(song, notes);
-  return withNotes(removePlacement(song, placementId), notes);
+  const freed = withNotes(removePlacement(song, placementId), notes);
+  return section.parts.reduce(
+    (result, { trackId, chords = [] }) =>
+      addFreeChords(result, trackId, chords.map((chord) => ({ ...chord, bar: chord.bar + placement.bar }))),
+    freed,
+  );
 }
 
 /** Make sure that the tracks for a new section exist and are each named once. */
@@ -147,24 +158,25 @@ function checkNewNoteIds(song: Song, notes: LocatedNote[]): void {
   if (repeated) throw invalidData(`The song already has a note with the id "${repeated.note.id}".`);
 }
 
-/** List the free notes that a section would cover, or throw if it cannot be there. */
-function findCoveredNotes(
+/** Find what a section would cover, or throw if it cannot be there. */
+function checkPlace(
   song: Song,
   sectionId: string,
   bar: number,
   ignorePlacementId?: string,
-): FlatNote[] {
-  const { problem, covered } = checkPlacement(song, sectionId, bar, ignorePlacementId);
+): PlacementCheck {
+  const check = checkPlacement(song, sectionId, bar, ignorePlacementId);
+  const { problem } = check;
   if (problem === "outside-song") {
     throw new SongError(problem, "The section must be fully inside the song.");
   }
   if (problem === "overlap") {
     throw new SongError(problem, "There is already a section in these bars.");
   }
-  return covered;
+  return check;
 }
 
-/** Remove the free notes where a section will go, if `replace` permits it. */
+/** Remove the free notes and chords where a section will go, if `replace` permits it. */
 function clearPlace(
   song: Song,
   sectionId: string,
@@ -172,10 +184,107 @@ function clearPlace(
   replace: boolean,
   ignorePlacementId?: string,
 ): Song {
-  const covered = findCoveredNotes(song, sectionId, bar, ignorePlacementId);
-  if (covered.length === 0) return song;
-  if (!replace) throw new SongError("covers-notes", "There are already notes in these bars.");
-  return withoutNotes(song, noteIdsOf(covered));
+  const { covered, coveredChords } = checkPlace(song, sectionId, bar, ignorePlacementId);
+  if (covered.length + coveredChords.length === 0) return song;
+  if (!replace) throw new SongError("covers-notes", "There are already notes or chords in these bars.");
+  return withoutChords(withoutNotes(song, noteIdsOf(covered)), coveredChords);
+}
+
+/** Make the empty part of a new section for a track. */
+function emptyPart({ id, chords }: Track): SectionPart {
+  return { trackId: id, notes: [], ...(chords && { chords: [] }) };
+}
+
+/** Take the stored fields of a chord from its entry in a flat list. */
+function plainChord({ bar, pitch, type, rhythm }: FlatChord): BarChord {
+  return { bar, pitch, type, rhythm };
+}
+
+/** Remove free chords. */
+function withoutChords(song: Song, removed: readonly FlatChord[]): Song {
+  if (removed.length === 0) return song;
+  const tracks = song.tracks.map((track) => {
+    const bars = removed.filter(({ trackId }) => trackId === track.id).map(({ bar }) => bar);
+    if (!track.chords || bars.length === 0) return track;
+    return { ...track, chords: track.chords.filter(({ bar }) => !bars.includes(bar)) };
+  });
+  return { ...song, tracks };
+}
+
+/** Add free chords to a track. */
+function addFreeChords(song: Song, trackId: string, added: readonly BarChord[]): Song {
+  if (added.length === 0) return song;
+  const tracks = song.tracks.map((track) =>
+    track.id === trackId && track.chords
+      ? { ...track, chords: sortChords([...track.chords, ...added]) }
+      : track,
+  );
+  return { ...song, tracks };
+}
+
+/** Add a chord to the part of a track in a section. Its bar counts from the start of the section. */
+function addChord(song: Song, sectionId: string, trackId: string, chord: BarChord): Song {
+  const sections = song.sections.map((section) =>
+    section.id !== sectionId
+      ? section
+      : {
+          ...section,
+          parts: section.parts.map((part) =>
+            part.trackId === trackId
+              ? { ...part, chords: sortChords([...(part.chords ?? []), chord]) }
+              : part,
+          ),
+        },
+  );
+  return { ...song, sections };
+}
+
+/**
+ * Add a copy of a track below it. The copy gets its own sections, because a linked copy could
+ * never be different. They are linked to each other as those of the original are.
+ */
+export function duplicateTrack(song: Song, trackId: string, newTrackId: string): Song {
+  const track = findById(song.tracks, trackId, "track");
+  checkNewId(song.tracks, newTrackId, "track");
+  const { max } = SONG_LIMITS.tracks;
+  if (song.tracks.length >= max) throw invalidData(`A song can have at most ${max} tracks.`);
+  const newIdOf = (id: string) => `${id}~${newTrackId}`;
+  const copyNotes = (notes: Track["notes"]) => notes.map((note) => ({ ...note, id: newIdOf(note.id) }));
+
+  const names = song.tracks.flatMap(({ name }) => name ?? []);
+  const copy: Track = {
+    ...track,
+    id: newTrackId,
+    ...(track.name !== undefined && { name: uniqueName(track.name, names) }),
+    notes: copyNotes(track.notes),
+  };
+  let changed: Song = { ...song, tracks: song.tracks.flatMap((other) => (other === track ? [track, copy] : [other])) };
+  for (const section of song.sections) {
+    const part = section.parts.find((candidate) => candidate.trackId === trackId);
+    if (!part) continue;
+    const id = newIdOf(section.id);
+    checkNewId(changed.sections, id, "section");
+    const added: Section = {
+      ...section,
+      id,
+      // Another name and colour show that the two sections are not linked.
+      name: uniqueName(section.name, changed.sections.map(({ name }) => name)),
+      color: defaultColor(changed),
+      parts: [{ ...part, trackId: newTrackId, notes: copyNotes(part.notes) }],
+    };
+    changed = { ...changed, sections: [...changed.sections, added] };
+    for (const placement of song.placements.filter(({ sectionId }) => sectionId === section.id)) {
+      const placementId = newIdOf(placement.id);
+      checkNewId(changed.placements, placementId, "placement");
+      changed = withPlacement(changed, { ...placement, id: placementId, sectionId: id });
+    }
+  }
+  const copies = [copy, ...changed.sections.flatMap(({ parts }) => parts.filter((part) => part.trackId === newTrackId))];
+  const usedIds = locateNotes(song);
+  if (copies.some(({ notes }) => notes.some(({ id }) => usedIds.has(id)))) {
+    throw invalidData("The song already has a note with the id of a new one.");
+  }
+  return changed;
 }
 
 /** Add a placement, in order of bar and id. */

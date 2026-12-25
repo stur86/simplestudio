@@ -447,6 +447,40 @@ body {
   font-weight: 400;
 }
 
+/* ---- Overlays --------------------------------------------------------- */
+.ss-dialog:has(.ss-overlays) {
+  width: fit-content;
+  max-width: calc(100vw - 16px);
+}
+.ss-overlays-text {
+  margin: 0 0 10px;
+}
+.ss-overlays-scroll {
+  overflow-x: auto;
+}
+.ss-overlays {
+  border-collapse: collapse;
+}
+.ss-overlays-name {
+  max-width: 130px;
+  padding: 4px 8px;
+  overflow: hidden;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-overlays-cell {
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.ss-overlays-cell input {
+  width: 18px;
+  height: 18px;
+  margin: 5px;
+  accent-color: var(--accent);
+}
+
 /* ---- Narrow windows --------------------------------------------------- */
 /* Here the groups go to a second line, where a line before the first one looks wrong. */
 @media (max-width: 1240px) {

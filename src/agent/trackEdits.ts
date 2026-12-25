@@ -6,6 +6,7 @@ import type { SongCommand } from "../song/commands.ts";
 import type { DrumRow, DrumTrack, Song, TrackScale } from "../song/model.ts";
 import { FIRST_DRUMS, newInstrument, rowsWithSounds } from "../song/newInstruments.ts";
 import { getPreset } from "../instruments/catalogue.ts";
+import type { Instrument } from "../instruments/model.ts";
 import type { Edit } from "./edit.ts";
 import { findInstrument, findTrack, shortId } from "./ids.ts";
 import { pitchOf, rowIndex } from "./pitches.ts";
@@ -17,12 +18,9 @@ type DrumArgs = Pick<ToolArgs<"add_drum">, "sound" | "instrument" | "pitch">;
 
 /** Add a track with an instrument of the song, or with a new one. */
 export function addTrack(song: Song, args: ToolArgs<"add_track">, newId: () => string): Edit {
-  const { instrument: known, sound, name, volume, scale } = args;
-  checkOneSource(args);
-  const isNew = sound !== undefined;
-  const instrument = isNew ? newInstrument(song, newId(), sound) : findInstrument(song, known!);
+  const { name, volume, scale } = args;
+  const { instrument, commands } = instrumentFor(song, args, newId);
   const trackId = newId();
-  const commands: SongCommand[] = isNew ? [{ type: "addInstrument", instrument }] : [];
   commands.push({ type: "addTrack", trackId, instrumentId: instrument.id });
   if (name !== undefined) commands.push({ type: "renameTrack", trackId, name });
   if (volume !== undefined) commands.push({ type: "setMix", trackId, volume });
@@ -32,6 +30,20 @@ export function addTrack(song: Song, args: ToolArgs<"add_track">, newId: () => s
     answer: () => ({ track: shortId(trackId), instrument: shortId(instrument.id) }),
     text: `added a track with ${instrument.name}`,
   };
+}
+
+/** Find the instrument that an agent wants for a track. The commands add it if it is new. */
+export function instrumentFor(
+  song: Song,
+  args: { sound?: string; instrument?: string },
+  newId: () => string,
+): { instrument: Instrument; commands: SongCommand[] } {
+  checkOneSource(args);
+  if (args.sound === undefined) {
+    return { instrument: findInstrument(song, args.instrument!), commands: [] };
+  }
+  const instrument = newInstrument(song, newId(), args.sound);
+  return { instrument, commands: [{ type: "addInstrument", instrument }] };
 }
 
 /** Add a drum track. */
@@ -59,9 +71,9 @@ export function addDrumTrack(
   };
 }
 
-/** Change the name, instrument, mix, scale or place of a track. */
+/** Change the name, instrument, mix, scale, overlays or place of a track. */
 export function changeTrack(song: Song, args: ToolArgs<"change_track">): Edit {
-  const { name, instrument, volume, muted, solo, scale, position } = args;
+  const { name, instrument, volume, muted, solo, scale, overlays, position } = args;
   const track = findTrack(song, args.track);
   const trackId = track.id;
   const commands: SongCommand[] = [];
@@ -76,9 +88,28 @@ export function changeTrack(song: Song, args: ToolArgs<"change_track">): Edit {
   if (scale !== undefined) {
     commands.push({ type: "setScale", trackId, scale: scale && scaleOf(scale) });
   }
+  if (overlays !== undefined) {
+    const overlayIds = overlays.map((id) => findTrack(song, id).id);
+    commands.push({ type: "setOverlays", trackId, overlayIds });
+  }
   if (position !== undefined) commands.push({ type: "moveTrack", trackId, toIndex: position - 1 });
   if (commands.length === 0) throw new ToolError("Give at least one value to change.");
   return { commands, answer: () => ({}), text: `changed the track ${trackName(song, track)}` };
+}
+
+/** Add a copy of a track. */
+export function duplicateTrack(
+  song: Song,
+  args: ToolArgs<"duplicate_track">,
+  newId: () => string,
+): Edit {
+  const track = findTrack(song, args.track);
+  const newTrackId = newId();
+  return {
+    commands: [{ type: "duplicateTrack", trackId: track.id, newTrackId }],
+    answer: () => ({ track: shortId(newTrackId) }),
+    text: `duplicated the track ${trackName(song, track)}`,
+  };
 }
 
 /** Remove a track. */

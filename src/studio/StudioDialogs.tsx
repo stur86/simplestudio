@@ -14,8 +14,9 @@ import { ExportDialog } from "./ExportDialog.tsx";
 import type { RenderAudio } from "./ExportDialog.tsx";
 import { HelpDialog } from "./HelpDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
-import { addDrumTrack, addImported, addNewInstrument, addTrackWith, changeSound } from "./instrumentEdits.ts";
+import { addChordTrack, addDrumTrack, addImported, addNewInstrument, addTrackWith, changeSound } from "./instrumentEdits.ts";
 import { MessageDialog } from "./MessageDialog.tsx";
+import { OverlayDialog } from "./OverlayDialog.tsx";
 import { RenameDialog } from "./RenameDialog.tsx";
 import { SoundDialog } from "./SoundDialog.tsx";
 
@@ -29,6 +30,7 @@ export type OpenDialog =
   | { kind: "new-instrument"; target: InstrumentTarget }
   | { kind: "change-sound"; instrument: Instrument }
   | { kind: "export" }
+  | { kind: "overlays" }
   | { kind: "help" }
   | { kind: "agent"; agentUrl: string };
 
@@ -128,6 +130,8 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
         />
       );
     }
+    case "overlays":
+      return <OverlayDialog session={session} onClose={onClose} />;
     case "help":
       return <HelpDialog menus={menus} onClose={onClose} />;
     case "agent":
@@ -148,6 +152,7 @@ function addTrackItems(session: Session, onOpen: (dialog: OpenDialog) => void): 
       label: "New instrument...",
       run: () => onOpen({ kind: "new-instrument", target: { kind: "new-track" } }),
     },
+    { label: "Chord track", run: () => addChordTrack(session) },
     { label: "Drum track", run: () => addDrumTrack(session) },
   ];
 }

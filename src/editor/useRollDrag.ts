@@ -84,8 +84,8 @@ export function useRollDrag(
 
   /** Start a note, a chord or a row of hits at a point of the surface, and add it at once. */
   function beginDraw(pointerId: number, point: RollPoint): void {
-    const { song, trackId, onSelect, onPreviewNote } = latest.current;
-    const createDrag = drumRows(song, trackId) ? createPaintDrag : createDrawDrag;
+    const { song, trackId, lineName, onSelect, onPreviewNote } = latest.current;
+    const createDrag = drumRows(song, trackId) && lineName === undefined ? createPaintDrag : createDrawDrag;
     const { drag: next, start, added } = createDrag(latest.current, { pointerId, pitches }, point);
     begin(next);
     // A click has no move, so the first step must come from the press.

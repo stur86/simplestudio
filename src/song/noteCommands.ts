@@ -10,7 +10,9 @@ import { barTicks, highestPitch } from "./query.ts";
 
 /** Add notes to a track, or to the sections in which they start. */
 export function addNotes(song: Song, trackId: string, newNotes: NewNote[]): Song {
-  const maxPitch = highestPitch(findById(song.tracks, trackId, "track"));
+  const track = findById(song.tracks, trackId, "track");
+  if (track.chords) throw invalidData("A chord track has chords and a rhythm in place of notes.");
+  const maxPitch = highestPitch(track);
   const usedIds = new Set(locateNotes(song).keys());
   const notes = newNotes.map(({ id, pitch, start, length, velocity }) => {
     checkFilledText(id, "id of the note");

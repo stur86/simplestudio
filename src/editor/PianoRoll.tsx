@@ -1,26 +1,45 @@
 // An editable roll of the notes of one track.
 
-import { useCallback, useMemo, useRef } from "react";
-import type { JSX, ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { JSX, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
 import { findScaleType } from "../music/scales.ts";
 import type { SongCommand } from "../song/commands.ts";
 import type { Song, TrackScale } from "../song/model.ts";
-import { barTicks } from "../song/query.ts";
+import { barTicks, instrumentOf } from "../song/query.ts";
+import type { FlatNote } from "../song/query.ts";
 import type { NoteRef, RollArea } from "./edits.ts";
 import { GRIDS, rollPitches } from "./geometry.ts";
 import type { BarRange, GridId } from "./geometry.ts";
+import { instrumentColor } from "./colors.ts";
+import { TrackChordMarks } from "./ChordMarks.tsx";
 import { DrumColumn, KeyColumn } from "./KeyColumn.tsx";
 import { pitchName } from "./labels.ts";
 import { GhostNotes, NoteBlocks } from "./NoteBlocks.tsx";
+import { clampPoint, pointAt } from "./rollPoint.ts";
 import { SectionFrames } from "./SectionFrames.tsx";
 import { cssVariables, drumRows, examplePitch, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
+import type { PitchWindow } from "./trackView.ts";
 import { useLatest } from "./useLatest.ts";
 import { useRollDrag } from "./useRollDrag.ts";
 import { useRollKeys } from "./useRollKeys.ts";
 import { useRollScroll } from "./useRollScroll.ts";
 
-/** What a press on an empty place does: make a note, or begin an area. */
-export type Tool = "draw" | "select";
+/** What a press does: make a note, begin an area, or ask for the chords of a pitch. */
+export type Tool = "draw" | "select" | "chords";
+
+/** A pitch at a bar of a roll. */
+export interface PitchPlace {
+  pitch: number;
+  bar: number;
+}
+
+/** The answers to the Chords tool. */
+export interface PitchFinder {
+  /** The pointer is on another place; null if it left the roll. */
+  onHover: (place: PitchPlace | null) => void;
+  /** The user clicked a place. `position` is in pixels of the window. */
+  onPress: (place: PitchPlace, position: { x: number; y: number }) => void;
+}
 
 /** Properties of `PianoRoll`. */
 export interface PianoRollProps {
@@ -42,9 +61,18 @@ export interface PianoRollProps {
    * An empty list means that the gesture has no effect now.
    */
   onEdit: (commands: SongCommand[], gesture: string) => void;
+  /** For the Chords tool. Without it, and on drum tracks, that tool selects notes. */
+  finder?: PitchFinder;
+  /** Shown as notes that are not in the song yet. */
+  previewNotes?: readonly FlatNote[];
   /** Called to let the user hear a pitch. */
   onPreviewNote?: (pitch: number) => void;
-  /** Tracks to show faintly behind the notes. */
+  /**
+   * Shows the one row of a drum track as a line with this name. Its notes then have lengths, as
+   * those of a melody.
+   */
+  lineName?: string;
+  /** Tracks to show faintly behind the notes. The chords of a chord track also get marks. */
   ghostTrackIds?: readonly string[];
   /** Keys of `FlatNote`s that an open operation would replace. */
   markedNoteKeys?: ReadonlySet<string>;
@@ -59,7 +87,7 @@ export interface PianoRollProps {
 /** Show the notes of one track and let the user edit them. The parent owns the song. */
 export function PianoRoll(props: PianoRollProps): JSX.Element {
   const { song, trackId, range, rowHeight, selection, markedNoteKeys } = props;
-  const { onPreviewNote, ghostTrackIds = [], playhead, readOnly = false } = props;
+  const { onPreviewNote, lineName, ghostTrackIds = [], playhead, previewNotes, readOnly = false } = props;
 
   // These keep their identity while the song does, so that the memoized parts can
   // skip a render that only moves the playhead.
@@ -88,9 +116,18 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
     [latestOnPreviewNote],
   );
 
-  const classes = ["ss-roll", readOnly ? "is-read-only" : `is-${props.tool}`];
+  const finder = readOnly || track?.rows ? undefined : props.finder;
+  const isFinding = props.tool === "chords" && finder !== undefined;
+  const { hovered, ...findHandlers } = useFinder(props, isFinding, surface, drag.pitches);
+
+  const toolClass = isFinding ? "is-chords" : props.tool === "draw" ? "is-draw" : "is-select";
+  const classes = ["ss-roll", readOnly ? "is-read-only" : toolClass];
   if (track?.rows) classes.push("is-drums");
-  const { name, color } = trackLook(song, trackId);
+  if (lineName !== undefined) classes.push("is-line");
+  const { name, color: ownColor } = trackLook(song, trackId);
+  // A line is not a drum: it has the colour of its instrument.
+  const [firstRow] = track?.rows ?? [];
+  const color = lineName !== undefined && firstRow ? instrumentColor(instrumentOf(song, firstRow)) : ownColor;
   const rollStyle = cssVariables({
     "--ss-category": color,
     "--ss-row-height": `${rowHeight}px`,
@@ -109,12 +146,14 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
       ref={scroller}
       className={classes.join(" ")}
       role="group"
-      aria-label={`Piano roll: ${name}`}
+      aria-label={lineName ?? `Piano roll: ${name}`}
       tabIndex={0}
       style={rollStyle}
       onKeyDown={handleKeyDown}
     >
-      {track?.rows ? (
+      {lineName !== undefined ? (
+        <div className="ss-roll-keys ss-roll-line-name">{lineName}</div>
+      ) : track?.rows ? (
         <DrumColumn
           names={track.rows.map((_, row) => pitchName(song, track, row))}
           onPress={previewKey}
@@ -126,12 +165,28 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
         ref={surface}
         className="ss-roll-surface"
         data-testid="roll-surface"
+        // A drag from another part of the page finds the pitches here.
+        data-low-pitch={track?.rows ? undefined : low}
+        data-high-pitch={track?.rows ? undefined : high}
         style={surfaceStyle}
         onPointerDown={drag.handlePointerDown}
+        {...(isFinding && findHandlers)}
         // The right button deletes notes, so the menu of the browser would be in the way.
         onContextMenu={(event) => event.preventDefault()}
       >
         <SectionFrames song={song} trackId={trackId} range={range} />
+        {song.tracks
+          .filter(({ id, chords }) => chords && ghostTrackIds.includes(id))
+          .map(({ id }) => (
+            <TrackChordMarks
+              key={id}
+              song={song}
+              trackId={id}
+              range={range}
+              pitches={drag.pitches}
+              rowHeight={rowHeight}
+            />
+          ))}
         {ghostTrackIds
           .filter((id) => id !== trackId)
           .map((id) => (
@@ -154,8 +209,29 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
           selection={selection}
           markedNoteKeys={markedNoteKeys}
           // A hit has no length that can be heard.
-          canResize={!readOnly && !track?.rows}
+          canResize={!readOnly && (!track?.rows || lineName !== undefined)}
         />
+        {hovered && (
+          <div
+            className="ss-found-row"
+            aria-hidden
+            style={cssVariables({ "--ss-y": `${(high - hovered.pitch) * rowHeight}px` })}
+          />
+        )}
+        {previewNotes && (
+          <div className="ss-preview-notes" aria-hidden data-testid="preview-notes">
+            <NoteBlocks
+              song={song}
+              notes={previewNotes}
+              range={range}
+              topPitch={high}
+              rowHeight={rowHeight}
+              rowUnit="px"
+              isDecorative
+              isGhost
+            />
+          </div>
+        )}
         {drag.area && (
           <div
             className="ss-selection-area"
@@ -167,6 +243,49 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
       </div>
     </div>
   );
+}
+
+/** Follow the pointer for the Chords tool, and report its places. */
+function useFinder(
+  { finder, range, song }: PianoRollProps,
+  isFinding: boolean,
+  surface: RefObject<HTMLElement | null>,
+  pitches: PitchWindow,
+) {
+  const [place, setPlace] = useState<PitchPlace | null>(null);
+  const hovered = isFinding ? place : null;
+  const latestFinder = useLatest(finder);
+
+  /** Find the place under the pointer. Null on the buttons of the frames. */
+  function placeOf(event: ReactPointerEvent): PitchPlace | null {
+    if (!surface.current || (event.target as Element).closest("button")) return null;
+    const ticks = barTicks(song);
+    const view = { range, barTicks: ticks, pitches };
+    const { tick, pitch } = clampPoint(pointAt(surface.current, event, view), view);
+    // The right edge belongs to the last bar.
+    return { pitch, bar: Math.min(range.to - 1, Math.floor(tick / ticks)) };
+  }
+
+  const { pitch, bar } = hovered ?? {};
+  useEffect(() => {
+    if (pitch === undefined || bar === undefined) return;
+    latestFinder.current?.onHover({ pitch, bar });
+    return () => latestFinder.current?.onHover(null);
+  }, [pitch, bar, latestFinder]);
+
+  return {
+    hovered,
+    onPointerMove: (event: ReactPointerEvent) => {
+      // With a button down, the user drags something over the roll.
+      const next = event.buttons === 0 ? placeOf(event) : null;
+      if (next?.pitch !== place?.pitch || next?.bar !== place?.bar) setPlace(next);
+    },
+    onPointerLeave: () => setPlace(null),
+    onPointerDown: (event: ReactPointerEvent) => {
+      const pressed = event.button === 0 ? placeOf(event) : null;
+      if (pressed) finder?.onPress(pressed, { x: event.clientX, y: event.clientY });
+    },
+  };
 }
 
 /** Give the CSS picture of one octave, from B down to C, with the notes of a scale marked. */

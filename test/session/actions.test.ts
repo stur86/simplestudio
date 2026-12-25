@@ -84,6 +84,7 @@ function setUp(song: Song = exampleSong()): Setup {
     importInstruments: record("importInstruments"),
     newInstrument: record("newInstrument"),
     addTrack: record("addTrack"),
+    showOverlays: record("showOverlays"),
     renameSection: record("renameSection"),
     showHelp: record("showHelp"),
     showAgentHelp: record("showAgentHelp"),
@@ -280,11 +281,7 @@ const CASES: Case[] = [
     prepare: (session) => session.setRange({ from: 4, to: 8 }),
     check: ({ session }) => expect(session.getState().range).toEqual({ from: 0, to: 16 }),
   },
-  {
-    menu: "View",
-    label: "Other tracks",
-    check: ({ session }) => expect(session.getState().showOthers).toBe(true),
-  },
+  hostCase("View", "Overlays...", "showOverlays"),
   hostCase("Track", "Add track...", "addTrack"),
   {
     menu: "Track",
@@ -294,6 +291,24 @@ const CASES: Case[] = [
       expect(trackOrder(session)).toEqual(["bass", "lead", "pad"]);
       expect(session.getState().trackId).toBe("bass");
     },
+  },
+  {
+    menu: "Track",
+    label: "Duplicate track",
+    prepare: (session) => session.selectTrack("bass"),
+    check: ({ session }) => {
+      expect(trackOrder(session)).toEqual(["lead", "bass", "new1", "pad"]);
+      expect(session.getState().trackId).toBe("new1");
+    },
+  },
+  {
+    menu: "Track",
+    label: "Turn into note track",
+    prepare: (session) => {
+      session.send({ type: "addChordTrack", trackId: "chords", instrumentId: "lead" });
+      session.selectTrack("chords");
+    },
+    check: ({ session }) => expect(session.getSong().tracks.at(-1)!.chords).toBeUndefined(),
   },
   {
     menu: "Track",
@@ -439,9 +454,9 @@ describe("the menus", () => {
         "Zoom out | Ctrl+-",
         "Full view | Ctrl+0",
         "-",
-        "Other tracks",
+        "Overlays...",
       ],
-      ["Track", "Add track...", "Move up", "Move down", "-", "Delete track"],
+      ["Track", "Add track...", "Move up", "Move down", "Duplicate track", "-", "Turn into note track", "Delete track"],
       [
         "Section",
         "Rename... | F2",
@@ -498,13 +513,11 @@ describe("the menus", () => {
     expect(setup.session.getSong()).toEqual(before);
   });
 
-  test("Other tracks and Loop turn off again", () => {
+  test("Loop turns off again", () => {
     const setup = setUp();
-    setup.session.setShowOthers(true);
     setup.session.setLoop({ from: 1, to: 3 });
-    getItem(setup, "View", "Other tracks").run();
     getItem(setup, "Play", "Loop").run();
-    expect(setup.session.getState()).toMatchObject({ showOthers: false, loop: null });
+    expect(setup.session.getState()).toMatchObject({ loop: null });
   });
 
   test("keep the state of the time when createActions was called", () => {
@@ -530,25 +543,22 @@ describe("checked", () => {
     );
   }
 
-  test("only the tabs, Other tracks, Loop and Follow playback are on-off items", () => {
+  test("only the tabs, Loop and Follow playback are on-off items", () => {
     expect(checkedItems(setUp())).toEqual({
       Song: true,
       Instruments: false,
-      "Other tracks": false,
       Loop: false,
       "Follow playback": true,
     });
   });
 
-  test("they show the open tab, the other tracks and the loop", () => {
+  test("they show the open tab and the loop", () => {
     const setup = setUp();
     setup.session.setTab("instruments");
-    setup.session.setShowOthers(true);
     setup.session.setLoop({ from: 0, to: 2 });
     expect(checkedItems(setup)).toEqual({
       Song: false,
       Instruments: true,
-      "Other tracks": true,
       Loop: true,
       "Follow playback": true,
     });
@@ -605,7 +615,13 @@ describe("disabled items", () => {
     expect(setup.session.getState()).toMatchObject({ canPaste: true, trackId: null });
     expect(isDisabled(setup, "Edit", "Paste")).toBe(true);
     expect(isDisabled(setup, "Edit", "Select all")).toBe(true);
-    expect(disabledIn(setup, "Track")).toEqual(["Move up", "Move down", "Delete track"]);
+    expect(disabledIn(setup, "Track")).toEqual([
+      "Move up",
+      "Move down",
+      "Duplicate track",
+      "Turn into note track",
+      "Delete track",
+    ]);
   });
 
   test("Zoom in at one bar", () => {
@@ -635,9 +651,9 @@ describe("disabled items", () => {
   test("Move up at the first track and Move down at the last track", () => {
     const setup = setUp();
     setup.session.selectTrack("lead");
-    expect(disabledIn(setup, "Track")).toEqual(["Move up"]);
+    expect(disabledIn(setup, "Track")).toEqual(["Move up", "Turn into note track"]);
     setup.session.selectTrack("pad");
-    expect(disabledIn(setup, "Track")).toEqual(["Move down"]);
+    expect(disabledIn(setup, "Track")).toEqual(["Move down", "Turn into note track"]);
   });
 });
 
@@ -666,7 +682,7 @@ describe("on the Instruments tab", () => {
       "Zoom in",
       "Zoom out",
       "Full view",
-      "Other tracks",
+      "Overlays...",
     ]);
     expect(disabledIn(setup, "File", "Play", "Help")).toEqual([]);
   });
@@ -675,7 +691,7 @@ describe("on the Instruments tab", () => {
     const setup = setUp();
     setup.session.selectTrack("bass");
     selectSecondCopy(setup.session);
-    expect(disabledIn(setup, "Track", "Section")).toEqual([]);
+    expect(disabledIn(setup, "Track", "Section")).toEqual(["Turn into note track"]);
 
     setup.session.setTab("instruments");
     for (const menu of ["Track", "Section"]) {

@@ -12,6 +12,9 @@ const TOOL_HELP: Record<Tool, string> = {
     "Draw: click or drag to add a note. Right click deletes one. " +
     "Drag in the lane above a track to make a section.",
   select: "Select: drag around notes to select them. Shift+click adds or removes one.",
+  chords:
+    "Chords: point at a note to see which chords have it. Click to open the list, then drag a " +
+    "chord to a track.",
 };
 
 const INSTRUMENTS_HELP = "Computer keys Z to M and Q to I play notes.";

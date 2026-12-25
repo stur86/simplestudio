@@ -65,7 +65,10 @@ export interface MelodyTrack extends TrackBase {
   instrumentId: string;
   /** Absent if the roll shows no scale. */
   scale?: TrackScale;
+  /** Ids of the tracks that the roll shows behind the notes. Absent for none. No effect on the sound. */
+  overlays?: string[];
   rows?: undefined;
+  chords?: undefined;
 }
 
 /** One sound of a drum track. */
@@ -82,16 +85,62 @@ export interface DrumTrack extends TrackBase {
   rows: DrumRow[];
   instrumentId?: undefined;
   scale?: undefined;
+  overlays?: undefined;
+  chords?: undefined;
+}
+
+/** The chord of one bar. */
+export interface BarChord {
+  /** From 0, counted from the start of the song, or of the section that holds the chord. */
+  bar: number;
+  /** The root: a MIDI number. All notes of the chord are at most 127. */
+  pitch: number;
+  /** The id of a `Chord`. */
+  type: string;
+  /** When the chord sounds in its bar. Sorted by start; empty for silence. */
+  rhythm: ChordHit[];
+}
+
+/** One hit in the rhythm of a bar. No two hits of a bar have the same start. */
+export interface ChordHit {
+  /** Ticks from the start of the bar. */
+  start: number;
+  /** Ticks, at least 1. It ends at or before the next hit and the end of the bar. */
+  length: number;
+  /** 0..1. */
+  velocity: number;
+}
+
+/**
+ * What a hit plays: all notes of the chord, or the next one of them, from the lowest up or
+ * from the highest down.
+ */
+export type ChordMode = "together" | "up" | "down";
+
+/** A track that plays one chord for each bar, each with its own rhythm. */
+export interface ChordTrack extends TrackBase {
+  /** An instrument of the song. */
+  instrumentId: string;
+  /** The free chords, sorted by bar; at most one for each. None is inside a placement on this track. */
+  chords: BarChord[];
+  mode: ChordMode;
+  /** Always empty: `flattenSong` calculates the notes. */
+  notes: SongNote[];
+  scale?: undefined;
+  overlays?: undefined;
+  rows?: undefined;
 }
 
 /** One line of music with its free notes: those that belong to no section. */
-export type Track = MelodyTrack | DrumTrack;
+export type Track = MelodyTrack | DrumTrack | ChordTrack;
 
 /** The notes of a section on one track. */
 export interface SectionPart {
   trackId: string;
   /** Sorted by start, pitch and id. `start` counts from the start of the section. */
   notes: SongNote[];
+  /** Only for a chord track, and then always there. Sorted by bar. */
+  chords?: BarChord[];
 }
 
 /**

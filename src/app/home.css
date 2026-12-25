@@ -6,6 +6,7 @@
   --hero: light-dark(#2f6db5, #1d4678);
   --hero-row: light-dark(#2c68ae, #1b4272);
   --melody: #4eae70;
+  --chords: #a8842c;
   --drums: #8b8f9a;
   --sections: #c2571a;
   --instruments: #5a6fc0;
@@ -190,6 +191,9 @@ img {
 .ss-home-feature.is-melody {
   --field: var(--melody);
 }
+.ss-home-feature.is-chords {
+  --field: var(--chords);
+}
 .ss-home-feature.is-drums {
   --field: var(--drums);
 }
@@ -266,6 +270,26 @@ img {
   color: var(--dim);
 }
 .ss-home-chapters a {
+  color: var(--accent);
+}
+
+.ss-home-reference {
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.ss-home-reference p {
+  margin-top: 6px;
+}
+.ss-home-reference ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+.ss-home-reference a {
   color: var(--accent);
 }
 

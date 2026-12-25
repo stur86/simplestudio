@@ -153,6 +153,7 @@ describe("createDrop", () => {
       placementId: null,
       problem: null,
       covered: [],
+      coveredChords: [],
     });
   });
 
@@ -194,6 +195,7 @@ describe("createDrop", () => {
       trackIds: ["lead", "bass", "drums"],
       problem: "overlap",
       covered: [],
+      coveredChords: [],
     });
   });
 
@@ -222,6 +224,7 @@ describe("placeDrop", () => {
       placementId: "verse-1",
       problem: null,
       covered: [],
+      coveredChords: [],
     });
   });
 
@@ -238,6 +241,7 @@ describe("placeDrop", () => {
       bar: 6,
       problem: "overlap",
       covered: [],
+      coveredChords: [],
     });
   });
 
@@ -254,6 +258,7 @@ describe("placeDrop", () => {
     expect(placeDrop(song, "verse-1", 3, "move")).toMatchObject({
       problem: "overlap",
       covered: [],
+      coveredChords: [],
     });
   });
 

@@ -16,11 +16,13 @@ import {
   checkText,
   invalidData,
 } from "./checks.ts";
+import { checkedChord, checkedMode, sortChords } from "./chordCommands.ts";
 import { checkRowCount } from "./drumCommands.ts";
 import { uniqueName } from "./instrumentNames.ts";
 import { SECTION_COLOR_COUNT, SONG_LIMITS } from "./model.ts";
-import type { DrumRow, Placement, Section, SectionPart, Song, SongNote, Track } from "./model.ts";
+import type { BarChord, DrumRow, Placement, Section, SectionPart, Song, SongNote, Track } from "./model.ts";
 import { sortNotes } from "./noteLists.ts";
+import { checkOverlays } from "./trackCommands.ts";
 import { barTicks, checkPlacement, highestPitch, instrumentIdsOf } from "./query.ts";
 
 /** Version of the saved format. */
@@ -51,6 +53,8 @@ export function parseSong(text: string): Song {
   checkUniqueIds(allNotes(song), "note");
   checkInstrumentUse(song);
   checkRowUse(song);
+  checkChordUse(song);
+  for (const track of song.tracks) checkOverlays(song, track, track.overlays ?? []);
   checkSectionUse(song);
   checkPlacements(song);
   return song;
@@ -113,10 +117,11 @@ function readSong(data: Data): Song {
   checkInteger(bars, SONG_LIMITS.bars.min, SONG_LIMITS.bars.max, "number of bars");
 
   const ticksPerBar = barTicks({ beatsPerBar });
-  const songEnd = (bars as number) * ticksPerBar;
   const instruments = readList(lists.instruments, "instruments", readInstrument);
   checkCount(instruments, SONG_LIMITS.instruments.max, "instruments");
-  const tracks = readList(lists.tracks, "tracks", (track) => readTrack(track, songEnd));
+  const tracks = readList(lists.tracks, "tracks", (track) =>
+    readTrack(track, bars as number, ticksPerBar),
+  );
   checkCount(tracks, SONG_LIMITS.tracks.max, "tracks");
 
   return {
@@ -134,10 +139,11 @@ function readSong(data: Data): Song {
   };
 }
 
-/** Read a track with its free notes, which must end at or before `songEnd`. */
-function readTrack(value: unknown, songEnd: number): Track {
+/** Read a track with its free notes and chords, which must be in the `bars` of the song. */
+function readTrack(value: unknown, bars: number, ticksPerBar: number): Track {
   const data = readObject(value, "track");
   const { id, name, instrumentId, scale, rows, volume, muted, solo, notes } = data;
+  const { chords, mode, overlays } = data;
   checkFilledText(id, "id of the track");
   // Not all tracks have a name, and older files of version 3 have none.
   if (name !== undefined) checkFilledText(name, "name of the track");
@@ -150,15 +156,50 @@ function readTrack(value: unknown, songEnd: number): Track {
     volume: volume as number,
     muted: muted as boolean,
     solo: solo as boolean,
-    notes: readNotes(notes, songEnd),
+    notes: readNotes(notes, bars * ticksPerBar),
   };
   if (rows !== undefined) return { ...base, rows: readRows(rows) };
   checkFilledText(instrumentId, "instrument id of the track");
-  const track = { ...base, instrumentId: instrumentId as string };
+  if (chords !== undefined) {
+    return {
+      ...base,
+      instrumentId: instrumentId as string,
+      chords: readChords(chords, bars, ticksPerBar),
+      mode: checkedMode(mode),
+    };
+  }
+  const track = {
+    ...base,
+    instrumentId: instrumentId as string,
+    ...(overlays !== undefined && { overlays: readList(overlays, "overlays", readId) }),
+  };
   // The first files of version 3 have no scales.
   if (scale === undefined) return track;
   const { root, type } = readObject(scale, "scale");
   return { ...track, scale: checkedScale({ root, type }) };
+}
+
+/** Read the chords of a track or of a section with this number of bars. */
+function readChords(value: unknown, bars: number, ticksPerBar: number): BarChord[] {
+  return sortChords(
+    readList(value, "chords", (item) => {
+      const { bar, pitch, type, rhythm } = readObject(item, "chord");
+      const hits = readList(rhythm, "rhythm", readHit);
+      return checkedChord({ bar, pitch, type, rhythm: hits }, bars, ticksPerBar);
+    }),
+  );
+}
+
+/** Read one hit of a rhythm. The rhythm checks its values. */
+function readHit(value: unknown) {
+  const { start, length, velocity } = readObject(value, "hit");
+  return { start, length, velocity };
+}
+
+/** Read the id of a track. */
+function readId(value: unknown): string {
+  checkFilledText(value, "id of the track");
+  return value as string;
 }
 
 /** Read the rows of a drum track. */
@@ -196,24 +237,27 @@ function readSection(value: unknown, tracks: Track[], ticksPerBar: number): Sect
   checkFilledText(name, "name of the section");
   checkInteger(color, 0, SECTION_COLOR_COUNT - 1, "colour of the section");
   checkInteger(bars, 1, SONG_LIMITS.bars.max, "number of bars in the section");
-  const sectionEnd = (bars as number) * ticksPerBar;
   return {
     id: id as string,
     name: name as string,
     color: color as number,
     bars: bars as number,
     parts: orderParts(
-      readList(parts, "parts of the section", (part) => readPart(part, sectionEnd)),
+      readList(parts, "parts of the section", (part) => readPart(part, bars as number, ticksPerBar)),
       tracks,
     ),
   };
 }
 
-/** Read the notes of a section on one track. They must end at or before `sectionEnd`. */
-function readPart(value: unknown, sectionEnd: number): SectionPart {
-  const { trackId, notes } = readObject(value, "part of the section");
+/** Read what a section with this number of bars has on one track. */
+function readPart(value: unknown, bars: number, ticksPerBar: number): SectionPart {
+  const { trackId, notes, chords } = readObject(value, "part of the section");
   checkFilledText(trackId, "track id of the section part");
-  return { trackId: trackId as string, notes: readNotes(notes, sectionEnd) };
+  return {
+    trackId: trackId as string,
+    notes: readNotes(notes, bars * ticksPerBar),
+    ...(chords !== undefined && { chords: readChords(chords, bars, ticksPerBar) }),
+  };
 }
 
 /** Put parts in track order. Each must have its own track, and there must be one. */
@@ -320,6 +364,20 @@ function checkRowUse(song: Song): void {
   }
 }
 
+/** Make sure that chord tracks have only chords, and other tracks none. */
+function checkChordUse(song: Song): void {
+  const parts = song.sections.flatMap((section) => section.parts);
+  for (const track of song.tracks) {
+    const own = [track, ...parts.filter(({ trackId }) => trackId === track.id)];
+    if (own.some(({ chords }) => (chords === undefined) !== (track.chords === undefined))) {
+      throw invalidData("Only a chord track can have chords, in all of its sections.");
+    }
+    if (track.chords && own.some(({ notes }) => notes.length > 0)) {
+      throw invalidData("A chord track cannot have notes.");
+    }
+  }
+}
+
 /** Make sure that each placement has a section, and each section a placement. */
 function checkSectionUse(song: Song): void {
   const sectionIds = new Set(song.sections.map(({ id }) => id));
@@ -335,9 +393,10 @@ function checkSectionUse(song: Song): void {
 /** Make sure that each placement is in the song and meets no other one and no free note. */
 function checkPlacements(song: Song): void {
   for (const { id, sectionId, bar } of song.placements) {
-    const { problem, covered } = checkPlacement(song, sectionId, bar, id);
+    const { problem, covered, coveredChords } = checkPlacement(song, sectionId, bar, id);
     if (problem === "outside-song") throw invalidData("A section is not fully inside the song.");
     if (problem === "overlap") throw invalidData("Two sections overlap on the same track.");
     if (covered.length > 0) throw invalidData("A free note starts inside a section on its track.");
+    if (coveredChords.length > 0) throw invalidData("A free chord is inside a section on its track.");
   }
 }
