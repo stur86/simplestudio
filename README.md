@@ -19,6 +19,7 @@ Run `bun install` first.
 - `bun run build:site`: write the website to `dist/site/`, for any web server.
 - `bun run build:downloads`: write the standalone program for Windows, macOS and Linux to
   `dist/downloads/`, as zip files. The first build gets parts for the other systems from the internet.
+  The Windows program gets its icon from `scripts/windows-icon.png`.
 - `bun run build`: do both builds.
 - `bun test` and `bun run typecheck`: check the code.
 - `bun run pictures`: make the pictures of the studio on the homepage again.
