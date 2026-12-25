@@ -35,6 +35,11 @@ export function trackLook(song: Song, trackId: string): { name: string; color: s
   return track ? { name: trackName(song, track), color: trackColor(song, track) } : { name: "", color: "" };
 }
 
+/** Tell if a track is a chord track. */
+export function isChordTrack(song: Song, trackId: string): boolean {
+  return song.tracks.some(({ id, chords }) => id === trackId && chords !== undefined);
+}
+
 /** Give the rows of a drum track; null for a track that shows the pitches of its notes. */
 export function drumRows(song: Song, trackId: string): PitchWindow | null {
   const track = song.tracks.find(({ id }) => id === trackId);

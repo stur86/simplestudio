@@ -67,6 +67,11 @@ test("each page of the book is on the server and in the contents, and its links 
   }
 });
 
+test("the homepage has a link to each page of the book", async () => {
+  const home = await read("index.html");
+  for (const page of await bookPages()) expect(home).toContain(`href="./${page}"`);
+});
+
 test("the homepage and each page of the book have the copyright notice in the footer", async () => {
   for (const page of ["index.html", "tutorial.html", ...(await bookPages())]) {
     const footer = (await read(page)).match(/<footer[^]*<\/footer>/)?.[0];

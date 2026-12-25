@@ -1,10 +1,11 @@
 // The commands that change settings of the whole song.
 
 import { checkInteger, checkNumber, checkText, findById, invalidData } from "./checks.ts";
+import { fitChords } from "./chordCommands.ts";
 import { SONG_LIMITS, SongError } from "./model.ts";
 import type { BeatsPerBar, Song } from "./model.ts";
 import { cutNote, mapShared } from "./noteLists.ts";
-import { songTicks } from "./query.ts";
+import { barTicks, songTicks } from "./query.ts";
 
 /** Change the title. It can be empty. */
 export function setTitle(song: Song, title: string): Song {
@@ -24,7 +25,12 @@ export function setBeatsPerBar(song: Song, beatsPerBar: BeatsPerBar): Song {
   if (song.sections.length > 0) {
     throw new SongError("has-sections", "Remove the sections before you change the beats in a bar.");
   }
-  return fitFreeNotes({ ...song, beatsPerBar });
+  const tracks = mapShared(song.tracks, (track) =>
+    track.chords && beatsPerBar !== song.beatsPerBar
+      ? { ...track, chords: fitChords(track.chords, barTicks(song), barTicks({ beatsPerBar })) }
+      : track,
+  );
+  return fitFreeNotes({ ...song, beatsPerBar, tracks });
 }
 
 /** Change the length of the song. */
@@ -34,6 +40,9 @@ export function setBars(song: Song, bars: number): Song {
     ({ bar, sectionId }) => bar + findById(song.sections, sectionId, "section").bars > bars,
   );
   if (isCut) throw new SongError("outside-song", "A section would be after the end of the song.");
+  if (song.tracks.some(({ chords }) => chords?.some(({ bar }) => bar >= bars))) {
+    throw new SongError("outside-song", "Some chords would be after the end of the song.");
+  }
   return fitFreeNotes({ ...song, bars });
 }
 

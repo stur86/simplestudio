@@ -31,7 +31,7 @@ export function copyDropAfter(
   if (bar === null) return null;
   const drop = placeDrop(song, placementId, bar, mode);
   // If all places have notes, `nextFreeBar` gives the first of them.
-  return drop.covered.length === 0 ? drop : null;
+  return drop.covered.length + drop.coveredChords.length === 0 ? drop : null;
 }
 
 /**

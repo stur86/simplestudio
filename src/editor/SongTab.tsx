@@ -15,14 +15,20 @@ import { useSession } from "../session/useSession.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
+import type { ChordDrop } from "./chordDrop.ts";
+import { ChordFinder } from "./ChordFinder.tsx";
+import type { FoundNote } from "./ChordFinder.tsx";
+import { cssVariables } from "./trackView.ts";
 import { Playhead } from "./Playhead.tsx";
 import type { SectionDrop } from "./sectionDrag.ts";
 import { SongMap } from "./SongMap.tsx";
 import { TimeRuler } from "./TimeRuler.tsx";
-import { TrackRow } from "./TrackRow.tsx";
+import { ChordDropMark, TrackRow } from "./TrackRow.tsx";
 import type { OpenMenu } from "./TrackRow.tsx";
 import { useFollowPlayback } from "./useFollowPlayback.ts";
+import { useChordDrag } from "./useChordDrag.ts";
 import { useLatest } from "./useLatest.ts";
+import { moveMark, useTrackDrag } from "./useTrackDrag.ts";
 import { useRangeWheel } from "./useRangeWheel.ts";
 
 /** What the keys do while the user drags a section. */
@@ -68,6 +74,19 @@ export function SongTab(props: SongTabProps): JSX.Element {
     [latestHost],
   );
   const rowsRef = useOpenRowInView(openTrackId);
+  const { move, grip } = useTrackDrag(session, rowsRef);
+  const trackIds = song.tracks.map(({ id }) => id);
+
+  const [found, setFound] = useState<FoundNote | null>(null);
+  const newTrackRef = useRef<HTMLDivElement>(null);
+  const { drag, grip: gripChord } = useChordDrag(session, rowsRef, newTrackRef, () => setFound(null));
+  const chordDrop = drag?.drop ?? null;
+  const isFull = song.tracks.length >= SONG_LIMITS.tracks.max;
+  // The track can go away, for example with an undo.
+  const shownNote = found && state.tool === "chords" && trackIds.includes(found.trackId) ? found : null;
+  // `onHint` can be new on each render, and the memoized rows must not see that.
+  const latestOnHint = useLatest(onHint);
+  const showHint = useCallback((hint: string | null) => latestOnHint.current(hint), [latestOnHint]);
 
   return (
     <div ref={tabRef} className="ss-song-tab">
@@ -109,6 +128,12 @@ export function SongTab(props: SongTabProps): JSX.Element {
                 placementId={state.placementId}
                 drop={drop?.trackIds.includes(id) ? drop : null}
                 showDropLabel={id === labelTrackId}
+                chordDrop={chordDrop && dropTrackId(chordDrop) === id ? chordDrop : null}
+                chordDropName={chordDrop && dropTrackId(chordDrop) === id ? (drag?.name ?? "") : ""}
+                onFind={setFound}
+                onHint={showHint}
+                moveMark={moveMark(trackIds, move, id)}
+                onGrip={grip}
                 onDrop={setDrop}
                 onMenu={setMenu}
                 onNewInstrument={makeInstrument}
@@ -117,10 +142,39 @@ export function SongTab(props: SongTabProps): JSX.Element {
           </div>
         </>
       )}
-      <AddTrackButton
-        disabled={song.tracks.length >= SONG_LIMITS.tracks.max}
-        onAdd={(position) => host.addTrack(position)}
-      />
+      {drag && !isFull && !song.tracks.some(({ chords }) => chords) ? (
+        <div ref={newTrackRef} className="ss-new-chord-track">
+          <span className="ss-new-chord-track-name">New chord track</span>
+          <div className="ss-new-chord-track-bars">
+            {chordDrop?.kind === "track" && (
+              <ChordDropMark drop={chordDrop} name={drag.name} song={song} range={range} />
+            )}
+          </div>
+        </div>
+      ) : (
+        <AddTrackButton disabled={isFull} onAdd={(position) => host.addTrack(position)} />
+      )}
+      {shownNote && (
+        <ChordFinder
+          // Each click opens a new list, at its own place.
+          key={`${shownNote.position.x} ${shownNote.position.y}`}
+          song={song}
+          note={shownNote}
+          isDragging={drag !== null}
+          onHear={(pitches) => pitches.forEach(session.previewNote)}
+          onGrip={gripChord}
+          onClose={() => setFound(null)}
+        />
+      )}
+      {drag && (
+        <div
+          className={chordDrop ? "ss-chord-drag" : "ss-chord-drag is-refused"}
+          aria-hidden
+          style={cssVariables({ "--ss-x": `${drag.x}px`, "--ss-y": `${drag.y}px` })}
+        >
+          {drag.name}
+        </div>
+      )}
       {menu && (
         <Menu
           items={menu.kind === "track" ? trackMenu : sectionMenu}
@@ -131,6 +185,11 @@ export function SongTab(props: SongTabProps): JSX.Element {
       )}
     </div>
   );
+}
+
+/** Give the track that a chord would go to; null for a new one. */
+function dropTrackId(drop: ChordDrop): string | null {
+  return drop.kind === "track" ? null : drop.trackId;
 }
 
 /** Scroll the tracks so that a track that opens is visible. Returns the ref for the list. */

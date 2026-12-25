@@ -49,6 +49,10 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 - Change a song only with a `SongCommand` (`src/song/commands.ts`), through the session or the
   store. Commands are plain data, and `applyCommand` never changes its argument. One `dispatch`
   is one undo step.
+- The notes of a chord track are calculated by `flattenSong`, never stored: its `notes` are empty. The
+  chords, each with its rhythm, are in `chords`, also in section parts. Code that changes notes must refuse chord tracks.
+- `src/music/chordFinder.ts` ranks the chords with a note, for the Chords tool. `src/editor/chordDrop.ts`
+  decides what a chord does on each type of track.
 - Add menu items and shortcuts in `src/session/actions.ts`. The menu bar, the right-click menus
   and the keys all use that list.
 - Only `src/app/startStudio.tsx` and `src/app/book.tsx` import `webAudio.ts`. Other code uses the `Engine` interface.

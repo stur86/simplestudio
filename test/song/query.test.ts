@@ -250,9 +250,9 @@ describe("placementAt", () => {
 });
 
 describe("checkPlacement", () => {
-  const free = { problem: null, covered: [] };
-  const overlap = { problem: "overlap" as const, covered: [] };
-  const outside = { problem: "outside-song" as const, covered: [] };
+  const free = { problem: null, covered: [], coveredChords: [] };
+  const overlap = { problem: "overlap" as const, covered: [], coveredChords: [] };
+  const outside = { problem: "outside-song" as const, covered: [], coveredChords: [] };
 
   test("finds no problem directly after or directly before another placement", () => {
     const song = arrangedSong();

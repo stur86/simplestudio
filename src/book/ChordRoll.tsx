@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import type { JSX } from "react";
 import { useEngine } from "../applets/EngineContext.tsx";
 import type { BarRange } from "../editor/geometry.ts";
+import { ChordMarks } from "../editor/ChordMarks.tsx";
 import { KeyColumn } from "../editor/KeyColumn.tsx";
 import { NoteBlocks } from "../editor/NoteBlocks.tsx";
 import { Playhead } from "../editor/Playhead.tsx";
@@ -86,42 +87,4 @@ function barName(bar: BarChord | null): string {
 function chordPitches(notes: readonly { pitch: number }[]): PitchWindow {
   const pitches = notes.map(({ pitch }) => pitch);
   return { low: Math.min(LOWEST_VOICE, ...pitches), high: Math.max(LOWEST_VOICE + 11, ...pitches) };
-}
-
-/** Properties of `ChordMarks`. */
-export interface ChordMarksProps {
-  /** What `readChords` gives. */
-  chords: readonly (BarChord | null)[];
-  range: BarRange;
-  pitches: PitchWindow;
-  /** Pixels. */
-  rowHeight: number;
-}
-
-/** Mark the notes of the chord of each bar, in all visible octaves, behind the notes of a roll. */
-export function ChordMarks({ chords, range, pitches, rowHeight }: ChordMarksProps): JSX.Element {
-  const width = 100 / (range.to - range.from);
-  const rows = Array.from({ length: pitches.high - pitches.low + 1 }, (_, row) => pitches.high - row);
-  return (
-    <div className="ss-book-chord-marks" aria-hidden>
-      {chords.slice(range.from, range.to).flatMap((chord, bar) =>
-        rows.flatMap((pitch, row) =>
-          chord?.steps.has(pitch % 12)
-            ? [
-                <span
-                  key={`${bar}/${pitch}`}
-                  className="ss-book-chord-mark"
-                  style={cssVariables({
-                    "--ss-x": `${bar * width}%`,
-                    "--ss-w": `${width}%`,
-                    "--ss-y": `${row * rowHeight}px`,
-                    "--ss-h": `${rowHeight}px`,
-                  })}
-                />,
-              ]
-            : [],
-        ),
-      )}
-    </div>
-  );
 }

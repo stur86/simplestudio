@@ -1,6 +1,10 @@
 # Simple Studio
 
-A simple music composition tool. The same code makes two products:
+A simple music composition tool, with note, chord and drum tracks, sections and your own
+instruments. Use it in your browser, read the tutorial book or download the program at
+**[stur86.github.io/simplestudio](https://stur86.github.io/simplestudio/)**.
+
+The same code makes two products:
 
 - The standalone program: the studio with its own server, which also lets AI agents in.
 - The website: a homepage, the studio, and the tutorial book, in which a reader composes

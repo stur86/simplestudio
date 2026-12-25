@@ -25,6 +25,8 @@ export interface ActionHost {
   newInstrument(target: InstrumentTarget): void;
   /** Let the user add a track, with a menu at a place in pixels of the window. */
   addTrack(position?: { x: number; y: number }): void;
+  /** Choose which tracks show behind the notes of which others. */
+  showOverlays(): void;
   /** Rename the selected section. */
   renameSection(): void;
   showHelp(): void;
@@ -72,7 +74,7 @@ export function createActions(session: Session, host: ActionHost): Actions {
   const menus: ActionMenu[] = [
     { label: "File", items: fileItems(host) },
     { label: "Edit", items: editItems(session) },
-    { label: "View", items: viewItems(session) },
+    { label: "View", items: viewItems(session, host) },
     { label: "Track", items: trackMenu },
     { label: "Section", items: sectionMenu },
     { label: "Play", items: playItems(session) },
@@ -127,8 +129,8 @@ function editItems(session: Session): MenuItem[] {
 }
 
 /** The items of the View menu. */
-function viewItems(session: Session): MenuItem[] {
-  const { tab, range, showOthers } = session.getState();
+function viewItems(session: Session, host: ActionHost): MenuItem[] {
+  const { tab, range } = session.getState();
   const { bars } = session.getSong();
   const isHidden = isSongHidden(session);
   const visibleBars = range.to - range.from;
@@ -157,12 +159,7 @@ function viewItems(session: Session): MenuItem[] {
       run: () => session.setRange(zoomOutFully(range, bars)),
     },
     "separator",
-    {
-      label: "Other tracks",
-      checked: showOthers,
-      disabled: isHidden,
-      run: () => session.setShowOthers(!showOthers),
-    },
+    { label: "Overlays...", disabled: isHidden, run: () => host.showOverlays() },
   ];
 }
 
@@ -179,6 +176,16 @@ function trackItems(session: Session, host: ActionHost): MenuItem[] {
   function moveTo(toIndex: number): void {
     if (trackId !== null) session.send({ type: "moveTrack", trackId, toIndex });
   }
+  /** Add a copy of the selected track below it, and select the copy. */
+  function duplicate(): void {
+    if (trackId === null) return;
+    const newTrackId = session.newId();
+    if (session.send({ type: "duplicateTrack", trackId, newTrackId })) session.selectTrack(newTrackId);
+  }
+  /** Turn the selected chord track into notes. */
+  function convert(): void {
+    if (trackId !== null) session.send({ type: "convertChordTrack", trackId });
+  }
   /** Delete the selected track. */
   function remove(): void {
     if (trackId !== null) session.send({ type: "removeTrack", trackId });
@@ -192,7 +199,13 @@ function trackItems(session: Session, host: ActionHost): MenuItem[] {
       disabled: noTrack || index === tracks.length - 1,
       run: () => moveTo(index + 1),
     },
+    { label: "Duplicate track", disabled: noTrack || isFull, run: duplicate },
     "separator",
+    {
+      label: "Turn into note track",
+      disabled: noTrack || tracks[index]?.chords === undefined,
+      run: convert,
+    },
     { label: "Delete track", disabled: noTrack, run: remove },
   ];
 }

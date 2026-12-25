@@ -62,6 +62,11 @@ export function createNoteEditing(options: NoteEditingOptions): NoteEditing {
   function paste(): void {
     const track = selectedTrack();
     if (!track || clip.length === 0) return;
+    if (track.chords) {
+      const text = "A chord track cannot have notes. Turn it into a note track first.";
+      update({ message: { text, isError: true } });
+      return;
+    }
     if (isDrumClip !== (track.rows !== undefined)) {
       const text = "Notes cannot go from a drum track to another type of track, or back.";
       update({ message: { text, isError: true } });
@@ -85,8 +90,9 @@ export function createNoteEditing(options: NoteEditingOptions): NoteEditing {
 
   /** Select all notes of the selected track. */
   function selectAll(): void {
-    const { trackId } = getState();
-    if (trackId !== null) selectNotes(refsOfTrack(getSong(), trackId));
+    const track = selectedTrack();
+    // The notes of a chord track are calculated, so there is nothing to select.
+    if (track && !track.chords) selectNotes(refsOfTrack(getSong(), track.id));
   }
 
   return { copy, cut, paste, deleteSelection, selectAll };

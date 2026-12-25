@@ -482,7 +482,7 @@ describe("Add track", () => {
   test("the menu has the instruments, a separator and a new instrument", () => {
     setUp();
     chooseMenu("Track", "Add track...");
-    expect(menuTexts("Add track")).toEqual(["Kick", "Snare", "-", "New instrument...", "Drum track"]);
+    expect(menuTexts("Add track")).toEqual(["Kick", "Snare", "-", "New instrument...", "Chord track", "Drum track"]);
   });
 
   test("a choice adds a track with that instrument and selects it", () => {
@@ -520,10 +520,10 @@ describe("Add track", () => {
     }
   });
 
-  test("in a song without instruments the menu has the other two items", () => {
+  test("in a song without instruments the menu has the other three items", () => {
     const { session } = setUp(EMPTY);
     chooseMenu("Track", "Add track...");
-    expect(menuTexts("Add track")).toEqual(["New instrument...", "Drum track"]);
+    expect(menuTexts("Add track")).toEqual(["New instrument...", "Chord track", "Drum track"]);
     chooseItem("Add track", "New instrument...");
     useSound("New instrument", "Tom");
     const { tracks, instruments } = session.getSong();

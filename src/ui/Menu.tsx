@@ -34,8 +34,8 @@ type ActionItem = Exclude<MenuItem, "separator">;
 /** Finds the button that opened a menu, while that menu is open. */
 const OPEN_MENU_BUTTON = '[aria-haspopup="menu"][aria-expanded="true"]';
 
-/** Put the menu at `position`, or as near as possible with all of it in the window. */
-function placeMenu(menu: HTMLElement, position: { x: number; y: number }): void {
+/** Put a menu at `position`, or as near as possible with all of it in the window. */
+export function placeInWindow(menu: HTMLElement, position: { x: number; y: number }): void {
   // Measure at the corner: near the right edge, the browser can make the menu narrower.
   menu.style.setProperty("--ss-x", "0px");
   menu.style.setProperty("--ss-y", "0px");
@@ -163,7 +163,7 @@ export function Menu(props: MenuProps): JSX.Element {
   }
 
   useLayoutEffect(() => {
-    if (menuRef.current) placeMenu(menuRef.current, position);
+    if (menuRef.current) placeInWindow(menuRef.current, position);
   }, [position.x, position.y, items]);
 
   useLayoutEffect(() => {

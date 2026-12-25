@@ -20,6 +20,7 @@
         <strong>Simple Studio</strong>
         <a href="#studio">The studio</a>
         <a href="#book">The book</a>
+        <a href="#reference">Scales and chords</a>
         <a href="#download">Download</a>
       </nav>
       <div class="ss-home-intro">
@@ -38,7 +39,7 @@
       <div class="ss-home-screen">
         <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/studio-dark.webp" />
-            <img src="./src/app/pictures/studio-light.webp" width="1280" height="760" alt="The studio with a song of four tracks: drums, chords, bass, and a melody that is open for changes." />
+            <img src="./src/app/pictures/studio-light.webp" width="1280" height="760" alt="The studio with a song of four tracks: drums, chords, bass, and a melody that is open for changes, with the chords behind it." />
           </picture>
       </div>
     </header>
@@ -49,11 +50,21 @@
         <article class="ss-home-feature is-melody">
           <div>
             <h3>Draw the notes</h3>
-            <p>Click to add a note, and drag to make it longer. Choose a scale, and the notes that belong to it are shaded, so it is easy to find ones that sound right together. One click can also place a whole chord.</p>
+            <p>Click to add a note, and drag to make it longer. Choose a scale, and the notes that belong to it are shaded, so it is easy to find ones that sound right together. Not sure what goes with a note? Click it with the Chords tool to see the chords that contain it, and drag one into your song.</p>
           </div>
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/notes-dark.webp" />
-            <img src="./src/app/pictures/notes-light.webp" width="750" height="240" alt="A flute melody on a grid of notes, with the notes of A minor shaded." loading="lazy" />
+            <img src="./src/app/pictures/notes-light.webp" width="750" height="240" alt="A flute melody on a grid of notes, with the notes of A minor shaded, and the chord of each bar behind it." loading="lazy" />
+          </picture>
+        </article>
+        <article class="ss-home-feature is-chords">
+          <div>
+            <h3>Plan the chords</h3>
+            <p>Give each bar a chord, and draw the rhythm it plays. Hear the notes together or one after the other, and turn the chords into notes when you want to change the details. While you write a melody, you can keep the chords in view behind it.</p>
+          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/chords-dark.webp" />
+            <img src="./src/app/pictures/chords-light.webp" width="750" height="240" alt="A chord track with the chords Am, F, C and G, the notes they play, and the rhythm of each bar." loading="lazy" />
           </picture>
         </article>
         <article class="ss-home-feature is-drums">
@@ -135,6 +146,17 @@
           <p class="ss-home-actions">
             <a class="ss-home-button is-main" href="./tutorial.html">Read the book</a>
           </p>
+          <div class="ss-home-reference" id="reference">
+            <h3>Look things up</h3>
+            <p>Tables that you can use without reading the book. You can listen to most of what is in them.</p>
+            <ul>
+              <li><a href="./book/all-scales.html">All the scales</a></li>
+              <li><a href="./book/all-chords.html">All the chords</a></li>
+              <li><a href="./book/all-progressions.html">Chord progressions by mood</a></li>
+              <li><a href="./book/all-drums.html">Drum patterns</a></li>
+              <li><a href="./book/words.html">Musical words</a></li>
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -142,7 +164,7 @@
         <h2 id="download-title">Keep the studio on your computer</h2>
         <p class="ss-home-lead">
           The downloaded program is the same studio. It works without an internet connection, and AI
-          agents can work on your songs with you. The newest version is <strong>0.2.0</strong>.
+          agents can work on your songs with you. The newest version is <strong>0.3.0</strong>.
         </p>
         <div class="ss-home-systems">
           <div>
@@ -202,6 +224,7 @@
       <strong>Simple Studio</strong>
       <a href="./studio.html">Open the studio</a>
       <a href="./tutorial.html">Tutorial book</a>
+      <a href="#reference">Scales and chords</a>
       <a href="#download">Download</a>
       <p>© 2026 Simone Sturniolo. Made with Bun and Claude.</p>
     </footer>

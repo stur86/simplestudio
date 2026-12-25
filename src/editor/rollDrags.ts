@@ -19,7 +19,7 @@ import type { PitchWindow } from "./trackView.ts";
 const HIGHEST_PITCH = 127;
 
 /** Velocity of a drawn note. */
-const DRAWN_VELOCITY = 0.8;
+export const DRAWN_VELOCITY = 0.8;
 
 /** What every drag has. */
 interface DragBase {
@@ -90,7 +90,7 @@ export function createDrawDrag(
 }
 
 /** Tell if a track already has a note of this pitch at a tick. */
-function isSounding(song: Song, trackId: string, pitch: number, tick: number): boolean {
+export function isSounding(song: Song, trackId: string, pitch: number, tick: number): boolean {
   return flattenSong(song).some(
     (note) =>
       note.trackId === trackId &&

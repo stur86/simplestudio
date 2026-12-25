@@ -33,6 +33,7 @@ function setUp(trackChanges: Partial<MelodyTrack> = {}, selected = false, open =
     onSelect: mock(() => {}),
     onOpen: mock(() => {}),
     onClose: mock(() => {}),
+    onGrip: mock(() => {}),
     onCommand: mock((_command: SongCommand) => {}),
     onEditInstrument: mock(() => {}),
     onNewInstrument: mock(() => {}),

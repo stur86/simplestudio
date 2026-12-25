@@ -4,20 +4,29 @@
 // renders only the track that it changes.
 
 import { memo, useMemo } from "react";
-import type { JSX } from "react";
+import type { JSX, PointerEvent as ReactPointerEvent } from "react";
 import type { Player } from "../player/player.ts";
 import type { InstrumentTarget } from "../session/actions.ts";
 import type { Session, SessionState } from "../session/session.ts";
 import type { Section, Song } from "../song/model.ts";
+import { barTicks } from "../song/query.ts";
+import type { FlatNote } from "../song/query.ts";
+import { ChordEditor } from "./ChordEditor.tsx";
+import type { ChordDrop } from "./chordDrop.ts";
+import { noteHint } from "./chordFacts.ts";
+import type { FoundNote } from "./ChordFinder.tsx";
+import { ChordNames } from "./ChordMarks.tsx";
 import { DropPreview } from "./DropPreview.tsx";
 import type { BarRange } from "./geometry.ts";
 import { PianoRoll } from "./PianoRoll.tsx";
 import { Playhead } from "./Playhead.tsx";
+import { DRAWN_VELOCITY } from "./rollDrags.ts";
 import type { SectionDrop } from "./sectionDrag.ts";
 import { SectionLane } from "./SectionLane.tsx";
 import { TrackControls } from "./TrackControls.tsx";
 import { TrackStrip } from "./TrackStrip.tsx";
-import { drumRows } from "./trackView.ts";
+import { cssVariables, drumRows, isChordTrack, spanPercent } from "./trackView.ts";
+import type { MoveMark } from "./useTrackDrag.ts";
 
 /** A menu that a right click opened, at a place in pixels of the window. */
 export interface OpenMenu {
@@ -42,6 +51,17 @@ export interface TrackRowProps {
   drop: SectionDrop | null;
   /** Show on this track what the drag does. */
   showDropLabel: boolean;
+  /** The present drag of a chord, if a release would change this track. */
+  chordDrop: ChordDrop | null;
+  /** The name of that chord. */
+  chordDropName: string;
+  /** The user asks for the chords with a note. */
+  onFind: (note: FoundNote) => void;
+  onHint: (hint: string | null) => void;
+  /** What the row shows while the user drags a track. */
+  moveMark: MoveMark;
+  /** Start to drag this track to another place. */
+  onGrip: (event: ReactPointerEvent, trackId: string) => void;
   onDrop: (drop: SectionDrop | null) => void;
   onMenu: (menu: OpenMenu) => void;
   onNewInstrument: (target: InstrumentTarget) => void;
@@ -51,12 +71,14 @@ export interface TrackRowProps {
 export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Element | null {
   const { session, player, song, trackId, range, isSelected, rollState, drop, onMenu } = props;
   const markedNoteKeys = useMemo(() => coveredKeys(drop), [drop]);
+  const markedBars = useMemo(() => coveredBars(drop, trackId), [drop, trackId]);
   const track = song.tracks.find(({ id }) => id === trackId);
   if (!track) return null;
   const isOpen = rollState !== null;
   const classes = ["ss-track-row"];
   if (isSelected) classes.push("is-selected");
   if (isOpen) classes.push("is-open");
+  if (props.moveMark) classes.push(`is-${props.moveMark}`);
 
   /** Open an instrument of this track on its own tab. */
   function editInstrument(instrumentId: string): void {
@@ -74,6 +96,7 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
         onSelect={() => session.selectTrack(trackId)}
         onOpen={() => session.openTrack(trackId)}
         onClose={session.closeTrack}
+        onGrip={(event) => props.onGrip(event, trackId)}
         onCommand={(command) => session.send(command)}
         onEditInstrument={editInstrument}
         onNewInstrument={props.onNewInstrument}
@@ -90,7 +113,16 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
           onDrop={props.onDrop}
           onMenu={(position) => onMenu({ kind: "section", position })}
         />
-        {rollState ? (
+        {rollState && track.chords ? (
+          <ChordEditor
+            session={session}
+            song={song}
+            track={track}
+            state={rollState}
+            markedBars={markedBars}
+            playhead={<Playhead player={player} range={range} song={song} />}
+          />
+        ) : rollState ? (
           <RollOfTrack
             session={session}
             player={player}
@@ -98,6 +130,9 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
             trackId={trackId}
             state={rollState}
             markedNoteKeys={markedNoteKeys}
+            chordDrop={props.chordDrop}
+            onFind={props.onFind}
+            onHint={props.onHint}
           />
         ) : (
           <StripOfTrack
@@ -107,7 +142,18 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
             trackId={trackId}
             range={range}
             markedNoteKeys={markedNoteKeys}
+            markedBars={markedBars}
           />
+        )}
+        {props.chordDrop && !(props.chordDrop.kind === "notes" && props.chordDrop.isExact) && (
+          <div className="ss-track-row-preview">
+            <ChordDropMark
+              drop={props.chordDrop}
+              name={props.chordDropName}
+              song={song}
+              range={range}
+            />
+          </div>
         )}
         {drop && (
           <div className="ss-track-row-preview">
@@ -125,11 +171,42 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps): JSX.Elemen
   );
 }, hasSameRow);
 
+/** Mark the bar that a chord would go to, with the name of the chord. */
+export function ChordDropMark(props: {
+  drop: ChordDrop;
+  name: string;
+  song: Song;
+  range: BarRange;
+}): JSX.Element {
+  const { drop, name, song, range } = props;
+  const ticks = barTicks(song);
+  const start = drop.kind === "notes" ? drop.start : drop.bar * ticks;
+  const { left, width } = spanPercent(start, ticks, range, song);
+  return (
+    <div
+      className="ss-drop-preview"
+      data-testid="chord-drop"
+      style={cssVariables({ "--ss-x": `${left}%`, "--ss-w": `${width}%` })}
+    >
+      <span className="ss-drop-preview-label">{name}</span>
+    </div>
+  );
+}
+
 /** Give the keys of the notes that a drop would replace; undefined if there are none. */
 function coveredKeys(drop: SectionDrop | null): ReadonlySet<string> | undefined {
   // Without a new empty set, a drag that covers nothing does not render the notes.
   if (!drop || drop.covered.length === 0) return undefined;
   return new Set(drop.covered.map(({ key }) => key));
+}
+
+/** No bars, always the same object, so that it does not cause a render. */
+const NO_BARS: readonly number[] = [];
+
+/** Give the bars of a track with a chord that a drop would replace. */
+function coveredBars(drop: SectionDrop | null, trackId: string): readonly number[] {
+  const covered = drop?.coveredChords.filter((chord) => chord.trackId === trackId) ?? [];
+  return covered.length > 0 ? covered.map(({ bar }) => bar) : NO_BARS;
 }
 
 /** From this number of visible bars down, there is space for larger notes. */
@@ -143,12 +220,6 @@ function rowHeightFor({ from, to }: BarRange): number {
 /** Height of one drum in pixels. */
 const DRUM_ROW_HEIGHT = 28;
 
-/** List the tracks to show behind a track. The rows of a drum track are not pitches. */
-function ghostsFor(song: Song, trackId: string): string[] {
-  const melodyIds = song.tracks.filter(({ rows }) => !rows).map(({ id }) => id);
-  return melodyIds.includes(trackId) ? melodyIds : [];
-}
-
 /** What the roll and the strip of a track both need. */
 interface TrackNotesProps {
   session: Session;
@@ -159,38 +230,71 @@ interface TrackNotesProps {
 }
 
 /** Properties of `RollOfTrack`. */
-interface RollOfTrackProps extends TrackNotesProps {
+interface RollOfTrackProps
+  extends TrackNotesProps,
+    Pick<TrackRowProps, "chordDrop" | "onFind" | "onHint"> {
   state: SessionState;
 }
 
 /** Show the roll of the open track, connected to the session. */
 function RollOfTrack(props: RollOfTrackProps): JSX.Element {
-  const { session, player, song, trackId, state, markedNoteKeys } = props;
+  const { session, player, song, trackId, state, markedNoteKeys, chordDrop, onFind, onHint } = props;
   const { range } = state;
+  const previewNotes = useMemo(() => notesOfDrop(chordDrop), [chordDrop]);
+  const overlays = song.tracks.find(({ id }) => id === trackId)?.overlays;
   return (
-    <PianoRoll
-      song={song}
-      trackId={trackId}
-      range={range}
-      grid={state.grid}
-      tool={state.tool}
-      chord={state.chord}
-      rowHeight={drumRows(song, trackId) ? DRUM_ROW_HEIGHT : rowHeightFor(range)}
-      selection={state.notes}
-      onSelect={session.selectNotes}
-      onEdit={session.send}
-      onPreviewNote={session.previewNote}
-      ghostTrackIds={state.showOthers ? ghostsFor(song, trackId) : undefined}
-      markedNoteKeys={markedNoteKeys}
-      playhead={<Playhead player={player} range={range} song={song} />}
-      newId={session.newId}
-    />
+    <>
+      {overlays
+        ?.filter((id) => isChordTrack(song, id))
+        .map((id) => <ChordNames key={id} song={song} trackId={id} range={range} />)}
+      <PianoRoll
+        song={song}
+        trackId={trackId}
+        range={range}
+        grid={state.grid}
+        tool={state.tool}
+        chord={state.chord}
+        rowHeight={drumRows(song, trackId) ? DRUM_ROW_HEIGHT : rowHeightFor(range)}
+        selection={state.notes}
+        onSelect={session.selectNotes}
+        onEdit={session.send}
+        finder={{
+          onHover: (place) =>
+            onHint(place && noteHint(song, trackId, place.bar, place.pitch)),
+          onPress: (place, position) => onFind({ ...place, trackId, position }),
+        }}
+        previewNotes={previewNotes}
+        onPreviewNote={session.previewNote}
+        ghostTrackIds={overlays}
+        markedNoteKeys={markedNoteKeys}
+        playhead={<Playhead player={player} range={range} song={song} />}
+        newId={session.newId}
+      />
+    </>
   );
+}
+
+/** Make the notes of a chord that is above the open roll. */
+function notesOfDrop(drop: ChordDrop | null): FlatNote[] | undefined {
+  if (drop?.kind !== "notes" || !drop.isExact) return undefined;
+  const { trackId, start, length, pitches } = drop;
+  return pitches.map((pitch) => ({
+    key: `drop ${pitch}`,
+    noteId: `drop ${pitch}`,
+    trackId,
+    placementId: null,
+    sectionId: null,
+    pitch,
+    start,
+    length,
+    velocity: DRAWN_VELOCITY,
+  }));
 }
 
 /** Properties of `StripOfTrack`. */
 interface StripOfTrackProps extends TrackNotesProps {
   range: BarRange;
+  markedBars: readonly number[];
 }
 
 /** Show the strip of a track. A press on it opens the track, which then has the roll. */
@@ -198,6 +302,9 @@ const StripOfTrack = memo(function StripOfTrack(props: StripOfTrackProps): JSX.E
   const { session, player, song, trackId, range, markedNoteKeys } = props;
   return (
     <div className="ss-track-row-strip" onPointerDown={() => session.openTrack(trackId)}>
+      {isChordTrack(song, trackId) && (
+        <ChordNames song={song} trackId={trackId} range={range} markedBars={props.markedBars} />
+      )}
       <TrackStrip
         song={song}
         trackId={trackId}

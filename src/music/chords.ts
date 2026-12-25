@@ -1,4 +1,6 @@
-// The chords that the user can add with one click.
+// The chords that the user can add with one click, and their names.
+
+import { NOTE_NAMES } from "./notes.ts";
 
 /** One kind of chord. */
 export interface Chord {
@@ -56,4 +58,36 @@ export const CHORD_GROUPS: readonly ChordGroup[] = [
 export function getChord(id: string): Chord {
   const chords = CHORD_GROUPS.flatMap((group) => group.chords);
   return chords.find((chord) => chord.id === id) ?? SINGLE_NOTE;
+}
+
+/** A chord on a root, without an octave. */
+export interface KeyChord {
+  /** Semitones above C, 0..11. */
+  readonly root: number;
+  readonly chord: Chord;
+}
+
+/** What follows the root in the short name of a chord. */
+const SUFFIXES: Readonly<Record<string, string>> = {
+  major: "",
+  minor: "m",
+  diminished: " dim",
+  augmented: " aug",
+  sus2: "sus2",
+  sus4: "sus4",
+  "dominant-7": "7",
+  "major-7": "maj7",
+  "minor-7": "m7",
+  "half-diminished-7": "m7♭5",
+  "diminished-7": "dim7",
+  "major-6": "6",
+  "minor-6": "m6",
+  "add-9": "add9",
+  power: "5",
+  octave: " octave",
+};
+
+/** Name a chord in the short way, for example "Am" or "B dim". */
+export function chordName({ root, chord }: KeyChord): string {
+  return `${NOTE_NAMES[root]}${SUFFIXES[chord.id] ?? ` ${chord.name}`}`;
 }
