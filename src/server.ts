@@ -6,6 +6,7 @@ import { MCP_PATH } from "./agent/protocol.ts";
 import { createAgentRoutes } from "./server/agentRoutes.ts";
 import { createBridge } from "./server/bridge.ts";
 import type { Bridge } from "./server/bridge.ts";
+import { stopAtStart } from "./server/startFailure.ts";
 
 // `bun --hot` runs this file again after a change, but the pages stay connected. Thus the
 // object that knows them must stay too.
@@ -17,10 +18,16 @@ const agent = createAgentRoutes({
   exportsFolder: join(homedir(), ".cache", "simple-studio", "exports"),
 });
 
-const server = Bun.serve({
-  routes: { "/": studio, ...agent.routes },
-  websocket: agent.websocket,
-});
+/** Start the server. If the port is not free, tell the user what to do. */
+function startServer() {
+  try {
+    return Bun.serve({ routes: { "/": studio, ...agent.routes }, websocket: agent.websocket });
+  } catch (error) {
+    return stopAtStart(error);
+  }
+}
+
+const server = startServer();
 
 // Terminals turn a plain URL into a clickable link.
 console.log(`Simple Studio is running at ${server.url}`);

@@ -74,10 +74,6 @@ img {
 .ss-home-button:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.ss-home-button small {
-  font-size: 14px;
-  font-weight: 400;
-}
 .ss-home-button.is-main {
   border-color: var(--action);
   background: var(--action);

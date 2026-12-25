@@ -6,9 +6,12 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { crc32, deflateRaw } from "node:zlib";
+import { withIcon } from "./windows-icon.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const FOLDER = join(ROOT, "dist/downloads");
+/** The icon of the pages, as an image of 256 by 256 pixels. */
+const ICON_FILE = join(import.meta.dir, "windows-icon.png");
 
 /** The address of the files of the newest release. */
 export const RELEASE_URL = "https://github.com/stur86/simplestudio/releases/latest/download/";
@@ -66,7 +69,9 @@ async function buildDownload(folder: string, download: (typeof DOWNLOADS)[number
   });
   const errors = await new Response(build.stderr).text();
   if ((await build.exited) !== 0) throw new Error(`${target} does not build.\n${errors}`);
-  const data = await zipProgram(program, await Bun.file(file).bytes());
+  const built = await Bun.file(file).bytes();
+  const isWindows = target.startsWith("bun-windows");
+  const data = await zipProgram(program, isWindows ? withIcon(built, await Bun.file(ICON_FILE).bytes()) : built);
   await Bun.write(join(FOLDER, zip), data);
   console.log(`${zip}  ${(data.length / 1e6).toFixed(0)} MB`);
 }
