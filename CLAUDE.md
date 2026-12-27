@@ -39,6 +39,8 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 - `src/player`: plays a song on an engine, and makes WAV files.
 - `src/song/library.ts` is the interface for songs saved under names; `src/app/browserLibrary.ts` keeps
   them in the browser. The entry points choose the library, and `src/studio/useSongLibrary.ts` uses it.
+- `src/song/barCommands.ts` inserts, removes, moves and pastes bars, for the Song Map tab
+  (`src/editor/BarMap.tsx`). A copy of a section that a change cuts becomes free notes.
 - `src/session`: what the user sees of the open song (tab, tool, selection), and all menu actions.
 - `src/ui`, `src/applets`, `src/editor`: common controls, instrument controls, the song editor.
 - `src/studio`: the program around one session, with its menus and dialogs.

@@ -57,6 +57,8 @@ export interface Actions {
   trackMenu: MenuItem[];
   /** The items of the Section menu. */
   sectionMenu: MenuItem[];
+  /** All that the Song Map tab can do with the selected bars. */
+  barMenu: MenuItem[];
   /**
    * Run the enabled item that has the shortcut of a key event.
    *
@@ -78,17 +80,26 @@ const SHORTCUTS_WHILE_TYPING: readonly string[] = ["Ctrl+S", "Ctrl+O"];
 export function createActions(session: Session, host: ActionHost): Actions {
   const trackMenu = trackItems(session, host);
   const sectionMenu = sectionItems(session, host);
+  const clipItems = session.getState().tab === "map" ? barClipItems(session) : noteClipItems(session);
+  const barItems = barsItems(session);
   const menus: ActionMenu[] = [
     { label: "File", items: fileItems(host) },
-    { label: "Edit", items: editItems(session) },
+    { label: "Edit", items: [...historyItems(session), "separator", ...clipItems] },
     { label: "View", items: viewItems(session, host) },
     { label: "Track", items: trackMenu },
     { label: "Section", items: sectionMenu },
+    { label: "Bars", items: barItems },
     { label: "Play", items: playItems(session) },
     { label: "Help", items: helpItems(host) },
   ];
   const items = menus.flatMap((menu) => menu.items);
-  return { menus, trackMenu, sectionMenu, handleKey: (event) => runShortcut(items, event) };
+  return {
+    menus,
+    trackMenu,
+    sectionMenu,
+    barMenu: [...clipItems, "separator", ...barItems],
+    handleKey: (event) => runShortcut(items, event),
+  };
 }
 
 /** The items of the File menu. */
@@ -119,18 +130,55 @@ function helpItems(host: ActionHost): MenuItem[] {
   ];
 }
 
-/** The items of the Edit menu. */
-function editItems(session: Session): MenuItem[] {
-  const { canUndo, canRedo, canPaste, notes, placementId, trackId, isTrackOpen } = session.getState();
+/** The items of the Edit menu for the history. */
+function historyItems(session: Session): MenuItem[] {
+  const { canUndo, canRedo } = session.getState();
+  return [
+    { label: "Undo", shortcut: "Ctrl+Z", disabled: !canUndo, run: () => session.undo() },
+    { label: "Redo", shortcut: "Ctrl+Y", disabled: !canRedo, run: () => session.redo() },
+  ];
+}
+
+/** The items of the Edit menu for the selected bars. They are for the Song Map tab. */
+function barClipItems(session: Session): MenuItem[] {
+  const { selectedBars, canPasteBars } = session.getState();
+  const { bars } = session.getSong();
+  const none = selectedBars === null;
+  // A song must keep at least one bar.
+  const isAll = selectedBars !== null && selectedBars.to - selectedBars.from === bars;
+  return [
+    { label: "Cut", shortcut: "Ctrl+X", disabled: none || isAll, run: () => session.cutBars() },
+    { label: "Copy", shortcut: "Ctrl+C", disabled: none, run: () => session.copyBars() },
+    { label: "Paste", shortcut: "Ctrl+V", disabled: none || !canPasteBars, run: () => session.pasteBars("over") },
+    { label: "Delete", shortcut: "Delete", disabled: none || isAll, run: () => session.deleteBars() },
+    { label: "Select all", shortcut: "Ctrl+A", run: () => session.selectBars({ from: 0, to: bars }) },
+  ];
+}
+
+/** The items of the Bars menu. */
+function barsItems(session: Session): MenuItem[] {
+  const { tab, selectedBars, canPasteBars } = session.getState();
+  const { bars } = session.getSong();
+  const none = tab !== "map" || selectedBars === null;
+  const isFull = bars >= SONG_LIMITS.bars.max;
+  return [
+    { label: "Paste after", disabled: tab !== "map" || !canPasteBars, run: () => session.pasteBars("after") },
+    { label: "Insert bar before", disabled: none || isFull, run: () => session.insertBar("before") },
+    { label: "Insert bar after", disabled: none || isFull, run: () => session.insertBar("after") },
+    { label: "Move earlier", disabled: none || selectedBars.from === 0, run: () => session.moveBars(-1) },
+    { label: "Move later", disabled: none || selectedBars.to === bars, run: () => session.moveBars(1) },
+  ];
+}
+
+/** The items of the Edit menu for the selected notes, or the selected copy of a section. */
+function noteClipItems(session: Session): MenuItem[] {
+  const { canPaste, notes, placementId, trackId, isTrackOpen } = session.getState();
   const isHidden = isSongHidden(session);
   const noNotes = isHidden || notes.length === 0;
   // These change or select notes, which a closed track does not let the user edit.
   const noTrack = isHidden || trackId === null || !isTrackOpen;
   const noSelection = noNotes && (isHidden || placementId === null);
   return [
-    { label: "Undo", shortcut: "Ctrl+Z", disabled: !canUndo, run: () => session.undo() },
-    { label: "Redo", shortcut: "Ctrl+Y", disabled: !canRedo, run: () => session.redo() },
-    "separator",
     { label: "Cut", shortcut: "Ctrl+X", disabled: noNotes, run: () => session.cut() },
     { label: "Copy", shortcut: "Ctrl+C", disabled: noNotes, run: () => session.copy() },
     { label: "Paste", shortcut: "Ctrl+V", disabled: noTrack || !canPaste, run: () => session.paste() },
@@ -150,6 +198,7 @@ function viewItems(session: Session, host: ActionHost): MenuItem[] {
   return [
     { label: "Instruments", checked: tab === "instruments", run: () => session.setTab("instruments") },
     { label: "Song", checked: tab === "song", run: () => session.setTab("song") },
+    { label: "Song Map", checked: tab === "map", run: () => session.setTab("map") },
     "separator",
     {
       label: "Zoom in",

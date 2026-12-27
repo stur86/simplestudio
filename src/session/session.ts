@@ -17,13 +17,14 @@ import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import type { SongStore } from "../song/store.ts";
 import { fitLoop, fitNotes } from "./fitState.ts";
+import { createBarEditing } from "./barEditing.ts";
 import { createNoteEditing } from "./noteEditing.ts";
 import { playPreview } from "./notePreview.ts";
 import { barsOfPlacement, burstControl, copyDropAfter } from "./songFacts.ts";
 import { createStateKeeper } from "./stateKeeper.ts";
 
 /** The parts of the program that the user can open. */
-export type Tab = "song" | "instruments";
+export type Tab = "song" | "instruments" | "map";
 
 /** All that the user sees, except the song itself. It never changes: each change makes a new one. */
 export interface SessionState {
@@ -50,6 +51,10 @@ export interface SessionState {
   readonly startTick: number;
   /** The bars that repeat; null if none do. */
   readonly loop: BarRange | null;
+  /** The bars that the user selected on the Song Map tab. Always inside the song. */
+  readonly selectedBars: BarRange | null;
+  /** There are copied bars, from this song. */
+  readonly canPasteBars: boolean;
   /** The name of the open song in the library of saved songs; null if it has none. */
   readonly savedName: string | null;
   /** There are copied notes. */
@@ -112,6 +117,21 @@ export interface Session {
   deleteSelection(): void;
   /** Select all notes of the selected track. */
   selectAll(): void;
+
+  /** Select bars of the whole song; null for none. */
+  selectBars(bars: BarRange | null): void;
+  copyBars(): void;
+  cutBars(): void;
+  /**
+   * Put the copied bars over the song from the first selected bar on. With "after", put them
+   * between the selected bars and the next one; without a selection, at the end of the song.
+   */
+  pasteBars(place: "over" | "after"): void;
+  deleteBars(): void;
+  /** Add one empty bar beside the selected ones, and select it. */
+  insertBar(side: "before" | "after"): void;
+  /** Move the selected bars past the bar or the section beside them. */
+  moveBars(direction: -1 | 1): void;
 
   /** Do a drag of a section. */
   drop(drop: SectionDrop): void;
@@ -351,6 +371,7 @@ export function createSession(options: SessionOptions): Session {
     toggleLoop,
     togglePlay,
     ...createNoteEditing({ getSong, keeper, send, selectNotes, newId }),
+    ...createBarEditing({ getSong, keeper, send, newId }),
     drop,
     copyAfter,
     undo: () => moveInHistory(store.undo),

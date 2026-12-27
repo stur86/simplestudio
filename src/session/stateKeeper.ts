@@ -24,6 +24,8 @@ const FIRST_STATE: SessionState = {
   placementId: null,
   startTick: 0,
   loop: null,
+  selectedBars: null,
+  canPasteBars: false,
   savedName: null,
   canPaste: false,
   canUndo: false,

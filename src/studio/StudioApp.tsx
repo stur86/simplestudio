@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { JSX } from "react";
+import { BarMap } from "../editor/BarMap.tsx";
 import { SongTab } from "../editor/SongTab.tsx";
 import type { Player } from "../player/player.ts";
 import { createActions } from "../session/actions.ts";
@@ -26,6 +27,7 @@ import { useStudioKeys } from "./useStudioKeys.ts";
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: "instruments", label: "Instruments" },
   { id: "song", label: "Song" },
+  { id: "map", label: "Song Map" },
 ];
 
 /** Properties of `StudioApp`. */
@@ -105,7 +107,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
     goHome,
   };
-  const { menus, trackMenu, sectionMenu } = createActions(session, host);
+  const { menus, trackMenu, sectionMenu, barMenu } = createActions(session, host);
   useStudioKeys(session, host, dialog !== null);
 
   return (
@@ -121,7 +123,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
         </div>
         <TabButtons openTab={state.tab} onOpen={session.setTab} />
       </div>
-      {state.tab === "song" && <Toolbar session={session} onOverlays={showOverlays} />}
+      {state.tab !== "instruments" && <Toolbar session={session} barMenu={barMenu} />}
       <div className="ss-studio-main">
         {state.tab === "song" ? (
           <SongTab
@@ -132,6 +134,8 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
             sectionMenu={sectionMenu}
             onHint={setHint}
           />
+        ) : state.tab === "map" ? (
+          <BarMap session={session} player={player} barMenu={barMenu} />
         ) : (
           <InstrumentsTab
             session={session}

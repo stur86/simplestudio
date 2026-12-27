@@ -24,6 +24,7 @@ export function fitState(state: SessionState, song: Song): SessionState {
     placementId: placementExists ? state.placementId : null,
     startTick: Math.max(0, Math.min(state.startTick, songTicks(song) - TICKS_PER_BEAT)),
     loop: fitLoop(state.loop, song),
+    selectedBars: fitLoop(state.selectedBars, song),
   };
 }
 
@@ -38,7 +39,7 @@ export function fitNotes(
   return currentRefs(song, refs).filter(({ noteId }) => idsOnTrack.has(noteId));
 }
 
-/** Cut a loop to the song. Null if no bar of it is in the song. */
+/** Cut a loop, or other bars, to the song. Null if no bar of it is in the song. */
 export function fitLoop(loop: BarRange | null, song: Song): BarRange | null {
   if (!loop) return null;
   const from = Math.max(0, loop.from);
@@ -63,6 +64,7 @@ export function keepEqualParts(previous: SessionState, next: SessionState): Sess
     range: keep("range"),
     notes: keep("notes"),
     loop: keep("loop"),
+    selectedBars: keep("selectedBars"),
     message: keep("message"),
   };
 }
