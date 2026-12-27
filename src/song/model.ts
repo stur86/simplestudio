@@ -193,7 +193,9 @@ export type SongErrorCode =
   | "covers-notes"
   | "outside-song"
   | "has-sections"
-  | "in-use";
+  | "in-use"
+  /** The place of the saved songs refused an operation. */
+  | "storage";
 
 /** Raised when a change or a file would not give a valid song. */
 export class SongError extends Error {

@@ -30,6 +30,10 @@ test("only the standalone program imports the connection for agents", async () =
   expect(pages).toEqual(["app/standaloneStudio.tsx"]);
 });
 
+test("only the entry points of the studio choose where the saved songs are", async () => {
+  expect(await importers(/\/browserLibrary\.ts$/)).toEqual(["app/siteStudio.tsx", "app/standaloneStudio.tsx"]);
+});
+
 /** The pages of the book, as paths from the root of the project. */
 async function bookPages(): Promise<string[]> {
   return (await Array.fromAsync(new Glob("book/*.html").scan(`${SRC}/..`))).sort();

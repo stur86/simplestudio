@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import type { JSX } from "react";
+import { BarMap } from "../editor/BarMap.tsx";
 import { SongTab } from "../editor/SongTab.tsx";
 import type { Player } from "../player/player.ts";
 import { createActions } from "../session/actions.ts";
 import type { ActionHost, InstrumentTarget } from "../session/actions.ts";
 import type { Session, Tab } from "../session/session.ts";
 import { useSession } from "../session/useSession.ts";
+import type { SongLibrary } from "../song/library.ts";
 import type { Song } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
 import { MenuBar } from "../ui/MenuBar.tsx";
@@ -18,12 +20,14 @@ import { StudioDialogs } from "./StudioDialogs.tsx";
 import type { OpenDialog } from "./StudioDialogs.tsx";
 import { Toolbar } from "./Toolbar.tsx";
 import { useSongFiles } from "./useSongFiles.tsx";
+import { useSongLibrary } from "./useSongLibrary.ts";
 import { useStudioKeys } from "./useStudioKeys.ts";
 
 /** The tabs in order, with their names on the screen. */
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: "instruments", label: "Instruments" },
   { id: "song", label: "Song" },
+  { id: "map", label: "Song Map" },
 ];
 
 /** Properties of `StudioApp`. */
@@ -33,9 +37,11 @@ export interface StudioAppProps {
   player: Player;
   /** Makes the song for "New song". */
   newSong: () => Song;
+  /** Keeps songs under names. */
+  library: SongLibrary;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: string | Blob) => void;
-  /** Makes a sound file of some bars. Null if nothing can be heard in them. */
+  /** Makes the sound files of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
   /** Address for AI agents; null if they cannot use this page. */
   agentUrl: string | null;
@@ -45,14 +51,16 @@ export interface StudioAppProps {
 
 /** Show the whole program. It needs an `EngineProvider` above it. */
 export function StudioApp(props: StudioAppProps): JSX.Element {
-  const { session, player, newSong, saveFile, renderAudio, agentUrl, goHome } = props;
+  const { session, player, newSong, library, saveFile, renderAudio, agentUrl, goHome } = props;
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const savedSongs = useSongLibrary({ session, library, onDialog: setDialog });
   const { fields, ...fileActions } = useSongFiles({
     session,
     newSong,
+    mayReplace: savedSongs.mayReplace,
     saveFile,
     onDialog: setDialog,
   });
@@ -89,6 +97,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
 
   const host: ActionHost = {
     ...fileActions,
+    ...savedSongs.menuActions,
     addTrack,
     newInstrument,
     renameSection,
@@ -98,7 +107,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
     goHome,
   };
-  const { menus, trackMenu, sectionMenu } = createActions(session, host);
+  const { menus, trackMenu, sectionMenu, barMenu } = createActions(session, host);
   useStudioKeys(session, host, dialog !== null);
 
   return (
@@ -114,7 +123,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
         </div>
         <TabButtons openTab={state.tab} onOpen={session.setTab} />
       </div>
-      {state.tab === "song" && <Toolbar session={session} onOverlays={showOverlays} />}
+      {state.tab !== "instruments" && <Toolbar session={session} barMenu={barMenu} />}
       <div className="ss-studio-main">
         {state.tab === "song" ? (
           <SongTab
@@ -125,6 +134,8 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
             sectionMenu={sectionMenu}
             onHint={setHint}
           />
+        ) : state.tab === "map" ? (
+          <BarMap session={session} player={player} barMenu={barMenu} />
         ) : (
           <InstrumentsTab
             session={session}
@@ -142,6 +153,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
           menus={menus}
           renderAudio={renderAudio}
           saveFile={saveFile}
+          libraryActions={savedSongs.dialogActions}
           onOpen={setDialog}
           onClose={() => setDialog(null)}
         />

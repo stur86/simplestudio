@@ -9,6 +9,12 @@ import type { Engine } from "../src/engine/engine.ts";
 import { envelopeAt } from "../src/engine/voicePlan.ts";
 import { createWebAudioEngine } from "../src/engine/webAudio.ts";
 import { midiToFreq } from "../src/music/notes.ts";
+import { renderSong } from "../src/player/renderSong.ts";
+import type { AudioEnding, SongAudio } from "../src/player/renderSong.ts";
+import { createInstrument } from "../src/instruments/instrument.ts";
+import { applyCommand, createSong } from "../src/song/commands.ts";
+import type { SongCommand } from "../src/song/commands.ts";
+import type { Song } from "../src/song/model.ts";
 
 /** One measured value and if it is good. */
 interface Measurement {
@@ -1209,6 +1215,74 @@ const presetChecks: Check[] = [
   ),
 ];
 
+// ---- Exported loops ----
+
+/** Two equal bars of 2 s, with a chord at the start and a note that ends with the bar. */
+function twoBars(preset: Preset): Song {
+  const note = (id: string, pitch: number, start: number, length: number) => ({ id, pitch, start, length, velocity: 1 });
+  const commands: SongCommand[] = [
+    { type: "addInstrument", instrument: createInstrument("i", preset.id) },
+    { type: "addTrack", trackId: "t", instrumentId: "i" },
+    {
+      type: "addNotes",
+      trackId: "t",
+      notes: [0, 96].flatMap((bar) => [
+        note(`a${bar}`, 60, bar, 24),
+        note(`b${bar}`, 64, bar, 24),
+        note(`c${bar}`, 55, bar + 60, 36),
+      ]),
+    },
+  ];
+  return commands.reduce(applyCommand, createSong({ bars: 2, tempo: 120 }));
+}
+
+/** Export some bars from the start of a song. */
+async function exported(song: Song, bars: number, ending: AudioEnding): Promise<SongAudio> {
+  return renderSong(song, { from: 0, to: bars }, ending, (context) => createWebAudioEngine({ context }));
+}
+
+/** Check that the second sound can follow the first: a click is a larger step than those before it. */
+function joinCheck(label: string, first: Float32Array, second: Float32Array): Measurement {
+  const limit = 1.2 * largestStep(first.subarray(-2000), 0, Infinity) + SILENCE;
+  return atMost(label, Math.abs(second[0]! - first.at(-1)!), limit);
+}
+
+/** Frames in one bar of `twoBars`, at the sample rate of an export. */
+const LOOP_FRAMES = 2 * 44_100;
+
+const loopChecks: Check[] = [
+  {
+    name: "loop: the start and the loop are equal to the first two passes of the playback",
+    async run() {
+      // Without noise, so that each pass is the same.
+      const song = twoBars(PRESETS.find(({ id }) => id === "electric-piano")!);
+      const { samples: loop, start } = await exported(song, 1, "start-and-loop");
+      const { samples: both } = await exported(song, 2, "fade");
+      // The last moment is a blend with the pass before, so it can be a little different.
+      const difference = (part: Float32Array, from: number) =>
+        peak(part.map((value, i) => value - both[from + i]!).subarray(0, -1000)) / peak(loop);
+      return [
+        near("frames", loop.length, LOOP_FRAMES, 0),
+        atLeast("peak", peak(loop), 0.05),
+        atMost("difference of the start / peak", difference(start!, 0), 0.02),
+        atMost("difference of the loop / peak", difference(loop, LOOP_FRAMES), 0.02),
+      ];
+    },
+  },
+  ...PRESETS.filter(({ category }) => category !== "drums").map((preset): Check => ({
+    name: `loop: no click, ${preset.name}`,
+    async run() {
+      const { samples: loop, start } = await exported(twoBars(preset), 1, "start-and-loop");
+      return [
+        near("frames", loop.length, LOOP_FRAMES, 0),
+        near("frames of the start", start!.length, LOOP_FRAMES, 0),
+        joinCheck("step from loop to loop", loop, loop),
+        joinCheck("step from start to loop", start!, loop),
+      ];
+    },
+  })),
+];
+
 // ---- All checks ----
 
 const checks: Check[] = [
@@ -1222,6 +1296,7 @@ const checks: Check[] = [
   ...levelChecks,
   ...lifeChecks,
   ...presetChecks,
+  ...loopChecks,
 ];
 
 /** Make Math.random repeatable, so that noise and plucks are the same in each run. */

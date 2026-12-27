@@ -1,6 +1,7 @@
 // Entry point of the studio on the website. It has a homepage, but no server for agents.
 
-import { canReplace } from "../studio/useSongFiles.tsx";
+import { canReplace } from "../studio/openSong.ts";
+import { createBrowserLibrary } from "./browserLibrary.ts";
 import { acceptOfferedSong } from "./offeredSong.ts";
 import { startStudio } from "./startStudio.tsx";
 
@@ -8,6 +9,7 @@ import { startStudio } from "./startStudio.tsx";
 acceptOfferedSong(localStorage, canReplace);
 
 startStudio({
+  library: createBrowserLibrary(localStorage),
   agentUrl: null,
   // Relative, so that the pages also work in a folder of another site.
   goHome: () => location.assign("./"),

@@ -48,7 +48,7 @@ beforeEach(() => {
   wav = new Blob(["sound"]);
   runTool = createToolRunner(session, async (exportedSong, bars) => {
     exported.push({ song: exportedSong, bars });
-    return wav;
+    return wav && { main: wav };
   });
 });
 

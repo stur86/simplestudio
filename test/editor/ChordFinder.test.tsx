@@ -9,6 +9,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { chordsOfTrack } from "../../src/song/query.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
+import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { trackWith } from "../song/build.ts";
 import { expectValidSong } from "../song/songRules.ts";
 
@@ -68,6 +69,7 @@ function setUp(...more: SongCommand[]): void {
         session={session}
         player={player}
         newSong={createSong}
+        library={createMemoryLibrary()}
         renderAudio={async () => null}
         saveFile={() => {}}
         agentUrl={null}

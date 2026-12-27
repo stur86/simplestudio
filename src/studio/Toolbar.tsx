@@ -10,6 +10,7 @@ import { useSession } from "../session/useSession.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 import type { BeatsPerBar, Song } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
+import type { MenuItem } from "../ui/Menu.tsx";
 
 const GRID_IDS = Object.keys(GRIDS) as GridId[];
 const BEATS_CHOICES: readonly BeatsPerBar[] = [2, 3, 4];
@@ -17,15 +18,25 @@ const BEATS_CHOICES: readonly BeatsPerBar[] = [2, 3, 4];
 /** Properties of `Toolbar`. */
 export interface ToolbarProps {
   session: Session;
-  /** Open the choice of the tracks that show behind others. */
-  onOverlays: () => void;
+  /** What the Song Map tab can do with bars. */
+  barMenu: readonly MenuItem[];
 }
 
 /** Show the most used actions and the settings of the song. */
 export function Toolbar(props: ToolbarProps): JSX.Element {
-  const { session } = props;
+  const { session, barMenu } = props;
   const { song, state } = useSession(session);
   const parts: PartProps = { session, song, state };
+  if (state.tab === "map") {
+    return (
+      <div className="ss-toolbar" role="toolbar" aria-label="Tools">
+        <PlayButtons {...parts} />
+        <BarButtons items={barMenu} />
+        <HistoryButtons {...parts} />
+        <SongSettings {...parts} />
+      </div>
+    );
+  }
   return (
     <div className="ss-toolbar" role="toolbar" aria-label="Tools">
       <PlayButtons {...parts} />
@@ -33,7 +44,7 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
       <ChordChoice {...parts} />
       <Choice label="Grid" options={GRID_IDS} value={state.grid} onChange={session.setGrid} />
       <HistoryButtons {...parts} />
-      <ViewButtons {...parts} onOverlays={props.onOverlays} />
+      <ViewButtons {...parts} />
       <SongSettings {...parts} />
     </div>
   );
@@ -113,6 +124,28 @@ function ChordChoice({ session, song, state }: PartProps): JSX.Element {
   );
 }
 
+/** Show a button for each item of the menu for bars. */
+function BarButtons({ items }: { items: readonly MenuItem[] }): JSX.Element {
+  return (
+    <div className="ss-toolbar-group">
+      {items.map((item) =>
+        item === "separator" ? null : (
+          <button
+            key={item.label}
+            type="button"
+            className="ss-button"
+            title={item.shortcut}
+            disabled={item.disabled}
+            onClick={item.run}
+          >
+            {item.label}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
 /** Show the undo and redo buttons. */
 function HistoryButtons({ session, state }: PartProps): JSX.Element {
   return (
@@ -128,8 +161,7 @@ function HistoryButtons({ session, state }: PartProps): JSX.Element {
 }
 
 /** Show the buttons that change what is visible on the Song tab. */
-function ViewButtons(props: PartProps & Pick<ToolbarProps, "onOverlays">): JSX.Element {
-  const { session, song, state, onOverlays } = props;
+function ViewButtons({ session, song, state }: PartProps): JSX.Element {
   const { tab, range } = state;
   const { bars } = song;
   // As in the menus: the user must not change a view that another tab covers.
@@ -162,9 +194,6 @@ function ViewButtons(props: PartProps & Pick<ToolbarProps, "onOverlays">): JSX.E
         onClick={() => session.setRange(zoomOutFully(range, bars))}
       >
         Full view
-      </button>
-      <button type="button" className="ss-button" disabled={isHidden} onClick={onOverlays}>
-        Overlays...
       </button>
     </div>
   );

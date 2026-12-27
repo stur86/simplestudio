@@ -6,6 +6,7 @@ import type { Instrument } from "../instruments/model.ts";
 import type { ActionMenu, InstrumentTarget } from "../session/actions.ts";
 import type { Session } from "../session/session.ts";
 import { fileNameFor } from "../song/fileName.ts";
+import type { SavedSong } from "../song/library.ts";
 import type { Section } from "../song/model.ts";
 import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
@@ -16,13 +17,19 @@ import { HelpDialog } from "./HelpDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { addChordTrack, addDrumTrack, addImported, addNewInstrument, addTrackWith, changeSound } from "./instrumentEdits.ts";
 import { MessageDialog } from "./MessageDialog.tsx";
+import { OpenSongDialog } from "./OpenSongDialog.tsx";
 import { OverlayDialog } from "./OverlayDialog.tsx";
 import { RenameDialog } from "./RenameDialog.tsx";
+import { SaveSongDialog } from "./SaveSongDialog.tsx";
 import { SoundDialog } from "./SoundDialog.tsx";
+import type { LibraryDialogActions } from "./useSongLibrary.ts";
 
 /** The dialog that is open, with what it needs. */
 export type OpenDialog =
   | { kind: "message"; title: string; text: string }
+  | { kind: "open-song"; songs: readonly SavedSong[] }
+  /** The name is the first text of the field. */
+  | { kind: "save-song"; name: string; otherNames: readonly string[] }
   | { kind: "import"; instruments: readonly Instrument[] }
   | { kind: "rename-section"; section: Section }
   /** The position is in pixels of the window. */
@@ -40,10 +47,12 @@ export interface StudioDialogsProps {
   dialog: OpenDialog;
   /** For the list of shortcuts. */
   menus: readonly ActionMenu[];
-  /** Makes a sound file of some bars. Null if nothing can be heard in them. */
+  /** Makes the sound files of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: Blob) => void;
+  /** What the dialogs with the saved songs do. */
+  libraryActions: LibraryDialogActions;
   /** Open another dialog in place of this one. */
   onOpen: (dialog: OpenDialog) => void;
   onClose: () => void;
@@ -51,11 +60,30 @@ export interface StudioDialogsProps {
 
 /** Show the open dialog, and do what the user chooses in it. */
 export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
-  const { session, dialog, menus, onOpen, onClose } = props;
+  const { session, dialog, menus, libraryActions, onOpen, onClose } = props;
 
   switch (dialog.kind) {
     case "message":
       return <MessageDialog title={dialog.title} text={dialog.text} onClose={onClose} />;
+    case "open-song":
+      return (
+        <OpenSongDialog
+          songs={dialog.songs}
+          openName={session.getState().savedName}
+          onOpen={libraryActions.load}
+          onDelete={libraryActions.remove}
+          onClose={onClose}
+        />
+      );
+    case "save-song":
+      return (
+        <SaveSongDialog
+          name={dialog.name}
+          otherNames={dialog.otherNames}
+          onSave={libraryActions.saveAs}
+          onClose={onClose}
+        />
+      );
     case "import":
       return (
         <ImportDialog
@@ -121,10 +149,11 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
         <ExportDialog
           song={song}
           state={session.getState()}
-          makeFile={(bars, onProgress) => props.renderAudio(song, bars, onProgress)}
-          onFile={(file) => {
+          makeFile={(bars, ending, onProgress) => props.renderAudio(song, bars, ending, onProgress)}
+          onFiles={({ main, start }) => {
             onClose();
-            props.saveFile(fileNameFor(song.title, "wav"), file);
+            props.saveFile(fileNameFor(song.title, "wav"), main);
+            if (start) props.saveFile(fileNameFor(`${song.title || "song"} start`, "wav"), start);
           }}
           onClose={onClose}
         />

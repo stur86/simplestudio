@@ -17,6 +17,8 @@ const TOOL_HELP: Record<Tool, string> = {
     "chord to a track.",
 };
 
+const MAP_HELP =
+  "Click a bar to select it. Drag or Shift+click to select more. Right click opens the menu for bars.";
 const INSTRUMENTS_HELP = "Computer keys Z to M and Q to I play notes.";
 
 /** Properties of `StatusLine`. */
@@ -46,6 +48,7 @@ export function StatusLine(props: StatusLineProps): JSX.Element {
 
 /** Tell what the user can do on the open tab. */
 function helpText({ tab, tool }: SessionState): string {
+  if (tab === "map") return MAP_HELP;
   return tab === "song" ? TOOL_HELP[tool] : INSTRUMENTS_HELP;
 }
 

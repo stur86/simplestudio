@@ -10,6 +10,7 @@ import type { ChordTrack } from "../../src/song/model.ts";
 import { chordsOfTrack } from "../../src/song/query.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
+import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { trackWith } from "../song/build.ts";
 import { expectValidSong } from "../song/songRules.ts";
 
@@ -64,6 +65,7 @@ function setUp(...more: SongCommand[]): void {
         session={session}
         player={player}
         newSong={createSong}
+        library={createMemoryLibrary()}
         renderAudio={async () => null}
         saveFile={() => {}}
         agentUrl={null}
@@ -269,11 +271,17 @@ test("select all and paste do nothing on a chord track", () => {
 });
 
 describe("the overlays", () => {
+  /** Choose the item of the View menu. */
+  function openOverlays(): void {
+    fireEvent.click(screen.getByRole("menuitem", { name: "View" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Overlays..." }));
+  }
+
   const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 
   test("the table chooses which tracks show behind a track", () => {
     setUp(chord(0, 57), { type: "addDrumTrack", trackId: "drums", rows: [{ instrumentId: "lead", pitch: 60 }] });
-    fireEvent.click(screen.getByRole("button", { name: "Overlays..." }));
+    openOverlays();
     // Two note tracks, each with the other one and the chords. No drums.
     expect(screen.getAllByRole("checkbox")).toHaveLength(4);
     const name = "Show 3. Chords behind 1. Electric Piano";
@@ -293,7 +301,7 @@ describe("the overlays", () => {
 
   test("the dialog tells what is missing if there is no pair", () => {
     setUp({ type: "removeTrack", trackId: "bass" }, { type: "removeTrack", trackId: "lead" });
-    fireEvent.click(screen.getByRole("button", { name: "Overlays..." }));
+    openOverlays();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.getByText(/Add a note track/)).toBeTruthy();
   });

@@ -402,6 +402,17 @@ body {
   margin: 0;
   accent-color: var(--accent);
 }
+.ss-export-dialog-loop {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.ss-export-dialog-start {
+  margin-left: 22px;
+}
+.ss-export-dialog-start:has(:disabled) {
+  color: var(--dim);
+}
 .ss-export-dialog-note {
   margin: 8px 0 0;
   color: var(--dim);
@@ -453,32 +464,216 @@ body {
   max-width: calc(100vw - 16px);
 }
 .ss-overlays-text {
+  max-width: 460px;
   margin: 0 0 10px;
 }
 .ss-overlays-scroll {
   overflow-x: auto;
 }
+/* Not collapsed: the borders of a cell that stays in place would scroll away. */
 .ss-overlays {
-  border-collapse: collapse;
+  /* Width and height of a cell. */
+  --ss-cell: max(30px, var(--target));
+  border-spacing: 3px;
+}
+.ss-overlays-axis {
+  padding: 2px 8px;
+  color: var(--dim);
+  font-size: var(--small);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+/* Just above the names of the rows. */
+.ss-overlays-axis.is-rows {
+  vertical-align: bottom;
+}
+/* The names of the rows stay visible when the columns scroll. */
+.ss-overlays-corner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 150px;
+  background: var(--surface);
+}
+/* The name of the columns also stays, to the right of the first column. */
+.ss-overlays-axis > span {
+  position: sticky;
+  left: 164px;
+  display: block;
+  /* The text can be longer than the columns, but must not make them wider. */
+  width: 0;
 }
 .ss-overlays-name {
+  padding: 0;
+}
+.ss-overlays-switch {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
   max-width: 130px;
+  min-height: 28px;
   padding: 4px 8px;
   overflow: hidden;
+  border: 0;
+  border-left: 4px solid var(--ss-category);
+  border-radius: var(--radius);
+  background: none;
   font-weight: 600;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ss-overlays-cell {
-  border: 1px solid var(--line);
-  text-align: center;
+tbody .ss-overlays-switch {
+  max-width: 150px;
 }
-.ss-overlays-cell input {
-  width: 18px;
-  height: 18px;
-  margin: 5px;
-  accent-color: var(--accent);
+/* The names of the columns go up, so that the cells can be square. */
+thead .ss-overlays-name {
+  vertical-align: bottom;
+}
+thead .ss-overlays-switch {
+  width: var(--ss-cell);
+  max-height: 150px;
+  padding: 8px 4px;
+  /* The half turn puts this border at the bottom, near the cells. */
+  border-top: 4px solid var(--ss-category);
+  border-left: 0;
+  line-height: calc(var(--ss-cell) - 8px);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+button.ss-overlays-switch:hover,
+.ss-overlays tr:has(.ss-overlays-mark:hover) .ss-overlays-switch {
+  background: color-mix(in srgb, var(--ss-category) 18%, transparent);
+}
+.ss-overlays-switch:focus-visible,
+.ss-overlays-mark:focus-visible {
+  outline-offset: -2px;
+}
+.ss-overlays-cell {
+  width: var(--ss-cell);
+  height: var(--ss-cell);
+  padding: 0;
+}
+/* A track cannot show behind itself. */
+.ss-overlays-cell.is-same {
+  border-radius: var(--radius);
+  background: repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 1px 6px);
+}
+/* A checkbox that fills its cell. Its picture is two sheets, one behind the other. */
+.ss-overlays-mark {
+  appearance: none;
+  position: relative;
+  display: block;
+  width: var(--ss-cell);
+  height: var(--ss-cell);
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  cursor: pointer;
+}
+.ss-overlays-mark:hover {
+  border-color: var(--ss-category);
+}
+.ss-overlays-mark::before,
+.ss-overlays-mark::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 7px);
+  left: calc(50% - 3px);
+  width: 11px;
+  height: 9px;
+  border: 1px solid var(--dim);
+  border-radius: 2px;
+  opacity: 0;
+}
+.ss-overlays-mark::after {
+  top: calc(50% - 3px);
+  left: calc(50% - 8px);
+}
+.ss-overlays-mark:hover::before,
+.ss-overlays-mark:hover::after {
+  opacity: 0.5;
+}
+.ss-overlays-mark:checked {
+  border-color: var(--ss-category);
+  background: var(--ss-category);
+}
+.ss-overlays-mark:checked::before,
+.ss-overlays-mark:checked::after {
+  border-color: #fff;
+  opacity: 1;
+}
+.ss-overlays-mark:checked::after {
+  background: #fff;
+}
+/* These modes remove the colours of the page, but not the two sheets. */
+@media (forced-colors: active) {
+  .ss-overlays-mark:checked::before,
+  .ss-overlays-mark:checked::after {
+    border-color: CanvasText;
+  }
+  .ss-overlays-mark:checked::after {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+/* ---- Saved songs ------------------------------------------------------ */
+.ss-open-dialog:focus {
+  outline: none;
+}
+.ss-open-dialog-list {
+  display: grid;
+  /* Not wider than the dialog, so that a long name is cut. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ss-open-dialog-song {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ss-open-dialog-open {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  text-align: left;
+}
+.ss-open-dialog-open:hover {
+  border-color: var(--accent);
+}
+.ss-open-dialog-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-open-dialog-date {
+  flex: none;
+  color: var(--dim);
+  font-size: var(--small);
+}
+.ss-open-dialog-note {
+  margin: 12px 0 0;
+  color: var(--dim);
+}
+/* It keeps its height, so that the button does not move. */
+.ss-save-dialog-note {
+  min-height: 1.35em;
+  margin: 8px 0 0;
 }
 
 /* ---- Narrow windows --------------------------------------------------- */

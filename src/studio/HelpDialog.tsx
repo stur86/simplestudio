@@ -50,6 +50,9 @@ const MOUSE_ROWS: readonly Row[] = [
   ["Map", "Click outside the marked bars", "Go to that place"],
   ["Map", "Drag outside the marked bars", "Show only those bars"],
   ["Map", "Wheel", "Go to earlier or later bars"],
+  ["Song Map", "Click a bar", "Select it"],
+  ["Song Map", "Drag, or Shift+click a bar", "Select more bars"],
+  ["Song Map", "Right click a bar", "Open the menu for bars"],
   ["Music", "Ctrl+wheel", "Zoom in or out"],
   ["Music", "Shift+wheel", "Go to earlier or later bars"],
 ];

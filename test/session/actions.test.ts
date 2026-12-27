@@ -80,6 +80,9 @@ function setUp(song: Song = exampleSong()): Setup {
     newSong: record("newSong"),
     openSong: record("openSong"),
     saveSong: record("saveSong"),
+    saveSongAs: record("saveSongAs"),
+    openFile: record("openFile"),
+    downloadFile: record("downloadFile"),
     exportAudio: record("exportAudio"),
     importInstruments: record("importInstruments"),
     newInstrument: record("newInstrument"),
@@ -178,6 +181,9 @@ const CASES: Case[] = [
   hostCase("File", "New song", "newSong"),
   hostCase("File", "Open...", "openSong", { keys: ["Ctrl+o"] }),
   hostCase("File", "Save", "saveSong", { keys: ["Ctrl+s"] }),
+  hostCase("File", "Save as...", "saveSongAs"),
+  hostCase("File", "Open file...", "openFile"),
+  hostCase("File", "Download file", "downloadFile"),
   hostCase("File", "Export audio...", "exportAudio"),
   hostCase("File", "Import instruments...", "importInstruments"),
   hostCase("File", "Homepage", "goHome"),
@@ -433,7 +439,7 @@ describe("the menus", () => {
         ),
       ]);
     expect(shown).toEqual([
-      ["File", "New song", "Open... | Ctrl+O", "Save | Ctrl+S", "Export audio...", "-", "Import instruments...", "-", "Homepage"],
+      ["File", "New song", "Open... | Ctrl+O", "Save | Ctrl+S", "Save as...", "-", "Open file...", "Download file", "Export audio...", "-", "Import instruments...", "-", "Homepage"],
       [
         "Edit",
         "Undo | Ctrl+Z",
@@ -449,6 +455,7 @@ describe("the menus", () => {
         "View",
         "Instruments",
         "Song",
+        "Song Map",
         "-",
         "Zoom in | Ctrl++",
         "Zoom out | Ctrl+-",
@@ -469,6 +476,7 @@ describe("the menus", () => {
         "Delete this copy",
         "Delete all copies",
       ],
+      ["Bars", "Paste after", "Insert bar before", "Insert bar after", "Move earlier", "Move later"],
       ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
       ["Help", "Mouse and keys", "Connect an agent..."],
     ]);
@@ -546,6 +554,7 @@ describe("checked", () => {
   test("only the tabs, Loop and Follow playback are on-off items", () => {
     expect(checkedItems(setUp())).toEqual({
       Song: true,
+      "Song Map": false,
       Instruments: false,
       Loop: false,
       "Follow playback": true,
@@ -558,6 +567,7 @@ describe("checked", () => {
     setup.session.setLoop({ from: 0, to: 2 });
     expect(checkedItems(setup)).toEqual({
       Song: false,
+      "Song Map": false,
       Instruments: true,
       Loop: true,
       "Follow playback": true,
@@ -654,6 +664,47 @@ describe("disabled items", () => {
     expect(disabledIn(setup, "Track")).toEqual(["Move up", "Turn into note track"]);
     setup.session.selectTrack("pad");
     expect(disabledIn(setup, "Track")).toEqual(["Move down", "Turn into note track"]);
+  });
+});
+
+describe("on the Song Map tab", () => {
+  /** Open the tab with some selected bars. */
+  function setUpMap(from: number, to: number): Setup {
+    const setup = setUp();
+    setup.session.setTab("map");
+    setup.session.selectBars({ from, to });
+    return setup;
+  }
+
+  test("the keys of the Edit menu change bars, not notes", () => {
+    const setup = setUpMap(0, 2);
+    selectFreeNote(setup.session);
+    for (const [keys, bars] of [["Ctrl+c", 16], ["Ctrl+v", 16], ["Delete", 14], ["Ctrl+x", 13], ["Ctrl+v", 13]] as const) {
+      setup.session.selectBars(keys === "Ctrl+x" ? { from: 0, to: 1 } : { from: 0, to: 2 });
+      expect(setup.actions().handleKey(press(keys))).toBe(true);
+      expect([keys, setup.session.getSong().bars]).toEqual([keys, bars]);
+    }
+    setup.actions().handleKey(press("Ctrl+a"));
+    expect(setup.session.getState().selectedBars).toEqual({ from: 0, to: 13 });
+    expect(disabledIn(setup, "Edit", "Bars")).toEqual(["Redo", "Cut", "Delete", "Move earlier", "Move later"]);
+  });
+
+  test("without selected bars, only Paste after is possible", () => {
+    const setup = setUpMap(0, 1);
+    setup.session.copyBars();
+    setup.session.selectBars(null);
+    expect(disabledIn(setup, "Edit", "Bars")).toEqual([
+      "Undo", "Redo", "Cut", "Copy", "Paste", "Delete",
+      "Insert bar before", "Insert bar after", "Move earlier", "Move later",
+    ]);
+  });
+
+  test("the menu for bars has the items of Edit and Bars", () => {
+    const { barMenu } = setUpMap(3, 5).actions();
+    expect(barMenu.filter(isItem).map(({ label }) => label)).toEqual([
+      "Cut", "Copy", "Paste", "Delete", "Select all",
+      "Paste after", "Insert bar before", "Insert bar after", "Move earlier", "Move later",
+    ]);
   });
 });
 

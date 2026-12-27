@@ -1,5 +1,5 @@
 // Tests of the toolbar with a real session: each control's effect, shown state and disabled cases.
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createFakeEngine } from "../../src/engine/fake.ts";
 import { createPlayer } from "../../src/player/player.ts";
@@ -31,12 +31,11 @@ function openSession(song: Song): Session {
   return session;
 }
 
-const onOverlays = mock(() => {});
 
 /** Show the toolbar for a song. */
 function setUp(song: Song = songWith()): Session {
   const session = openSession(song);
-  render(<Toolbar session={session} onOverlays={onOverlays} />);
+  render(<Toolbar session={session} barMenu={[]} />);
   return session;
 }
 
@@ -102,7 +101,6 @@ test("is a toolbar with the name Tools and has its controls in order", () => {
     button("Zoom in"),
     button("Zoom out"),
     button("Full view"),
-    button("Overlays..."),
     field("Tempo"),
     field("Bars"),
     select("Beats"),
@@ -200,18 +198,11 @@ describe("view", () => {
     expect(session.getState().follow).toBe(true);
   });
 
-  test("Overlays opens the choice of the overlays", () => {
-    setUp();
-    onOverlays.mockClear();
-    press("Overlays...");
-    expect(onOverlays).toHaveBeenCalledTimes(1);
-  });
-
-  test("the zoom buttons and Overlays are disabled on the Instruments tab", () => {
+  test("the zoom buttons are disabled on the Instruments tab", () => {
     const session = setUp();
-    expect(button("Overlays...").disabled).toBe(false);
+    expect(zoomDisabled()).toContain(false);
     act(() => session.setTab("instruments"));
-    expect([...zoomDisabled(), button("Overlays...").disabled]).toEqual([true, true, true, true]);
+    expect(zoomDisabled()).toEqual([true, true, true]);
   });
 });
 

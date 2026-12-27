@@ -3,28 +3,41 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 import type { BarRange } from "../editor/geometry.ts";
+import type { AudioEnding } from "../player/renderSong.ts";
 import type { SessionState } from "../session/session.ts";
 import type { Song } from "../song/model.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 
+/** The files of an export. */
+export interface AudioFiles {
+  main: Blob;
+  /** For "start-and-loop" only: the file to play once before the main one. */
+  start?: Blob;
+}
+
 /**
- * Makes a sound file of some bars of a song. Null if nothing can be heard in them.
+ * Makes the sound files of some bars of a song. Null if nothing can be heard in them.
  * `onProgress` gets the finished part, 0..1.
  */
 export type RenderAudio = (
   song: Song,
   bars: BarRange,
+  ending: AudioEnding,
   onProgress: (fraction: number) => void,
-) => Promise<Blob | null>;
+) => Promise<AudioFiles | null>;
 
 /** Properties of `ExportDialog`. */
 export interface ExportDialogProps {
   song: Song;
   state: Pick<SessionState, "range" | "loop">;
-  /** Makes the file for some bars. Null if nothing can be heard in them. */
-  makeFile: (bars: BarRange, onProgress: (fraction: number) => void) => Promise<Blob | null>;
-  /** Called with the finished file. The parent then removes the dialog. */
-  onFile: (file: Blob) => void;
+  /** Makes the files for some bars. Null if nothing can be heard in them. */
+  makeFile: (
+    bars: BarRange,
+    ending: AudioEnding,
+    onProgress: (fraction: number) => void,
+  ) => Promise<AudioFiles | null>;
+  /** Called with the finished files. The parent then removes the dialog. */
+  onFiles: (files: AudioFiles) => void;
   onClose: () => void;
 }
 
@@ -36,9 +49,12 @@ interface Choice {
 
 /** Let the user export the song, or a part of it. */
 export function ExportDialog(props: ExportDialogProps): JSX.Element {
-  const { song, state, makeFile, onFile, onClose } = props;
+  const { song, state, makeFile, onFiles, onClose } = props;
   const choices = choicesFor(song, state);
   const [index, setIndex] = useState(0);
+  const [isLoop, setIsLoop] = useState(false);
+  const [hasStart, setHasStart] = useState(false);
+  const ending: AudioEnding = !isLoop ? "fade" : hasStart ? "start-and-loop" : "loop";
   /** The finished part in percent; null while no file is made. */
   const [percent, setPercent] = useState<number | null>(null);
   const isWorking = percent !== null;
@@ -54,9 +70,9 @@ export function ExportDialog(props: ExportDialogProps): JSX.Element {
     // The work can block the page, so the browser must show the text before it.
     await new Promise((resolve) => setTimeout(resolve, 50));
     try {
-      const file = await makeFile(chosen.bars, (fraction) => setPercent(Math.floor(fraction * 100)));
+      const files = await makeFile(chosen.bars, ending, (fraction) => setPercent(Math.floor(fraction * 100)));
       if (!isOpen.current) return;
-      if (file) return onFile(file);
+      if (files) return onFiles(files);
       setError("There is nothing to hear in these bars.");
     } catch (reason) {
       console.error(reason);
@@ -83,8 +99,39 @@ export function ExportDialog(props: ExportDialogProps): JSX.Element {
           </label>
         ))}
       </div>
+      <label className="ss-import-dialog-instrument ss-export-dialog-loop">
+        <input
+          type="checkbox"
+          className="ss-import-dialog-checkbox"
+          checked={isLoop}
+          disabled={isWorking}
+          onChange={(event) => setIsLoop(event.currentTarget.checked)}
+        />
+        Make a file that repeats without a gap
+      </label>
+      <label className="ss-import-dialog-instrument ss-export-dialog-start">
+        <input
+          type="checkbox"
+          className="ss-import-dialog-checkbox"
+          checked={isLoop && hasStart}
+          disabled={isWorking || !isLoop}
+          onChange={(event) => setHasStart(event.currentTarget.checked)}
+        />
+        Also make a start file, to play once before the loop
+      </label>
       <p className="ss-export-dialog-note">
-        The file is a WAV file. It has what you hear: muted tracks are silent.
+        {isLoop
+          ? "The loop file stops exactly at the end of the last bar. The end of the last notes is at the start of the file, so that you hear it when the file repeats."
+          : "After the last bar, the file continues until the last notes are silent."}
+      </p>
+      {ending === "start-and-loop" && (
+        <p className="ss-export-dialog-note">
+          The start file is as long as the loop file, but begins without the end of those notes. Play
+          it once, and then repeat the loop file.
+        </p>
+      )}
+      <p className="ss-export-dialog-note">
+        Each file is a WAV file. It has what you hear: muted tracks are silent.
       </p>
       <p className="ss-export-dialog-status" role="status">
         {isWorking ? `Making the file... ${percent}%` : error}

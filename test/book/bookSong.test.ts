@@ -1,6 +1,6 @@
 // Tests that the reader's song goes from page to page of the book, and to the studio.
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
-import { loadAutosave, saveNow } from "../../src/app/autosave.ts";
+import { loadAutosave, loadSavedName, saveNow } from "../../src/app/autosave.ts";
 import { keepBookSong, loadBookSong } from "../../src/app/bookSong.ts";
 import { acceptOfferedSong, offerSong } from "../../src/app/offeredSong.ts";
 import { createBook } from "../../src/book/book.ts";
@@ -111,6 +111,16 @@ describe("a song for the studio", () => {
     saveNow(localStorage, next);
     acceptOfferedSong(localStorage, () => true);
     expect(loadAutosave(localStorage)).toEqual(next);
+  });
+
+  test("does not take the name of the saved song that was open before", () => {
+    saveNow(localStorage, createSong(), undefined, "Mine");
+    offerSong(localStorage, offered);
+    acceptOfferedSong(localStorage, () => false);
+    expect(loadSavedName(localStorage)).toBe("Mine");
+    offerSong(localStorage, offered);
+    acceptOfferedSong(localStorage, () => true);
+    expect(loadSavedName(localStorage)).toBeNull();
   });
 
   test("replaces another song only if the user permits it", () => {

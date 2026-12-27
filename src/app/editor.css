@@ -131,6 +131,93 @@
   cursor: grabbing;
 }
 
+/* ---- Song Map tab ----------------------------------------------------- */
+.ss-bar-map {
+  height: 100%;
+}
+.ss-bar-map-rows {
+  --number-height: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  overflow-y: auto;
+  padding: 8px 10px 24px;
+}
+.ss-bar-map-rows:focus-visible {
+  outline-offset: -2px;
+}
+/* The last row can have fewer bars. All bars are equally wide. */
+.ss-bar-map-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  width: var(--ss-w);
+  height: calc(var(--number-height) + max(48px, 20px * var(--ss-tracks)));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  overflow: hidden;
+}
+.ss-bar-map-picture {
+  position: absolute;
+  inset: var(--number-height) 0 0;
+}
+.ss-bar-map-picture .ss-song-map-picture {
+  height: 100%;
+}
+/* On top of the picture. */
+.ss-bar-map-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ss-bar-map-bar + .ss-bar-map-bar {
+  border-left: 1px solid var(--bar-line);
+}
+.ss-bar-map-number {
+  display: block;
+  height: var(--number-height);
+  padding-left: 4px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--dim);
+  font-size: var(--small);
+  line-height: calc(var(--number-height) - 1px);
+}
+.ss-bar-map-bar.is-loop .ss-bar-map-number {
+  background: color-mix(in srgb, var(--good) 30%, var(--surface));
+}
+.ss-bar-map-bar:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.ss-bar-map-bar[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 2px var(--accent), inset 0 -2px var(--accent);
+}
+.ss-bar-map-bar[aria-selected="true"] .ss-bar-map-number {
+  background: var(--action);
+  color: #fff;
+}
+.ss-bar-map-section {
+  position: absolute;
+  top: calc(var(--ss-y) + 2px);
+  left: var(--ss-x);
+  max-width: var(--ss-w);
+  padding: 0 4px;
+  overflow: hidden;
+  background: var(--ss-category);
+  color: #fff;
+  font-size: 10px;
+  line-height: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* ---- Rows ------------------------------------------------------------- */
 /* Both keep the same space for a scroll bar. */
 .ss-song-tab-ruler,

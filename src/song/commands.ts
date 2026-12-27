@@ -10,6 +10,7 @@ import { addInstrument, removeInstrument, updateInstrument } from "./instrumentC
 import { addDrumRow, removeDrumRow, setDrumRow } from "./drumCommands.ts";
 import { convertChordTrack, setChord, setChordMode, setRhythm } from "./chordCommands.ts";
 import type { BeatsPerBar, BarChord, ChordHit, ChordMode, DrumRow, Song, TrackScale } from "./model.ts";
+import { insertBars, moveBars, pasteBars, removeBars } from "./barCommands.ts";
 import { addNotes, removeNotes, updateNotes } from "./noteCommands.ts";
 import {
   createSection,
@@ -76,6 +77,17 @@ export type SongCommand =
   | { type: "setTempo"; tempo: number }
   | { type: "setBeatsPerBar"; beatsPerBar: BeatsPerBar }
   | { type: "setBars"; bars: number }
+  /** Adds empty bars before `bar`, on all tracks. `bar` can also be the end of the song. */
+  | { type: "insertBars"; bar: number; bars: number }
+  /** Takes bars out of the song. The bars after them go earlier. */
+  | { type: "removeBars"; bar: number; bars: number }
+  /** `toBar` is the place of the first of the bars after the move. */
+  | { type: "moveBars"; bar: number; bars: number; toBar: number }
+  /**
+   * Adds bars from `copyOfBars` before `bar`, or puts them over the bars from `bar` on with
+   * `replace`. The new parts get ids that start with `id`.
+   */
+  | { type: "pasteBars"; bar: number; clip: Song; id: string; replace?: boolean }
   | { type: "addInstrument"; instrument: Instrument }
   /** Replaces the instrument that has the same id. */
   | { type: "updateInstrument"; instrument: Instrument }
@@ -183,6 +195,14 @@ export function applyCommand(song: Song, command: SongCommand): Song {
       return setBeatsPerBar(song, command.beatsPerBar);
     case "setBars":
       return setBars(song, command.bars);
+    case "insertBars":
+      return insertBars(song, command.bar, command.bars);
+    case "removeBars":
+      return removeBars(song, command.bar, command.bars);
+    case "moveBars":
+      return moveBars(song, command.bar, command.bars, command.toBar);
+    case "pasteBars":
+      return pasteBars(song, command.bar, command.clip, command.id, command.replace === true);
     case "addInstrument":
       return addInstrument(song, command.instrument);
     case "updateInstrument":
