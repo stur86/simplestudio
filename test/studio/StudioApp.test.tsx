@@ -983,7 +983,7 @@ describe("Export audio", () => {
     fireEvent.click(dialogButton(TITLE, "Export"));
     expect(dialogButton(TITLE, "Export").disabled).toBe(true);
     await waitFor(expectNoDialog);
-    expect(renderAudio.mock.calls[0]!.slice(0, 2)).toEqual([TWO_TRACKS, { from: 0, to: 16 }]);
+    expect(renderAudio.mock.calls[0]!.slice(0, 3)).toEqual([TWO_TRACKS, { from: 0, to: 16 }, "fade"]);
     expect(saveFile.mock.calls.map(([name]) => name)).toEqual(["Demo.wav"]);
   });
 
@@ -998,6 +998,17 @@ describe("Export audio", () => {
     expect(renderAudio.mock.calls[0]![1]).toEqual({ from: 3, to: 4 });
   });
 
+  test("can make a file that repeats without a gap", async () => {
+    const { renderAudio } = setUp();
+    chooseMenu("File", "Export audio...");
+    const box = within(dialog(TITLE)).getByRole<HTMLInputElement>("checkbox", { name: /repeats without a gap/ });
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    fireEvent.click(dialogButton(TITLE, "Export"));
+    await waitFor(expectNoDialog);
+    expect(renderAudio.mock.calls[0]![2]).toBe("loop");
+  });
+
   test("tells the user when nothing can be heard, and stays open", async () => {
     const { saveFile, renderAudio } = setUp();
     renderAudio.mockResolvedValue(null);
@@ -1010,7 +1021,7 @@ describe("Export audio", () => {
 
   test("shows the progress", async () => {
     const { renderAudio } = setUp();
-    renderAudio.mockImplementation((_song, _bars, onProgress) => {
+    renderAudio.mockImplementation((_song, _bars, _ending, onProgress) => {
       onProgress(0.426);
       return new Promise(() => {});
     });

@@ -21,9 +21,9 @@ import { createPagePlayer } from "./pagePlayer.ts";
 import "./main.css";
 
 /** Make a sound file of some bars; null if nothing can be heard in them. */
-const renderAudio: RenderAudio = async (song, bars, onProgress) => {
+const renderAudio: RenderAudio = async (song, bars, ending, onProgress) => {
   const createEngine = (context: BaseAudioContext) => createWebAudioEngine({ context });
-  const audio = await renderSong(song, bars, createEngine, onProgress);
+  const audio = await renderSong(song, bars, ending, createEngine, onProgress);
   return audio.samples.length > 0 ? new Blob([encodeWav(audio)], { type: "audio/wav" }) : null;
 };
 

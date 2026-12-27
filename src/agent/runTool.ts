@@ -154,7 +154,7 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio): Ru
     },
     export_audio: async (args) => {
       const song = getSong();
-      const audio = await renderAudio(song, barRange(song, args), () => {});
+      const audio = await renderAudio(song, barRange(song, args), "fade", () => {});
       if (!audio) throw new ToolError("Nothing can be heard in these bars.");
       return { value: { title: song.title }, audio };
     },

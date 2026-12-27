@@ -149,7 +149,7 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
         <ExportDialog
           song={song}
           state={session.getState()}
-          makeFile={(bars, onProgress) => props.renderAudio(song, bars, onProgress)}
+          makeFile={(bars, ending, onProgress) => props.renderAudio(song, bars, ending, onProgress)}
           onFile={(file) => {
             onClose();
             props.saveFile(fileNameFor(song.title, "wav"), file);

@@ -402,6 +402,11 @@ body {
   margin: 0;
   accent-color: var(--accent);
 }
+.ss-export-dialog-loop {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
 .ss-export-dialog-note {
   margin: 8px 0 0;
   color: var(--dim);
