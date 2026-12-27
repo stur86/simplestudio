@@ -118,6 +118,7 @@ const FIRST_STATE: SessionState = {
   placementId: null,
   startTick: 0,
   loop: null,
+  savedName: null,
   canPaste: false,
   canUndo: false,
   canRedo: false,
@@ -834,6 +835,18 @@ describe("replaceSong", () => {
     expect(player.isPlaying()).toBe(false);
     player.play(0);
     expect(player.position()).toBe(0);
+  });
+
+  test("forgets the name of the saved song, or takes the new one", () => {
+    const { session, state } = setUp();
+    session.setSavedName("First");
+    session.send({ type: "setTempo", tempo: 90 });
+    session.undo();
+    expect(state().savedName).toBe("First");
+    session.replaceSong(plainSong(), "Second");
+    expect(state()).toEqual({ ...FIRST_STATE, savedName: "Second" });
+    session.replaceSong(plainSong());
+    expect(state().savedName).toBeNull();
   });
 
   test("calls the listener for the lost history, also if the song is the same object", () => {

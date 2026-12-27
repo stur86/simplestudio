@@ -1,7 +1,7 @@
 // Tests of the automatic save, with a small storage in memory.
 
 import { describe, expect, jest, spyOn, test, beforeEach, afterEach } from "bun:test";
-import { loadAutosave, startAutosave } from "../../src/app/autosave.ts";
+import { loadAutosave, loadSavedName, startAutosave } from "../../src/app/autosave.ts";
 import { createExampleSong } from "../../src/app/exampleSong.ts";
 import { createSong } from "../../src/song/commands.ts";
 import { createSongStore } from "../../src/song/store.ts";
@@ -70,6 +70,29 @@ describe("autosave", () => {
     expect(counter.writes).toBe(1);
   });
 
+  test("keeps the name of the saved song with the song, and ignores other changes", () => {
+    const { storage, counter } = makeStorage();
+    const song = createSong();
+    let name: string | null = null;
+    const listeners: (() => void)[] = [];
+    const source = { getSong: () => song, getSavedName: () => name, subscribe: (l: () => void) => (listeners.push(l), () => {}) };
+    startAutosave(source, storage);
+    const change = () => {
+      for (const listener of listeners) listener();
+      jest.advanceTimersByTime(500);
+    };
+    change();
+    expect(counter.writes).toBe(0);
+    name = "Mine";
+    change();
+    expect(loadSavedName(storage)).toBe("Mine");
+    expect(loadAutosave(storage)).toEqual(song);
+    name = null;
+    change();
+    expect(loadSavedName(storage)).toBeNull();
+    expect(counter.writes).toBe(2);
+  });
+
   test("ignores a damaged song", () => {
     const { storage, items } = makeStorage();
     const store = createSongStore(createSong());
@@ -77,6 +100,7 @@ describe("autosave", () => {
     storage.setItem("simplestudio.song", "{ damaged");
     expect(items.size).toBe(1);
     expect(loadAutosave(storage)).toBeNull();
+    expect(loadSavedName(storage)).toBeNull();
   });
 
   test("a storage that refuses access does not stop the application", () => {

@@ -184,7 +184,7 @@ of that scale.
   it needs. The choice of a scale also starts the three parts with pitches, because a track holds it.
 - It stays in `localStorage` with its own key, so it never changes the song of the studio.
 - "Open in the studio" gives the song to `studio.html`. If the studio has a song, it must ask
-  before it replaces it, as "Open..." does now, because this also clears the undo history.
+  before it replaces it, as "Open..." does, because this also clears the undo history.
 
 ### Changes to the rules
 - `book.tsx` needs the real engine, so it can import it, as `startStudio.tsx` does.

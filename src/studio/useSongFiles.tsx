@@ -7,7 +7,7 @@ import { parseSong, serialiseSong } from "../song/file.ts";
 import { fileNameFor } from "../song/fileName.ts";
 import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
-import { isTyping } from "../ui/shortcuts.ts";
+import { commitTypedText } from "./openSong.ts";
 import type { OpenDialog } from "./StudioDialogs.tsx";
 
 /** What `useSongFiles` needs. */
@@ -15,6 +15,8 @@ export interface SongFilesOptions {
   session: Session;
   /** Makes the song for "New song". */
   newSong: () => Song;
+  /** Asks the user if the open song can go. */
+  mayReplace: () => boolean;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: string) => void;
   /** Shows errors, and the instruments of a file. */
@@ -24,16 +26,16 @@ export interface SongFilesOptions {
 /** The actions for files. */
 export interface SongFiles {
   newSong(): void;
-  openSong(): void;
-  saveSong(): void;
+  openFile(): void;
+  downloadFile(): void;
   importInstruments(): void;
-  /** The hidden file fields. They must be on the page for `openSong` and `importInstruments`. */
+  /** The hidden file fields. They must be on the page for `openFile` and `importInstruments`. */
   fields: JSX.Element;
 }
 
 /** Give the actions for files, and the fields that they use. */
 export function useSongFiles(options: SongFilesOptions): SongFiles {
-  const { session, newSong, saveFile, onDialog } = options;
+  const { session, newSong, mayReplace, saveFile, onDialog } = options;
   const songField = useRef<HTMLInputElement>(null);
   const instrumentsField = useRef<HTMLInputElement>(null);
 
@@ -49,9 +51,9 @@ export function useSongFiles(options: SongFilesOptions): SongFiles {
   }
 
   /** Replace the song by the one in a file. */
-  async function openFile(file: File): Promise<void> {
+  async function openSong(file: File): Promise<void> {
     const song = await readSong(file);
-    if (song && canReplace(session.getSong())) session.replaceSong(song);
+    if (song && mayReplace()) session.replaceSong(song);
   }
 
   /** Let the user choose from the instruments in a file. */
@@ -67,7 +69,7 @@ export function useSongFiles(options: SongFilesOptions): SongFiles {
   }
 
   /** Give the song to the user as a file. */
-  function saveSong(): void {
+  function downloadFile(): void {
     commitTypedText();
     const song = session.getSong();
     saveFile(fileNameFor(song.title, "json"), serialiseSong(song));
@@ -75,14 +77,14 @@ export function useSongFiles(options: SongFilesOptions): SongFiles {
 
   return {
     newSong: () => {
-      if (canReplace(session.getSong())) session.replaceSong(newSong());
+      if (mayReplace()) session.replaceSong(newSong());
     },
-    openSong: () => songField.current?.click(),
-    saveSong,
+    openFile: () => songField.current?.click(),
+    downloadFile,
     importInstruments: () => instrumentsField.current?.click(),
     fields: (
       <>
-        <FileField label="Song file" fieldRef={songField} onFile={openFile} />
+        <FileField label="Song file" fieldRef={songField} onFile={openSong} />
         <FileField
           label="File with instruments"
           fieldRef={instrumentsField}
@@ -120,21 +122,4 @@ function FileField(props: {
       onChange={handleChange}
     />
   );
-}
-
-/** Ask the user before a song with content goes away. */
-export function canReplace({ title, tracks }: Song): boolean {
-  if (tracks.length === 0) return true;
-  return confirm(`This replaces "${title}". Changes that are not in a file are lost.`);
-}
-
-/**
- * Finish the text field that has the focus. Ctrl+S also works while the user types a
- * title, and the file must have that title.
- */
-function commitTypedText(): void {
-  const field = document.activeElement;
-  if (!(field instanceof HTMLElement) || !isTyping(field)) return;
-  field.blur();
-  field.focus({ preventScroll: true });
 }

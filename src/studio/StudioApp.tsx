@@ -8,6 +8,7 @@ import { createActions } from "../session/actions.ts";
 import type { ActionHost, InstrumentTarget } from "../session/actions.ts";
 import type { Session, Tab } from "../session/session.ts";
 import { useSession } from "../session/useSession.ts";
+import type { SongLibrary } from "../song/library.ts";
 import type { Song } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
 import { MenuBar } from "../ui/MenuBar.tsx";
@@ -18,6 +19,7 @@ import { StudioDialogs } from "./StudioDialogs.tsx";
 import type { OpenDialog } from "./StudioDialogs.tsx";
 import { Toolbar } from "./Toolbar.tsx";
 import { useSongFiles } from "./useSongFiles.tsx";
+import { useSongLibrary } from "./useSongLibrary.ts";
 import { useStudioKeys } from "./useStudioKeys.ts";
 
 /** The tabs in order, with their names on the screen. */
@@ -33,6 +35,8 @@ export interface StudioAppProps {
   player: Player;
   /** Makes the song for "New song". */
   newSong: () => Song;
+  /** Keeps songs under names. */
+  library: SongLibrary;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: string | Blob) => void;
   /** Makes a sound file of some bars. Null if nothing can be heard in them. */
@@ -45,14 +49,16 @@ export interface StudioAppProps {
 
 /** Show the whole program. It needs an `EngineProvider` above it. */
 export function StudioApp(props: StudioAppProps): JSX.Element {
-  const { session, player, newSong, saveFile, renderAudio, agentUrl, goHome } = props;
+  const { session, player, newSong, library, saveFile, renderAudio, agentUrl, goHome } = props;
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const savedSongs = useSongLibrary({ session, library, onDialog: setDialog });
   const { fields, ...fileActions } = useSongFiles({
     session,
     newSong,
+    mayReplace: savedSongs.mayReplace,
     saveFile,
     onDialog: setDialog,
   });
@@ -89,6 +95,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
 
   const host: ActionHost = {
     ...fileActions,
+    ...savedSongs.menuActions,
     addTrack,
     newInstrument,
     renameSection,
@@ -142,6 +149,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
           menus={menus}
           renderAudio={renderAudio}
           saveFile={saveFile}
+          libraryActions={savedSongs.dialogActions}
           onOpen={setDialog}
           onClose={() => setDialog(null)}
         />

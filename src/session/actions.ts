@@ -18,8 +18,15 @@ export type InstrumentTarget =
 /** Actions that need more than the session: dialogs, files and other pages. */
 export interface ActionHost {
   newSong(): void;
+  /** Show the list of saved songs. */
   openSong(): void;
+  /** Save under the present name, or ask for one. */
   saveSong(): void;
+  saveSongAs(): void;
+  /** Open a song from a file. */
+  openFile(): void;
+  /** Give the song to the user as a file. */
+  downloadFile(): void;
   exportAudio(): void;
   importInstruments(): void;
   newInstrument(target: InstrumentTarget): void;
@@ -92,6 +99,10 @@ function fileItems(host: ActionHost): MenuItem[] {
     { label: "New song", run: () => host.newSong() },
     { label: "Open...", shortcut: "Ctrl+O", run: () => host.openSong() },
     { label: "Save", shortcut: "Ctrl+S", run: () => host.saveSong() },
+    { label: "Save as...", run: () => host.saveSongAs() },
+    "separator",
+    { label: "Open file...", run: () => host.openFile() },
+    { label: "Download file", run: () => host.downloadFile() },
     { label: "Export audio...", run: () => host.exportAudio() },
     "separator",
     { label: "Import instruments...", run: () => host.importInstruments() },

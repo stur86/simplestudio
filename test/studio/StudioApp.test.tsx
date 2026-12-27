@@ -9,16 +9,17 @@ import { createPlayer } from "../../src/player/player.ts";
 import { createSession, type Session } from "../../src/session/session.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import { parseSong, serialiseSong } from "../../src/song/file.ts";
-import type { Song } from "../../src/song/model.ts";
+import { SongError, type Song } from "../../src/song/model.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import type { RenderAudio } from "../../src/studio/ExportDialog.tsx";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
+import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { expectValidSong } from "../song/songRules.ts";
 
 const DRAW_HELP = /^Draw: click or drag/;
 const NOT_OPENED = "This file was not opened";
-const REPLACE_QUESTION = 'This replaces "Demo". Changes that are not in a file are lost.';
+const REPLACE_QUESTION = 'This replaces "Demo". Changes that you did not save are lost.';
 
 const openSessions: Session[] = [];
 const originalConfirm = window.confirm;
@@ -67,7 +68,8 @@ const OTHER_SONG = applyCommand(createSong({ title: "Other", tempo: 90 }), instr
 const AGENT_URL = "http://localhost:3000/mcp";
 
 /** Show the program for a song. */
-function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null = AGENT_URL) {
+function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null = AGENT_URL, saved: Record<string, Song> = {}) {
+  const library = createMemoryLibrary(new Map(Object.entries(saved)));
   const engine = createFakeEngine();
   const store = createSongStore(song);
   const player = createPlayer({ engine, store, every: () => () => {} });
@@ -80,10 +82,10 @@ function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null 
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ session, player, newSong, saveFile, renderAudio, agentUrl, goHome: hasHome ? goHome : null }} />
+      <StudioApp {...{ session, player, newSong, library, saveFile, renderAudio, agentUrl, goHome: hasHome ? goHome : null }} />
     </EngineProvider>,
   );
-  return { session, saveFile, renderAudio, goHome, unmount };
+  return { session, library, saveFile, renderAudio, goHome, unmount };
 }
 
 /** Choose an item of the menu bar. */
@@ -312,9 +314,9 @@ describe("New song", () => {
   });
 });
 
-describe("Open", () => {
+describe("Open file", () => {
   test.each([
-    ["Open...", "Song file"],
+    ["Open file...", "Song file"],
     ["Import instruments...", "File with instruments"],
   ])("%s opens the file field %s, also again after a file", async (item, label) => {
     setUp(NO_TRACKS);
@@ -382,7 +384,7 @@ describe("Open", () => {
   );
 });
 
-describe("Save", () => {
+describe("Download file", () => {
   test.each([
     ["My song_1-b", "My song_1-b.json"],
     ['A/B: "C"?.', "AB C.json"],
@@ -392,8 +394,159 @@ describe("Save", () => {
   ])("the title %p gives the file %p with the song", (title, fileName) => {
     const song = applyCommand(TWO_TRACKS, { type: "setTitle", title });
     const { saveFile } = setUp(song);
-    chooseMenu("File", "Save");
+    chooseMenu("File", "Download file");
     expect(saveFile.mock.calls).toEqual([[fileName, serialiseSong(song)]]);
+  });
+});
+
+describe("saved songs", () => {
+  const SAVE = "Save song";
+  const OPEN = "Open song";
+  const nameField = () => within(dialog(SAVE)).getByRole<HTMLInputElement>("textbox", { name: "Name" });
+  const status = () => document.querySelector(".ss-status-text")!.textContent;
+  const retitle = (session: Session, title: string) => act(() => void session.send({ type: "setTitle", title }));
+
+  /** Choose an item, and wait for the answer of the library. */
+  async function chooseFile(item: string): Promise<void> {
+    chooseMenu("File", item);
+    await settle();
+  }
+
+  /** Press a button of a dialog, and wait for the answer of the library. */
+  async function press(title: string, name: string): Promise<void> {
+    fireEvent.click(dialogButton(title, name));
+    await settle();
+  }
+
+  test("the first save asks for a name, and the next one does not", async () => {
+    const { session, library } = setUp();
+    pressKey("s", { ctrlKey: true });
+    await settle();
+    expect(nameField().value).toBe("Demo");
+    fireEvent.change(nameField(), { target: { value: " My song " } });
+    pressEnter(nameField());
+    await settle();
+    expectNoDialog();
+    expect([...library.songs]).toEqual([["My song", TWO_TRACKS]]);
+    expect(status()).toBe('Saved as "My song".');
+
+    retitle(session, "Changed");
+    pressKey("s", { ctrlKey: true });
+    await settle();
+    expectNoDialog();
+    expect([...library.songs]).toEqual([["My song", session.getSong()]]);
+  });
+
+  test("a save includes the title that the user types now", async () => {
+    const { session, library } = setUp();
+    act(() => session.setSavedName("A"));
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "Typed" } });
+    pressKey("s", { ctrlKey: true }, field);
+    await settle();
+    expect(library.songs.get("A")!.title).toBe("Typed");
+  });
+
+  test("Save as... makes a second song, and the next save goes there", async () => {
+    const { session, library } = setUp();
+    act(() => session.setSavedName("A"));
+    await chooseFile("Save as...");
+    expect(nameField().value).toBe("A");
+    fireEvent.change(nameField(), { target: { value: "B" } });
+    await press(SAVE, "Save");
+    retitle(session, "Changed");
+    await chooseFile("Save");
+    expect([...library.songs]).toEqual([["B", session.getSong()]]);
+  });
+
+  test("the name of another saved song needs the button Replace, not Enter", async () => {
+    const { library } = setUp(TWO_TRACKS, true, null, { Demo: OTHER_SONG });
+    await chooseFile("Save");
+    pressEnter(nameField());
+    await settle();
+    expect(library.songs.get("Demo")).toBe(OTHER_SONG);
+    expect(dialog(SAVE).textContent).toContain("There is a saved song with this name.");
+    await press(SAVE, "Replace");
+    expect(library.songs.get("Demo")).toBe(TWO_TRACKS);
+  });
+
+  test("Open... opens a song after a question, and Save then writes that song", async () => {
+    const { session, library } = setUp(TWO_TRACKS, true, null, { A: EMPTY, B: OTHER_SONG });
+    await chooseFile("Open...");
+    await press(OPEN, "Open B");
+    expect(confirmMock.mock.calls).toEqual([[REPLACE_QUESTION]]);
+    expect(session.getSong()).toBe(OTHER_SONG);
+    expectNoDialog();
+    retitle(session, "Changed");
+    await chooseFile("Save");
+    expect(library.songs.get("B")).toBe(session.getSong());
+    expect(library.songs.get("A")).toBe(EMPTY);
+  });
+
+  test("Open... changes nothing if the user says no", async () => {
+    answer(false);
+    const { session } = setUp(TWO_TRACKS, true, null, { B: OTHER_SONG });
+    await chooseFile("Open...");
+    await press(OPEN, "Open B");
+    expect(session.getSong()).toBe(TWO_TRACKS);
+    expect(session.getState().savedName).toBeNull();
+    expect(dialog(OPEN)).toBeDefined();
+  });
+
+  test("there is a question only if the song changed after the save", async () => {
+    const { session } = setUp(TWO_TRACKS, true, null, { B: TWO_TRACKS });
+    act(() => session.setSavedName("A"));
+    await chooseFile("Save");
+    await chooseFile("Open...");
+    await press(OPEN, "Open B");
+    expect(session.getState().savedName).toBe("B");
+    expect(confirmMock).not.toHaveBeenCalled();
+    retitle(session, "Changed");
+    chooseMenu("File", "New song");
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["New song", () => chooseMenu("File", "New song")],
+    ["a song from a file", () => giveFile("Song file", serialiseSong(OTHER_SONG))],
+  ])("after %s, Save asks for a name and does not write over the song before", async (_name, replace) => {
+    const { session, library } = setUp(TWO_TRACKS, true, null, { A: TWO_TRACKS });
+    act(() => session.setSavedName("A"));
+    replace();
+    await settle();
+    expect(session.getSong()).toEqual(OTHER_SONG);
+    await chooseFile("Save");
+    expect(dialog(SAVE)).toBeDefined();
+    expect(library.songs.get("A")).toBe(TWO_TRACKS);
+  });
+
+  test("Delete removes a song after a question, and the open song then has no name", async () => {
+    const { session, library } = setUp(TWO_TRACKS, true, null, { A: TWO_TRACKS, B: OTHER_SONG });
+    act(() => session.setSavedName("A"));
+    await chooseFile("Open...");
+    answer(false);
+    await press(OPEN, "Delete A");
+    expect(library.songs.size).toBe(2);
+    answer(true);
+    await press(OPEN, "Delete A");
+    expect([...library.songs.keys()]).toEqual(["B"]);
+    expect(within(dialog(OPEN)).getAllByRole("listitem")).toHaveLength(1);
+    expect(session.getState().savedName).toBeNull();
+    expect(session.getSong()).toBe(TWO_TRACKS);
+    await press(OPEN, "Delete B");
+    expect(dialog(OPEN).textContent).toContain("There are no saved songs.");
+  });
+
+  test("a failure gives a dialog with the reason, and the song keeps no name", async () => {
+    const { session, library } = setUp();
+    library.save = async () => {
+      throw new SongError("storage", "It is full.");
+    };
+    await chooseFile("Save");
+    await press(SAVE, "Save");
+    expect(dialog("The song was not saved").textContent).toContain("It is full.");
+    expect(session.getState().savedName).toBeNull();
   });
 });
 

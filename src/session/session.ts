@@ -50,6 +50,8 @@ export interface SessionState {
   readonly startTick: number;
   /** The bars that repeat; null if none do. */
   readonly loop: BarRange | null;
+  /** The name of the open song in the library of saved songs; null if it has none. */
+  readonly savedName: string | null;
   /** There are copied notes. */
   readonly canPaste: boolean;
   readonly canUndo: boolean;
@@ -120,8 +122,15 @@ export interface Session {
   redo(): void;
   /** Show a text to the user until the next change; null shows none. */
   tell(text: string | null): void;
-  /** Open another song and start with a new view. */
-  replaceSong(song: Song): void;
+  /**
+   * Open another song and start with a new view.
+   *
+   * @param savedName - Its name in the library. Without one, the next save asks for a name, so
+   *   that it cannot write over the song that was open before.
+   */
+  replaceSong(song: Song, savedName?: string): void;
+  /** Set the name of the open song in the library; null for none. */
+  setSavedName(name: string | null): void;
   /** Play one short note with the instrument of the selected track. */
   previewNote(pitch: number): void;
   /** Make an id for a new part of the song. */
@@ -296,11 +305,12 @@ export function createSession(options: SessionOptions): Session {
   }
 
   /** Open another song. The playback of the old one stops first. */
-  function replaceSong(song: Song): void {
+  function replaceSong(song: Song, savedName?: string): void {
     asOneChange(() => {
       player.stop();
       store.replaceSong(song);
       keeper.reset();
+      if (savedName !== undefined) update({ savedName });
     });
   }
 
@@ -347,6 +357,7 @@ export function createSession(options: SessionOptions): Session {
     redo: () => moveInHistory(store.redo),
     tell: (text) => update({ message: text === null ? null : { text, isError: false } }),
     replaceSong,
+    setSavedName: (savedName) => update({ savedName }),
     previewNote,
     newId,
     dispose,

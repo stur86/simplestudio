@@ -10,10 +10,11 @@ import { encodeWav } from "../player/wav.ts";
 import { createSession } from "../session/session.ts";
 import type { Session } from "../session/session.ts";
 import { createSong } from "../song/commands.ts";
+import type { SongLibrary } from "../song/library.ts";
 import { createSongStore } from "../song/store.ts";
 import type { RenderAudio } from "../studio/ExportDialog.tsx";
 import { StudioApp } from "../studio/StudioApp.tsx";
-import { loadAutosave, startAutosave } from "./autosave.ts";
+import { loadAutosave, loadSavedName, startAutosave } from "./autosave.ts";
 import { downloadFile } from "./downloadFile.ts";
 import { createExampleSong } from "./exampleSong.ts";
 import { createPagePlayer } from "./pagePlayer.ts";
@@ -28,6 +29,8 @@ const renderAudio: RenderAudio = async (song, bars, onProgress) => {
 
 /** What is different between the website and the standalone program. */
 export interface StartOptions {
+  /** Keeps the songs that the user saves under names. */
+  library: SongLibrary;
   /** Address for AI agents; null if they cannot use this page. */
   agentUrl: string | null;
   /** Leaves the program for the homepage; null if there is no homepage. */
@@ -35,7 +38,7 @@ export interface StartOptions {
 }
 
 /** Show the studio on the page. Call it one time only. */
-export function startStudio({ agentUrl, goHome }: StartOptions): {
+export function startStudio({ library, agentUrl, goHome }: StartOptions): {
   session: Session;
   renderAudio: RenderAudio;
 } {
@@ -44,7 +47,8 @@ export function startStudio({ agentUrl, goHome }: StartOptions): {
   const store = createSongStore(loadAutosave(localStorage) ?? createExampleSong());
   const player = createPagePlayer(engine, store);
   const session = createSession({ store, player, engine });
-  startAutosave(store, localStorage);
+  session.setSavedName(loadSavedName(localStorage));
+  startAutosave({ ...session, getSavedName: () => session.getState().savedName }, localStorage);
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
@@ -53,6 +57,7 @@ export function startStudio({ agentUrl, goHome }: StartOptions): {
           session={session}
           player={player}
           newSong={() => createSong()}
+          library={library}
           saveFile={downloadFile}
           renderAudio={renderAudio}
           agentUrl={agentUrl}
