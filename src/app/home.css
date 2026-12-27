@@ -269,8 +269,9 @@ img {
   color: var(--accent);
 }
 
+/* Below the cover and the text, as wide as both. */
 .ss-home-reference {
-  margin-top: 36px;
+  grid-column: 1 / -1;
   padding-top: 28px;
   border-top: 1px solid var(--line);
 }
@@ -285,8 +286,40 @@ img {
   padding: 0;
   list-style: none;
 }
-.ss-home-reference a {
+.ss-home-reference li a {
   color: var(--accent);
+}
+/* The two pages that most visitors look for: large buttons, with notes as on the cover. */
+.ss-home-lookups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px 24px;
+  margin-block: 20px;
+}
+.ss-home-lookup {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 24px;
+  border-radius: 8px;
+  background: var(--action);
+  color: #fff;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.ss-home-lookup:hover {
+  background: color-mix(in srgb, var(--action) 86%, #000);
+}
+.ss-home-lookup strong {
+  display: block;
+  font-size: 23px;
+}
+.ss-home-lookup svg {
+  flex: none;
+  width: 96px;
+  fill: none;
+  stroke: #cfe1f7;
+  stroke-width: 5;
 }
 
 /* ---- The download ------------------------------------------------------ */
@@ -391,6 +424,13 @@ img {
     aspect-ratio: 2;
     object-fit: cover;
     object-position: right;
+  }
+  .ss-home-lookup {
+    gap: 16px;
+    padding: 16px;
+  }
+  .ss-home-lookup svg {
+    width: 64px;
   }
   .ss-home-intro br {
     display: none;
