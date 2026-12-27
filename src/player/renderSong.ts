@@ -33,14 +33,24 @@ const LOOP_BLEND = 0.02;
  * What an export has after the last bar. "fade": the end of the last notes, until it is silent.
  * "loop": nothing. The file is exactly as long as the bars, and the end of the last notes is at
  * its start, as in a loop that already runs. Thus it repeats without a gap.
+ * "start-and-loop": the same, and also a start: a sound of the same length for the first pass.
  */
-export type AudioEnding = "fade" | "loop";
+export type AudioEnding = "fade" | "loop" | "start-and-loop";
 
 /** One channel of sound. */
 export interface Audio {
   samples: Float32Array;
   /** Samples in one second. */
   sampleRate: number;
+}
+
+/** The sound of a song. */
+export interface SongAudio extends Audio {
+  /**
+   * The samples to play once before a loop. They have no notes from an earlier pass, and the first
+   * sample of the loop follows the last one here.
+   */
+  start?: Float32Array;
 }
 
 /** Some bars of a song: from `from` up to, but not including, `to`. */
@@ -115,14 +125,48 @@ export async function renderSong(
   ending: AudioEnding,
   createEngine: (context: BaseAudioContext) => Engine,
   onProgress: (fraction: number) => void = () => {},
-): Promise<Audio> {
-  const isLoop = ending === "loop";
-  const listed = isLoop ? loopedNotes(song, bars) : timedNotes(song, bars, 0);
-  const [first] = listed;
+): Promise<SongAudio> {
+  const notes = timedNotes(song, bars, 0);
+  const [first] = notes;
   if (!first) return { samples: new Float32Array(0), sampleRate: SAMPLE_RATE };
 
-  // The first bar starts exactly on a sample, after the notes of earlier passes.
-  const before = isLoop ? Math.max(LOOP_BLEND, -first.start) : 0;
+  if (ending === "fade") {
+    const end = notes.reduce((latest, note) => Math.max(latest, soundEndOf(note)), 0);
+    const { samples } = await renderNotes(notes, 0, end, createEngine, onProgress);
+    return { samples: samples.subarray(0, soundEnd(samples)), sampleRate: SAMPLE_RATE };
+  }
+
+  const hasStart = ending === "start-and-loop";
+  const parts = hasStart ? 2 : 1;
+  const length = secondsOf(song, bars);
+  const looped = loopedNotes(song, bars);
+  const before = Math.max(LOOP_BLEND, -(looped[0]?.start ?? 0));
+  const loop = await renderNotes(looped, before, length, createEngine, (part) => onProgress(part / parts));
+  const leadIn = loop.before.subarray(-Math.round(LOOP_BLEND * SAMPLE_RATE));
+  blendEnd(loop.samples, leadIn);
+  if (!hasStart) return { samples: loop.samples, sampleRate: SAMPLE_RATE };
+
+  // The loop comes after this part too, so both have the same end.
+  const start = await renderNotes(notes, 0, length, createEngine, (part) => onProgress((1 + part) / parts));
+  blendEnd(start.samples, leadIn);
+  return { samples: loop.samples, start: start.samples, sampleRate: SAMPLE_RATE };
+}
+
+/**
+ * Make the sound of some notes, from the time 0.
+ *
+ * @param before - Seconds before the time 0 that also have sound.
+ * @param length - Seconds after the time 0.
+ * @returns The samples from the time 0, and the ones before it.
+ */
+async function renderNotes(
+  listed: TimedNote[],
+  before: number,
+  length: number,
+  createEngine: (context: BaseAudioContext) => Engine,
+  onProgress: (fraction: number) => void,
+): Promise<{ before: Float32Array; samples: Float32Array }> {
+  // The time 0 is exactly on a sample.
   const from = Math.ceil((LEAD + before) * SAMPLE_RATE);
   const startTime = from / SAMPLE_RATE;
   const notes = listed.map((note) => ({
@@ -130,35 +174,28 @@ export async function renderSong(
     start: note.start + startTime,
     release: note.release + startTime,
   }));
-  const endTime = isLoop
-    ? startTime + secondsOf(song, bars)
-    : notes.reduce((end, note) => Math.max(end, soundEndOf(note)), 0);
-
-  const frames = isLoop ? from + Math.round(secondsOf(song, bars) * SAMPLE_RATE) : Math.ceil(endTime * SAMPLE_RATE);
-  const context = new OfflineAudioContext(1, frames, SAMPLE_RATE);
+  const context = new OfflineAudioContext(1, from + Math.round(length * SAMPLE_RATE), SAMPLE_RATE);
   const engine = createEngine(context);
-  playInSteps(context, engine, notes, (time) => onProgress(time / endTime));
+  playInSteps(context, engine, notes, (time) => onProgress(time / (startTime + length)));
   const buffer = await context.startRendering();
   await engine.close();
   const samples = buffer.getChannelData(0);
-  if (isLoop) blendLoopEnd(samples, from);
-  return { samples: samples.subarray(from, isLoop ? frames : soundEnd(samples, from)), sampleRate: SAMPLE_RATE };
+  return { before: samples.subarray(0, from), samples: samples.subarray(from) };
 }
 
 /**
- * Change the last moment of a loop into the sound that comes before its first sample, so that the
- * end goes into the start without a click. The two are almost equal, but noise and plucked strings
- * are random, so each pass is a little different.
+ * Change the last moment of a sound into the sound that comes before the first sample of a loop,
+ * so that the loop can follow it without a click. The two are almost equal, but noise and plucked
+ * strings are random, so each pass is a little different.
  *
- * @param from - Index of the first sample of the loop. The loop goes to the end of the samples.
+ * @param leadIn - The sound just before the loop. It is as long as the change.
  */
-export function blendLoopEnd(samples: Float32Array, from: number): void {
-  const count = Math.round(LOOP_BLEND * SAMPLE_RATE);
-  const blendStart = samples.length - count;
-  for (let i = 0; i < count; i++) {
-    const part = (i + 1) / count;
-    samples[blendStart + i] = (1 - part) * samples[blendStart + i]! + part * samples[from - count + i]!;
-  }
+export function blendEnd(samples: Float32Array, leadIn: Float32Array): void {
+  const first = samples.length - leadIn.length;
+  leadIn.forEach((target, i) => {
+    const part = (i + 1) / leadIn.length;
+    samples[first + i] = (1 - part) * samples[first + i]! + part * target;
+  });
 }
 
 /** Give the length of some bars in seconds. */
@@ -206,9 +243,9 @@ function playInSteps(
   }
 }
 
-/** Give the index after the last sample that can be heard, at least `min`. */
-function soundEnd(samples: Float32Array, min: number): number {
+/** Give the index after the last sample that can be heard. */
+function soundEnd(samples: Float32Array): number {
   let end = samples.length;
-  while (end > min && Math.abs(samples[end - 1]!) < SILENCE) end--;
+  while (end > 0 && Math.abs(samples[end - 1]!) < SILENCE) end--;
   return end;
 }

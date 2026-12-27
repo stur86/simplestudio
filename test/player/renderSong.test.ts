@@ -1,6 +1,6 @@
 // Tests the schedule of an export, and the WAV file. A browser check makes the real sound.
 import { describe, expect, test } from "bun:test";
-import { blendLoopEnd, loopedNotes, timedNotes } from "../../src/player/renderSong.ts";
+import { blendEnd, loopedNotes, timedNotes } from "../../src/player/renderSong.ts";
 import { encodeWav } from "../../src/player/wav.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
@@ -70,14 +70,12 @@ describe("loopedNotes", () => {
   });
 });
 
-test("the end of a loop becomes the sound before its start", () => {
-  const samples = new Float32Array(10_000).fill(0.5);
-  samples.fill(-0.25, 0, 2000);
-  blendLoopEnd(samples, 2000);
+test("the end of a sound becomes the sound before the loop", () => {
+  const samples = new Float32Array(1000).fill(0.5);
+  blendEnd(samples, new Float32Array(100).fill(-0.25));
   expect(samples.at(-1)).toBeCloseTo(-0.25);
-  expect(samples[10_000 - 441]).toBeCloseTo(0.125, 2);
-  expect(samples[10_000 - 900]).toBe(0.5);
-  expect(samples[2000]).toBe(0.5);
+  expect(samples[949]).toBeCloseTo(0.125);
+  expect(samples[899]).toBe(0.5);
 });
 
 describe("encodeWav", () => {

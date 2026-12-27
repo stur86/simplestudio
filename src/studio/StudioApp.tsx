@@ -39,7 +39,7 @@ export interface StudioAppProps {
   library: SongLibrary;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: string | Blob) => void;
-  /** Makes a sound file of some bars. Null if nothing can be heard in them. */
+  /** Makes the sound files of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
   /** Address for AI agents; null if they cannot use this page. */
   agentUrl: string | null;

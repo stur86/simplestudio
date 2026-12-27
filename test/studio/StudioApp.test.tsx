@@ -11,7 +11,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { parseSong, serialiseSong } from "../../src/song/file.ts";
 import { SongError, type Song } from "../../src/song/model.ts";
 import { createSongStore } from "../../src/song/store.ts";
-import type { RenderAudio } from "../../src/studio/ExportDialog.tsx";
+import type { AudioFiles, RenderAudio } from "../../src/studio/ExportDialog.tsx";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
@@ -78,7 +78,7 @@ function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null 
   openSessions.push(session);
   const newSong = mock(() => OTHER_SONG);
   const saveFile = mock((_fileName: string, _content: string | Blob) => {});
-  const renderAudio = mock(async (..._args: Parameters<RenderAudio>): Promise<Blob | null> => new Blob(["wav"]));
+  const renderAudio = mock(async (..._args: Parameters<RenderAudio>): Promise<AudioFiles | null> => ({ main: new Blob(["wav"]) }));
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
@@ -1007,6 +1007,21 @@ describe("Export audio", () => {
     fireEvent.click(dialogButton(TITLE, "Export"));
     await waitFor(expectNoDialog);
     expect(renderAudio.mock.calls[0]![2]).toBe("loop");
+  });
+
+  test("can also make a start file, but only with a loop", async () => {
+    const { saveFile, renderAudio } = setUp();
+    const files = { main: new Blob(["loop"]), start: new Blob(["start"]) };
+    renderAudio.mockResolvedValue(files);
+    chooseMenu("File", "Export audio...");
+    const box = (name: RegExp) => within(dialog(TITLE)).getByRole<HTMLInputElement>("checkbox", { name });
+    expect(box(/start file/).disabled).toBe(true);
+    fireEvent.click(box(/repeats without a gap/));
+    fireEvent.click(box(/start file/));
+    fireEvent.click(dialogButton(TITLE, "Export"));
+    await waitFor(expectNoDialog);
+    expect(renderAudio.mock.calls[0]![2]).toBe("start-and-loop");
+    expect(saveFile.mock.calls).toEqual([["Demo.wav", files.main], ["Demo start.wav", files.start]]);
   });
 
   test("tells the user when nothing can be heard, and stays open", async () => {

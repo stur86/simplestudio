@@ -10,7 +10,7 @@ import { envelopeAt } from "../src/engine/voicePlan.ts";
 import { createWebAudioEngine } from "../src/engine/webAudio.ts";
 import { midiToFreq } from "../src/music/notes.ts";
 import { renderSong } from "../src/player/renderSong.ts";
-import type { AudioEnding } from "../src/player/renderSong.ts";
+import type { AudioEnding, SongAudio } from "../src/player/renderSong.ts";
 import { createInstrument } from "../src/instruments/instrument.ts";
 import { applyCommand, createSong } from "../src/song/commands.ts";
 import type { SongCommand } from "../src/song/commands.ts";
@@ -1237,9 +1237,14 @@ function twoBars(preset: Preset): Song {
 }
 
 /** Export some bars from the start of a song. */
-async function exported(song: Song, bars: number, ending: AudioEnding): Promise<Float32Array> {
-  const { samples } = await renderSong(song, { from: 0, to: bars }, ending, (context) => createWebAudioEngine({ context }));
-  return samples;
+async function exported(song: Song, bars: number, ending: AudioEnding): Promise<SongAudio> {
+  return renderSong(song, { from: 0, to: bars }, ending, (context) => createWebAudioEngine({ context }));
+}
+
+/** Check that the second sound can follow the first: a click is a larger step than those before it. */
+function joinCheck(label: string, first: Float32Array, second: Float32Array): Measurement {
+  const limit = 1.2 * largestStep(first.subarray(-2000), 0, Infinity) + SILENCE;
+  return atMost(label, Math.abs(second[0]! - first.at(-1)!), limit);
 }
 
 /** Frames in one bar of `twoBars`, at the sample rate of an export. */
@@ -1247,29 +1252,32 @@ const LOOP_FRAMES = 2 * 44_100;
 
 const loopChecks: Check[] = [
   {
-    name: "loop: equal to the second pass of the playback",
+    name: "loop: the start and the loop are equal to the first two passes of the playback",
     async run() {
       // Without noise, so that each pass is the same.
       const song = twoBars(PRESETS.find(({ id }) => id === "electric-piano")!);
-      const [loop, both] = [await exported(song, 1, "loop"), await exported(song, 2, "fade")];
+      const { samples: loop, start } = await exported(song, 1, "start-and-loop");
+      const { samples: both } = await exported(song, 2, "fade");
       // The last moment is a blend with the pass before, so it can be a little different.
-      const difference = loop.map((value, i) => value - both[LOOP_FRAMES + i]!).subarray(0, -1000);
+      const difference = (part: Float32Array, from: number) =>
+        peak(part.map((value, i) => value - both[from + i]!).subarray(0, -1000)) / peak(loop);
       return [
         near("frames", loop.length, LOOP_FRAMES, 0),
         atLeast("peak", peak(loop), 0.05),
-        atMost("difference / peak", peak(difference) / peak(loop), 0.02),
+        atMost("difference of the start / peak", difference(start!, 0), 0.02),
+        atMost("difference of the loop / peak", difference(loop, LOOP_FRAMES), 0.02),
       ];
     },
   },
   ...PRESETS.filter(({ category }) => category !== "drums").map((preset): Check => ({
     name: `loop: no click, ${preset.name}`,
     async run() {
-      const loop = await exported(twoBars(preset), 1, "loop");
-      // A click is a larger step than those of the sound just before the join.
-      const before = loop.subarray(-2000);
+      const { samples: loop, start } = await exported(twoBars(preset), 1, "start-and-loop");
       return [
         near("frames", loop.length, LOOP_FRAMES, 0),
-        atMost("step at the join", Math.abs(loop[0]! - loop.at(-1)!), 1.2 * largestStep(before, 0, Infinity) + SILENCE),
+        near("frames of the start", start!.length, LOOP_FRAMES, 0),
+        joinCheck("step from loop to loop", loop, loop),
+        joinCheck("step from start to loop", start!, loop),
       ];
     },
   })),

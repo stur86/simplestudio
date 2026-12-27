@@ -20,11 +20,14 @@ import { createExampleSong } from "./exampleSong.ts";
 import { createPagePlayer } from "./pagePlayer.ts";
 import "./main.css";
 
-/** Make a sound file of some bars; null if nothing can be heard in them. */
+/** Make the sound files of some bars; null if nothing can be heard in them. */
 const renderAudio: RenderAudio = async (song, bars, ending, onProgress) => {
   const createEngine = (context: BaseAudioContext) => createWebAudioEngine({ context });
   const audio = await renderSong(song, bars, ending, createEngine, onProgress);
-  return audio.samples.length > 0 ? new Blob([encodeWav(audio)], { type: "audio/wav" }) : null;
+  const { samples, start, sampleRate } = audio;
+  const toFile = (part: Float32Array) => new Blob([encodeWav({ samples: part, sampleRate })], { type: "audio/wav" });
+  if (samples.length === 0) return null;
+  return { main: toFile(samples), ...(start && { start: toFile(start) }) };
 };
 
 /** What is different between the website and the standalone program. */

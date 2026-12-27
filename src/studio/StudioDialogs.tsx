@@ -47,7 +47,7 @@ export interface StudioDialogsProps {
   dialog: OpenDialog;
   /** For the list of shortcuts. */
   menus: readonly ActionMenu[];
-  /** Makes a sound file of some bars. Null if nothing can be heard in them. */
+  /** Makes the sound files of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: Blob) => void;
@@ -150,9 +150,10 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
           song={song}
           state={session.getState()}
           makeFile={(bars, ending, onProgress) => props.renderAudio(song, bars, ending, onProgress)}
-          onFile={(file) => {
+          onFiles={({ main, start }) => {
             onClose();
-            props.saveFile(fileNameFor(song.title, "wav"), file);
+            props.saveFile(fileNameFor(song.title, "wav"), main);
+            if (start) props.saveFile(fileNameFor(`${song.title || "song"} start`, "wav"), start);
           }}
           onClose={onClose}
         />
