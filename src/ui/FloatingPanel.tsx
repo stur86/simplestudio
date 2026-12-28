@@ -10,6 +10,8 @@ export interface FloatingPanelProps {
   title: string;
   /** The first place of the top left corner, in pixels of the window. */
   position: { x: number; y: number };
+  /** The panel is only as high as its content. */
+  isSmall?: boolean;
   /** The user drags something out of the panel. It then lets the user see what is below it. */
   isDragging?: boolean;
   /** The parent must then remove the panel. */
@@ -19,7 +21,7 @@ export interface FloatingPanelProps {
 
 /** Show a panel for as long as it is rendered. The title bar moves it. */
 export function FloatingPanel(props: FloatingPanelProps): JSX.Element {
-  const { title, position, isDragging = false, onClose, children } = props;
+  const { title, position, isSmall = false, isDragging = false, onClose, children } = props;
   const panelRef = useRef<HTMLDivElement>(null);
   /** The place that the user wants. The panel is there, or as near as the window permits. */
   const place = useRef(position);
@@ -34,7 +36,11 @@ export function FloatingPanel(props: FloatingPanelProps): JSX.Element {
     update();
     panel.focus({ preventScroll: true });
     window.addEventListener("resize", update);
+    // The panel can become higher, for example after it gets a result.
+    const observer = new ResizeObserver(update);
+    observer.observe(panel);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", update);
       const hasFocus = panel.contains(document.activeElement);
       if (hasFocus && before instanceof HTMLElement) before.focus({ preventScroll: true });
@@ -82,7 +88,7 @@ export function FloatingPanel(props: FloatingPanelProps): JSX.Element {
   return (
     <div
       ref={panelRef}
-      className={isDragging ? "ss-panel is-dragging" : "ss-panel"}
+      className={["ss-panel", isSmall && "is-small", isDragging && "is-dragging"].filter(Boolean).join(" ")}
       role="dialog"
       aria-label={title}
       tabIndex={-1}

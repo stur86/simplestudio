@@ -90,6 +90,7 @@ function setUp(song: Song = exampleSong()): Setup {
     showOverlays: record("showOverlays"),
     renameSection: record("renameSection"),
     harmony: { isOpen: false, toggle: record("harmony") },
+    melody: { isOpen: false, toggle: record("melody") },
     showHelp: record("showHelp"),
     showAgentHelp: record("showAgentHelp"),
     goHome: record("goHome"),
@@ -424,6 +425,7 @@ const CASES: Case[] = [
     },
   },
   hostCase("Tools", "Harmony navigator", "harmony"),
+  hostCase("Tools", "Melody guesser", "melody"),
   hostCase("Help", "Mouse and keys", "showHelp"),
   hostCase("Help", "Connect an agent...", "showAgentHelp"),
 ];
@@ -480,7 +482,7 @@ describe("the menus", () => {
       ],
       ["Bars", "Paste after", "Insert bar before", "Insert bar after", "Move earlier", "Move later"],
       ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
-      ["Tools", "Harmony navigator"],
+      ["Tools", "Harmony navigator", "Melody guesser"],
       ["Help", "Mouse and keys", "Connect an agent..."],
     ]);
   });

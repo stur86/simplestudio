@@ -43,6 +43,9 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   (`src/editor/BarMap.tsx`). A copy of a section that a change cuts becomes free notes.
 - `src/session`: what the user sees of the open song (tab, tool, selection), and all menu actions.
 - `src/ui`, `src/applets`, `src/editor`: common controls, instrument controls, the song editor.
+- `src/melody`: finds the notes in a recording of one voice, for the melody guesser. Pure functions, except
+  the interface `soundInput.ts`; `src/app/soundInput.ts` is the real one. It works in both products.
+  The user corrects the result in a private song with its own session (`src/studio/melodyDraft.ts`).
 - `src/studio`: the program around one session, with its menus and dialogs. `HarmonyNavigator.tsx` is
   the first tool of the Tools menu, with its parts in the other `Harmony*` files. `src/music/harmonyRank.ts`
   sorts its results, and has the order of the most used scales and chords; add each new type there.

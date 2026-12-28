@@ -38,6 +38,7 @@ function realMenus(): ActionMenu[] {
     showOverlays: nothing,
     renameSection: nothing,
     harmony: { isOpen: false, toggle: nothing },
+    melody: { isOpen: false, toggle: nothing },
     showHelp: nothing,
     showAgentHelp: nothing,
     goHome: nothing,

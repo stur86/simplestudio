@@ -38,6 +38,8 @@ export interface ActionHost {
   renameSection(): void;
   /** The window that finds scales and chords. It stays open while the user edits. */
   harmony: { isOpen: boolean; toggle(): void };
+  /** The window that turns a recording into notes. */
+  melody: { isOpen: boolean; toggle(): void };
   showHelp(): void;
   /** Tell how to connect an AI agent; null if agents cannot use this page. */
   showAgentHelp: (() => void) | null;
@@ -125,8 +127,11 @@ function fileItems(host: ActionHost): MenuItem[] {
 }
 
 /** The items of the Tools menu. */
-function toolItems({ harmony }: ActionHost): MenuItem[] {
-  return [{ label: "Harmony navigator", checked: harmony.isOpen, run: () => harmony.toggle() }];
+function toolItems({ harmony, melody }: ActionHost): MenuItem[] {
+  return [
+    { label: "Harmony navigator", checked: harmony.isOpen, run: () => harmony.toggle() },
+    { label: "Melody guesser", checked: melody.isOpen, run: () => melody.toggle() },
+  ];
 }
 
 /** The items of the Help menu. */

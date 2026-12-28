@@ -50,6 +50,7 @@ const MOUSE_ROWS: readonly Row[] = [
   ["Harmony navigator", "Click or drag in the piano roll", "Add a note, to find what fits the melody"],
   ["Harmony navigator", "Click a note in the piano roll", "Delete it"],
   ["Harmony navigator", "Drag the title", "Move the window"],
+  ["Melody guesser", "Record, or choose an audio file", "Turn one voice into notes"],
   ["Rhythm", "As for notes", "Change when the chord of a bar sounds"],
   ["Map", "Drag the marked bars", "Go to earlier or later bars"],
   ["Map", "Click outside the marked bars", "Go to that place"],

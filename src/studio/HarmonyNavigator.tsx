@@ -1,11 +1,10 @@
 // The harmony navigator: finds scales and chords by mood and use, and by how they agree with each
 // other and with a melody. The editor stays usable behind it.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { JSX, PointerEvent as ReactPointerEvent } from "react";
 import { playChord, playMelody, playPitch, playScale } from "../applets/audition.ts";
-import { useEngine } from "../applets/EngineContext.tsx";
-import type { Engine } from "../engine/engine.ts";
+import { useExamples } from "../applets/useExamples.ts";
 import { notesOutside } from "../music/chordFinder.ts";
 import { chordName } from "../music/chords.ts";
 import type { KeyChord } from "../music/chords.ts";
@@ -148,17 +147,6 @@ export function HarmonyNavigator(props: HarmonyNavigatorProps): JSX.Element {
       </div>
     </FloatingPanel>
   );
-}
-
-/** Give a function that plays an example. Each example silences the one before it. */
-function useExamples(): (start: (engine: Engine) => () => void) => void {
-  const engine = useEngine();
-  const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
-  return (start) => {
-    stop.current?.();
-    stop.current = start(engine);
-  };
 }
 
 /** Tell what decides the order of a list. */

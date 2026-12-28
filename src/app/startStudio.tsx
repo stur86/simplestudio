@@ -18,6 +18,7 @@ import { loadAutosave, loadSavedName, startAutosave } from "./autosave.ts";
 import { downloadFile } from "./downloadFile.ts";
 import { createExampleSong } from "./exampleSong.ts";
 import { createPagePlayer } from "./pagePlayer.ts";
+import { createSoundInput } from "./soundInput.ts";
 import "./main.css";
 
 /** Make the sound files of some bars; null if nothing can be heard in them. */
@@ -53,6 +54,7 @@ export function startStudio({ library, agentUrl, goHome }: StartOptions): {
   session.setSavedName(loadSavedName(localStorage));
   startAutosave({ ...session, getSavedName: () => session.getState().savedName }, localStorage);
 
+  const soundInput = createSoundInput();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <EngineProvider engine={engine}>
@@ -63,6 +65,7 @@ export function startStudio({ library, agentUrl, goHome }: StartOptions): {
           library={library}
           saveFile={downloadFile}
           renderAudio={renderAudio}
+          soundInput={soundInput}
           agentUrl={agentUrl}
           goHome={goHome}
         />

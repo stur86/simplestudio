@@ -14,6 +14,7 @@ import { createSongStore } from "../../src/song/store.ts";
 import type { AudioFiles, RenderAudio } from "../../src/studio/ExportDialog.tsx";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
+import { noSoundInput } from "../melody/sounds.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { expectValidSong } from "../song/songRules.ts";
 
@@ -82,7 +83,7 @@ function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null 
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ session, player, newSong, library, saveFile, renderAudio, agentUrl, goHome: hasHome ? goHome : null }} />
+      <StudioApp {...{ session, player, newSong, library, saveFile, renderAudio, soundInput: noSoundInput, agentUrl, goHome: hasHome ? goHome : null }} />
     </EngineProvider>,
   );
   return { session, library, saveFile, renderAudio, goHome, unmount };

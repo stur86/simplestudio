@@ -107,6 +107,7 @@ function setUp(song: Song = makeSong()) {
     showOverlays: mock(() => {}),
     renameSection: mock(() => {}),
     harmony: { isOpen: false, toggle: mock(() => {}) },
+    melody: { isOpen: false, toggle: mock(() => {}) },
     showHelp: mock(() => {}),
     showAgentHelp: mock(() => {}),
     goHome: mock(() => {}),

@@ -9,6 +9,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { createSongStore } from "../../src/song/store.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
+import { noSoundInput } from "../melody/sounds.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 
 let session: Session;
@@ -54,6 +55,7 @@ function setUp(...more: SongCommand[]): void {
         library={createMemoryLibrary()}
         renderAudio={async () => null}
         saveFile={() => {}}
+        soundInput={noSoundInput}
         agentUrl={null}
         goHome={null}
       />

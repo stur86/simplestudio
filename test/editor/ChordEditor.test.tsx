@@ -11,6 +11,7 @@ import type { ChordTrack } from "../../src/song/model.ts";
 import { chordsOfTrack } from "../../src/song/query.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
+import { noSoundInput } from "../melody/sounds.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { trackWith } from "../song/build.ts";
 import { expectValidSong } from "../song/songRules.ts";
@@ -67,6 +68,7 @@ function setUp(...more: SongCommand[]): void {
         player={player}
         newSong={createSong}
         library={createMemoryLibrary()}
+        soundInput={noSoundInput}
         renderAudio={async () => null}
         saveFile={() => {}}
         agentUrl={null}

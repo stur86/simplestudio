@@ -6,7 +6,7 @@ import type { Session } from "../session/session.ts";
 import { zoomAt } from "./geometry.ts";
 
 /** The parts of the tab that show music. The wheel does its usual task on all others. */
-const MUSIC = ".ss-song-tab-ruler, .ss-track-row-music";
+const MUSIC = ".ss-song-tab-ruler, .ss-track-row-music, .ss-melody-music";
 
 /** Here each direction of the wheel moves the view, because nothing can scroll. */
 const MAP = ".ss-song-map";

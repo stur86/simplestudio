@@ -5,6 +5,7 @@ import type { JSX } from "react";
 import { BarMap } from "../editor/BarMap.tsx";
 import { SongTab } from "../editor/SongTab.tsx";
 import type { ChordGrip } from "../editor/useChordDrag.ts";
+import type { SoundInput } from "../melody/soundInput.ts";
 import type { Player } from "../player/player.ts";
 import { createActions } from "../session/actions.ts";
 import type { ActionHost, InstrumentTarget } from "../session/actions.ts";
@@ -17,6 +18,7 @@ import { MenuBar } from "../ui/MenuBar.tsx";
 import type { RenderAudio } from "./ExportDialog.tsx";
 import { HarmonyNavigator } from "./HarmonyNavigator.tsx";
 import { InstrumentsTab } from "./InstrumentsTab.tsx";
+import { MelodyGuesser } from "./MelodyGuesser.tsx";
 import { StatusLine } from "./StatusLine.tsx";
 import { StudioDialogs } from "./StudioDialogs.tsx";
 import type { OpenDialog } from "./StudioDialogs.tsx";
@@ -45,6 +47,8 @@ export interface StudioAppProps {
   saveFile: (fileName: string, content: string | Blob) => void;
   /** Makes the sound files of some bars. Null if nothing can be heard in them. */
   renderAudio: RenderAudio;
+  /** Reads recordings for the melody guesser. */
+  soundInput: SoundInput;
   /** Address for AI agents; null if they cannot use this page. */
   agentUrl: string | null;
   /** Leaves the program for the homepage; null if there is no homepage. */
@@ -53,12 +57,13 @@ export interface StudioAppProps {
 
 /** Show the whole program. It needs an `EngineProvider` above it. */
 export function StudioApp(props: StudioAppProps): JSX.Element {
-  const { session, player, newSong, library, saveFile, renderAudio, agentUrl, goHome } = props;
+  const { session, player, newSong, library, saveFile, renderAudio, soundInput, agentUrl, goHome } = props;
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   // Not a kind of dialog, because it stays while dialogs open and close.
   const [isHarmonyOpen, setHarmonyOpen] = useState(false);
+  const [isMelodyOpen, setMelodyOpen] = useState(false);
   const [isChordDragged, setChordDragged] = useState(false);
   const chordGripRef = useRef<ChordGrip | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -110,6 +115,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     showOverlays,
     exportAudio: () => setDialog({ kind: "export" }),
     harmony: { isOpen: isHarmonyOpen, toggle: () => setHarmonyOpen(!isHarmonyOpen) },
+    melody: { isOpen: isMelodyOpen, toggle: () => setMelodyOpen(!isMelodyOpen) },
     showHelp: () => setDialog({ kind: "help" }),
     showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
     goHome,
@@ -161,6 +167,14 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
           isDragging={isChordDragged}
           onGrip={(event, chord) => chordGripRef.current?.(event, chord)}
           onClose={() => setHarmonyOpen(false)}
+        />
+      )}
+      {isMelodyOpen && (
+        <MelodyGuesser
+          session={session}
+          soundInput={soundInput}
+          position={{ x: 0, y: positionBelow(barRef.current).y }}
+          onClose={() => setMelodyOpen(false)}
         />
       )}
       {fields}

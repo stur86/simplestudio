@@ -9,6 +9,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { createSongStore } from "../../src/song/store.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
+import { noSoundInput } from "../melody/sounds.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { expectValidSong } from "../song/songRules.ts";
 
@@ -29,6 +30,7 @@ beforeEach(() => {
     <EngineProvider engine={engine}>
       <StudioApp
         {...{ session, player, newSong: createSong, library: createMemoryLibrary(), agentUrl: null, goHome: null }}
+        soundInput={noSoundInput}
         renderAudio={async () => null}
         saveFile={() => {}}
       />

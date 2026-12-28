@@ -693,6 +693,11 @@ button.ss-overlays-switch:hover,
   background: var(--surface);
   box-shadow: 0 6px 20px #0005;
 }
+.ss-panel.is-small {
+  width: min(780px, 100vw);
+  height: auto;
+  max-height: 100dvh;
+}
 .ss-panel:focus {
   outline: none;
 }
@@ -1055,6 +1060,94 @@ button.ss-harmony-tag[aria-pressed="true"] {
 }
 .ss-harmony-item-use {
   font-size: var(--small);
+}
+
+/* ---- Melody guesser --------------------------------------------------- */
+.ss-melody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+.ss-melody p {
+  margin: 0;
+}
+.ss-melody-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.ss-melody-line audio {
+  flex: 1 1 200px;
+  height: 32px;
+}
+.ss-melody-line label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ss-melody-line .ss-field-input {
+  width: 64px;
+}
+.ss-melody-hint {
+  color: var(--dim);
+  font-size: var(--small);
+}
+.ss-melody-error {
+  color: var(--bad);
+}
+.ss-melody .is-recording {
+  border-color: #b23a3a;
+  background: #b23a3a;
+  color: #fff;
+}
+.ss-melody-editor {
+  /* For the rules of the song editor for narrow places. */
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ss-melody-group {
+  display: inline-flex;
+  gap: 4px;
+}
+.ss-melody-music {
+  display: flex;
+  flex-direction: column;
+  height: clamp(190px, 100dvh - 440px, 380px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.ss-melody-ruler {
+  --ruler-height: 18px;
+  flex: none;
+  /* The same free place for a scrollbar as the roll, so that the bars are in line. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding-left: var(--keys-width);
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+}
+.ss-melody-music .ss-roll {
+  scrollbar-width: thin;
+}
+.ss-melody-heard-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ss-melody-heard {
+  position: absolute;
+  top: calc(var(--ss-y) - 1px);
+  left: var(--ss-x);
+  width: var(--ss-w);
+  height: 2px;
+  background: light-dark(#cf7200, #f0a04a);
 }
 
 /* ---- Narrow windows --------------------------------------------------- */
