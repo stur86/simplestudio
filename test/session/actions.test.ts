@@ -89,6 +89,7 @@ function setUp(song: Song = exampleSong()): Setup {
     addTrack: record("addTrack"),
     showOverlays: record("showOverlays"),
     renameSection: record("renameSection"),
+    harmony: { isOpen: false, toggle: record("harmony") },
     showHelp: record("showHelp"),
     showAgentHelp: record("showAgentHelp"),
     goHome: record("goHome"),
@@ -422,6 +423,7 @@ const CASES: Case[] = [
       expect(session.getState().range).toEqual({ from: 0, to: 4 });
     },
   },
+  hostCase("Tools", "Harmony navigator", "harmony"),
   hostCase("Help", "Mouse and keys", "showHelp"),
   hostCase("Help", "Connect an agent...", "showAgentHelp"),
 ];
@@ -478,6 +480,7 @@ describe("the menus", () => {
       ],
       ["Bars", "Paste after", "Insert bar before", "Insert bar after", "Move earlier", "Move later"],
       ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
+      ["Tools", "Harmony navigator"],
       ["Help", "Mouse and keys", "Connect an agent..."],
     ]);
   });

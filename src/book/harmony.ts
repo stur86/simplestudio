@@ -2,7 +2,6 @@
 
 import { CHORD_GROUPS, getChord } from "../music/chords.ts";
 import type { Chord, KeyChord } from "../music/chords.ts";
-import { NOTE_NAMES } from "../music/notes.ts";
 import { findScaleType } from "../music/scales.ts";
 import type { ScaleType } from "../music/scales.ts";
 import type { SongCommand } from "../song/commands.ts";
@@ -13,6 +12,7 @@ import type { PartId } from "./parts.ts";
 
 export { chordName } from "../music/chords.ts";
 export type { KeyChord } from "../music/chords.ts";
+export { scaleName } from "../music/scales.ts";
 
 const OCTAVE = 12;
 
@@ -46,11 +46,6 @@ export function scaleTypeOf({ type }: Pick<TrackScale, "type">): ScaleType {
   const found = findScaleType(type);
   if (!found) throw new Error(`There is no scale "${type}".`);
   return found;
-}
-
-/** Name a scale, for example "A minor". */
-export function scaleName(scale: TrackScale): string {
-  return `${NOTE_NAMES[scale.root]} ${scaleTypeOf(scale).name.toLowerCase()}`;
 }
 
 /** Give the seven-note scale that supplies the chords: the scale itself if it has seven notes. */

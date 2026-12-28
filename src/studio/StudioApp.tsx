@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { JSX } from "react";
 import { BarMap } from "../editor/BarMap.tsx";
 import { SongTab } from "../editor/SongTab.tsx";
+import type { ChordGrip } from "../editor/useChordDrag.ts";
 import type { Player } from "../player/player.ts";
 import { createActions } from "../session/actions.ts";
 import type { ActionHost, InstrumentTarget } from "../session/actions.ts";
@@ -14,6 +15,7 @@ import type { Song } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
 import { MenuBar } from "../ui/MenuBar.tsx";
 import type { RenderAudio } from "./ExportDialog.tsx";
+import { HarmonyNavigator } from "./HarmonyNavigator.tsx";
 import { InstrumentsTab } from "./InstrumentsTab.tsx";
 import { StatusLine } from "./StatusLine.tsx";
 import { StudioDialogs } from "./StudioDialogs.tsx";
@@ -55,6 +57,10 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  // Not a kind of dialog, because it stays while dialogs open and close.
+  const [isHarmonyOpen, setHarmonyOpen] = useState(false);
+  const [isChordDragged, setChordDragged] = useState(false);
+  const chordGripRef = useRef<ChordGrip | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const savedSongs = useSongLibrary({ session, library, onDialog: setDialog });
   const { fields, ...fileActions } = useSongFiles({
@@ -103,6 +109,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     renameSection,
     showOverlays,
     exportAudio: () => setDialog({ kind: "export" }),
+    harmony: { isOpen: isHarmonyOpen, toggle: () => setHarmonyOpen(!isHarmonyOpen) },
     showHelp: () => setDialog({ kind: "help" }),
     showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
     goHome,
@@ -133,6 +140,8 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
             trackMenu={trackMenu}
             sectionMenu={sectionMenu}
             onHint={setHint}
+            chordGripRef={chordGripRef}
+            onChordDrag={setChordDragged}
           />
         ) : state.tab === "map" ? (
           <BarMap session={session} player={player} barMenu={barMenu} />
@@ -145,6 +154,15 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
         )}
       </div>
       <StatusLine session={session} hint={hint} />
+      {isHarmonyOpen && (
+        <HarmonyNavigator
+          session={session}
+          position={{ x: window.innerWidth, y: positionBelow(barRef.current).y }}
+          isDragging={isChordDragged}
+          onGrip={(event, chord) => chordGripRef.current?.(event, chord)}
+          onClose={() => setHarmonyOpen(false)}
+        />
+      )}
       {fields}
       {dialog && (
         <StudioDialogs

@@ -8,7 +8,7 @@ import {
   patternOf,
   writeChords,
 } from "../../src/book/accompaniment.ts";
-import { CHORD_GUIDES, SCALE_GUIDES } from "../../src/book/guides.ts";
+import { CHORD_GUIDES, SCALE_GUIDES } from "../../src/music/guides.ts";
 import {
   chordName,
   chordsOfScale,

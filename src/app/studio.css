@@ -676,6 +676,381 @@ button.ss-overlays-switch:hover,
   margin: 8px 0 0;
 }
 
+/* ---- Floating window --------------------------------------------------- */
+/* Below the list of chords, the menus and what the user drags. */
+.ss-panel {
+  position: fixed;
+  z-index: 30;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  display: flex;
+  flex-direction: column;
+  width: min(730px, 100vw);
+  height: min(800px, 100dvh);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px #0005;
+}
+.ss-panel:focus {
+  outline: none;
+}
+.ss-panel.is-dragging {
+  opacity: 0.12;
+  pointer-events: none;
+}
+.ss-panel-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-right: 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+}
+.ss-panel-title {
+  flex: 1;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 13px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ss-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---- Harmony navigator ------------------------------------------------- */
+.ss-harmony {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 10px;
+}
+.ss-harmony p,
+.ss-harmony h3 {
+  margin: 0;
+}
+.ss-harmony-filters {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+.ss-harmony-search,
+.ss-harmony-song {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ss-harmony-search .ss-field-input {
+  flex: 1;
+}
+.ss-harmony-song .ss-select-input {
+  min-width: 0;
+  max-width: 180px;
+}
+.ss-harmony-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.ss-harmony-tags-name,
+.ss-harmony-hint {
+  color: var(--dim);
+  font-size: var(--small);
+}
+.ss-harmony-tags-name {
+  width: 52px;
+}
+/* A mood is a filled pill, and a use is a box with a line, so that not only the colour tells them apart. */
+.ss-harmony-tag {
+  --tag: oklch(0.52 0.14 var(--ss-hue));
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: light-dark(oklch(0.86 0.1 var(--ss-hue)), oklch(0.43 0.1 var(--ss-hue)));
+  color: var(--text);
+  font-size: var(--small);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.ss-harmony-tag.is-use {
+  border-color: light-dark(oklch(0.62 0.15 var(--ss-hue)), oklch(0.68 0.14 var(--ss-hue)));
+  border-radius: 3px;
+  background: light-dark(oklch(0.96 0.035 var(--ss-hue)), oklch(0.29 0.045 var(--ss-hue)));
+}
+button.ss-harmony-tag {
+  min-height: 20px;
+}
+button.ss-harmony-tag:hover:enabled {
+  border-color: var(--tag);
+}
+button.ss-harmony-tag:disabled {
+  opacity: 0.35;
+}
+button.ss-harmony-tag[aria-pressed="true"] {
+  border-color: var(--tag);
+  background: var(--tag);
+  color: #fff;
+}
+
+/* The two colours of the roll: the scale and the chord. */
+.ss-harmony {
+  --scale: var(--accent);
+  --chord: light-dark(#cf7200, #f0a04a);
+}
+.ss-harmony-legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: var(--target);
+}
+.ss-harmony-chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 7px;
+  border: 1px solid var(--mark);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--mark) 16%, transparent);
+  font-weight: 600;
+}
+.ss-harmony-chosen.is-scale {
+  --mark: var(--scale);
+}
+.ss-harmony-chosen.is-chord {
+  --mark: var(--chord);
+}
+.ss-harmony-chosen button {
+  min-width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.ss-harmony-legend-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ss-harmony-pitch {
+  min-width: 26px;
+  color: var(--dim);
+  text-align: right;
+}
+
+.ss-harmony-roll {
+  --row: 9px;
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ss-harmony-keys {
+  flex: none;
+  width: 52px;
+  border-right: 1px solid var(--line);
+}
+.ss-harmony-key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 3px;
+  border: 0;
+  border-bottom: 1px solid #d0d0d0;
+  background: #fff;
+  color: #23242a;
+  font-size: 9px;
+  line-height: 1;
+}
+.ss-harmony-key.is-black {
+  background: #2b2d34;
+  color: #fff;
+}
+.ss-harmony-key span {
+  margin-right: auto;
+}
+.ss-harmony-key i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+}
+.ss-harmony-key .is-scale {
+  background: #4b8ede;
+}
+.ss-harmony-key .is-chord {
+  background: #ee8a14;
+}
+.ss-harmony-surface {
+  position: relative;
+  flex: 1;
+  cursor: crosshair;
+  touch-action: none;
+}
+.ss-harmony-surface:focus-visible {
+  outline-offset: -2px;
+}
+.ss-harmony-row {
+  height: var(--row);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+.ss-harmony-row.is-black {
+  background: var(--sunken);
+}
+.ss-harmony-row.is-scale {
+  background: color-mix(in srgb, var(--scale) 20%, var(--surface));
+}
+.ss-harmony-row.is-root {
+  background: color-mix(in srgb, var(--scale) 42%, var(--surface));
+}
+.ss-harmony-row.is-chord {
+  background: color-mix(in srgb, var(--chord) 48%, var(--surface));
+}
+.ss-harmony-beats {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, var(--dim) 0 1px, transparent 1px 25%),
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 6.25%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.ss-harmony-note,
+.ss-harmony-cursor {
+  position: absolute;
+  top: var(--ss-y);
+  left: var(--ss-x);
+  width: var(--ss-w);
+  height: var(--row);
+  border: 1px solid var(--surface);
+  border-radius: 2px;
+  background: var(--text);
+  pointer-events: none;
+}
+.ss-harmony-cursor {
+  display: none;
+  border: 2px solid var(--bad);
+  background: none;
+}
+.ss-harmony-surface:focus-visible .ss-harmony-cursor {
+  display: block;
+}
+
+.ss-harmony-columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 210px;
+}
+.ss-harmony-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.ss-harmony-column-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ss-harmony-column-head h3 {
+  font-size: 13px;
+}
+.ss-harmony-column-head .ss-harmony-hint {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-harmony-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  list-style: none;
+}
+.ss-harmony-list li + li {
+  border-top: 1px solid var(--line);
+}
+.ss-harmony-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 3px 8px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  text-align: left;
+}
+.ss-harmony-item:hover {
+  background: var(--sunken);
+}
+.ss-harmony-item:focus-visible {
+  outline-offset: -2px;
+}
+.ss-harmony-item[aria-pressed="true"] {
+  border-left-color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 18%, transparent);
+}
+.ss-harmony-item.is-scale {
+  --mark: var(--scale);
+}
+.ss-harmony-item.is-chord {
+  --mark: var(--chord);
+  cursor: grab;
+  /* A finger scrolls up and down, and takes the chord out to the side. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ss-harmony-item-name {
+  font-weight: 600;
+}
+.ss-harmony-item-outside {
+  color: var(--bad);
+  font-size: var(--small);
+}
+.ss-harmony-match {
+  min-width: 38px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--good) 38%, var(--sunken)) var(--ss-match),
+    var(--sunken) var(--ss-match)
+  );
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ss-harmony-item .ss-harmony-tags,
+.ss-harmony-item-use {
+  grid-column: 1 / -1;
+}
+.ss-harmony-item-use {
+  font-size: var(--small);
+}
+
 /* ---- Narrow windows --------------------------------------------------- */
 /* Here the groups go to a second line, where a line before the first one looks wrong. */
 @media (max-width: 1240px) {
@@ -687,6 +1062,17 @@ button.ss-overlays-switch:hover,
 @media (max-width: 720px) {
   .ss-studio-bar {
     flex-wrap: wrap;
+  }
+  /* The window scrolls as a whole, because there is no space for lists that scroll. */
+  .ss-harmony {
+    height: auto;
+  }
+  .ss-harmony-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ss-harmony-list {
+    flex: none;
+    max-height: 260px;
   }
   .ss-studio-title {
     order: 1;

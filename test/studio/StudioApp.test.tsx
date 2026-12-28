@@ -182,7 +182,7 @@ describe("the parts of the window", () => {
     setUp();
     const menus = within(screen.getByRole("menubar")).getAllByRole("menuitem");
     expect(menus.map((menu) => menu.textContent)).toEqual([
-      "File", "Edit", "View", "Track", "Section", "Bars", "Play", "Help",
+      "File", "Edit", "View", "Track", "Section", "Bars", "Play", "Tools", "Help",
     ]);
     expect(screen.getByRole("toolbar", { name: "Tools" })).toBeDefined();
     expect(document.querySelectorAll("[data-track-row]")).toHaveLength(2);

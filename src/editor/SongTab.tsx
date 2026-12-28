@@ -27,6 +27,7 @@ import { ChordDropMark, TrackRow } from "./TrackRow.tsx";
 import type { OpenMenu } from "./TrackRow.tsx";
 import { useFollowPlayback } from "./useFollowPlayback.ts";
 import { useChordDrag } from "./useChordDrag.ts";
+import type { ChordGrip } from "./useChordDrag.ts";
 import { useLatest } from "./useLatest.ts";
 import { moveMark, useTrackDrag } from "./useTrackDrag.ts";
 import { useRangeWheel } from "./useRangeWheel.ts";
@@ -46,11 +47,15 @@ export interface SongTabProps {
   sectionMenu: readonly MenuItem[];
   /** Tell the user what keys do during a drag; null after it. */
   onHint: (hint: string | null) => void;
+  /** Gets the function that begins a drag of a chord, for a list of chords outside this tab. */
+  chordGripRef?: RefObject<ChordGrip | null>;
+  /** Tells when a drag of a chord begins and ends. */
+  onChordDrag?: (isDragging: boolean) => void;
 }
 
 /** Let the user write a song. It needs no other parts around it. */
 export function SongTab(props: SongTabProps): JSX.Element {
-  const { session, player, host, trackMenu, sectionMenu, onHint } = props;
+  const { session, player, host, trackMenu, sectionMenu, onHint, chordGripRef, onChordDrag } = props;
   const { song, state } = useSession(session);
   const { range, trackId: selectedTrackId } = state;
   const openTrackId = state.isTrackOpen ? selectedTrackId : null;
@@ -80,6 +85,7 @@ export function SongTab(props: SongTabProps): JSX.Element {
   const [found, setFound] = useState<FoundNote | null>(null);
   const newTrackRef = useRef<HTMLDivElement>(null);
   const { drag, grip: gripChord } = useChordDrag(session, rowsRef, newTrackRef, () => setFound(null));
+  useOutsideChords(gripChord, drag !== null, chordGripRef, onChordDrag);
   const chordDrop = drag?.drop ?? null;
   const isFull = song.tracks.length >= SONG_LIMITS.tracks.max;
   // The track can go away, for example with an undo.
@@ -217,6 +223,28 @@ function useDragHint(drop: SectionDrop | null, onHint: SongTabProps["onHint"]): 
     latestOnHint.current(DRAG_HINT);
     return () => latestOnHint.current(null);
   }, [isPlacing, latestOnHint]);
+}
+
+/** Let a list of chords outside the tab begin a drag, and tell it about each drag. */
+function useOutsideChords(
+  grip: ChordGrip,
+  isDragging: boolean,
+  gripRef: SongTabProps["chordGripRef"],
+  onDrag: SongTabProps["onChordDrag"],
+): void {
+  useLayoutEffect(() => {
+    if (!gripRef) return;
+    gripRef.current = grip;
+    return () => {
+      gripRef.current = null;
+    };
+  }, [grip, gripRef]);
+  const latestOnDrag = useLatest(onDrag);
+  useLayoutEffect(() => {
+    if (!isDragging) return;
+    latestOnDrag.current?.(true);
+    return () => latestOnDrag.current?.(false);
+  }, [isDragging, latestOnDrag]);
 }
 
 /** Properties of `AddTrackButton`. */

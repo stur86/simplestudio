@@ -13,7 +13,7 @@ import { noteNames } from "./ChordExplorer.tsx";
 import { createExample } from "./createExample.ts";
 import { DRUM_IDEAS, hitsOf } from "./drumPatterns.ts";
 import type { DrumIdea } from "./drumPatterns.ts";
-import { CHORD_GUIDES, SCALE_GUIDES } from "./guides.ts";
+import { CHORD_GUIDES, SCALE_GUIDES } from "../music/guides.ts";
 import { chordName, chordsOfScale, homeChord } from "./harmony.ts";
 import { createChordSong, createScaleSong, useOneShot } from "./oneShot.ts";
 import type { OneShot } from "./oneShot.ts";

@@ -1,5 +1,6 @@
 // Selects the presets to show in a list.
 
+import { matchesWords, splitWords } from "../words.ts";
 import { CATEGORIES, PRESETS } from "./catalogue.ts";
 import type { Category, Preset } from "./model.ts";
 
@@ -29,19 +30,12 @@ export function groupPresets(query = "", allowed?: readonly string[]): PresetGro
       (preset) =>
         preset.category === category.id &&
         (!allowedIds || allowedIds.has(preset.id)) &&
-        matchesWords(preset, category, words),
+        presetMatches(preset, category, words),
     ),
   })).filter((group) => group.presets.length > 0);
 }
 
-/** Split a query into lower-case words. A blank query gives no words. */
-function splitWords(query: string): string[] {
-  return query.toLowerCase().split(/\s+/).filter((word) => word !== "");
-}
-
 /** Tell if every word is a part of the preset's name, category name or one keyword. */
-function matchesWords(preset: Preset, category: Category, words: readonly string[]): boolean {
-  // The fields stay separate, so that a word cannot match across two of them.
-  const fields = [preset.name, category.name, ...preset.keywords].map((field) => field.toLowerCase());
-  return words.every((word) => fields.some((field) => field.includes(word)));
+function presetMatches(preset: Preset, category: Category, words: readonly string[]): boolean {
+  return matchesWords([preset.name, category.name, ...preset.keywords], words);
 }

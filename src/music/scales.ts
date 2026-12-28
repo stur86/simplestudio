@@ -1,11 +1,21 @@
 // The scales that a track can show on its roll.
 
+import { NOTE_NAMES } from "./notes.ts";
+
 /** One kind of scale. */
 export interface ScaleType {
   readonly id: string;
   readonly name: string;
   /** Semitones above the root, from 0 up; all below 12. */
   readonly steps: readonly number[];
+}
+
+/** A scale on a root. */
+export interface KeyScale {
+  /** Semitones above C, 0..11. */
+  readonly root: number;
+  /** The id of a `ScaleType`. */
+  readonly type: string;
 }
 
 /** A group of scales in a list. */
@@ -55,4 +65,14 @@ export const SCALE_GROUPS: readonly ScaleGroup[] = [
 /** Find a kind of scale by its id. */
 export function findScaleType(id: unknown): ScaleType | undefined {
   return SCALE_GROUPS.flatMap(({ scales }) => scales).find((scale) => scale.id === id);
+}
+
+/** Give the notes of a scale, 0..11 above C, from the root up. An unknown scale has none. */
+export function scaleNotes({ root, type }: KeyScale): number[] {
+  return findScaleType(type)?.steps.map((step) => (root + step) % 12) ?? [];
+}
+
+/** Name a scale, for example "A minor". */
+export function scaleName({ root, type }: KeyScale): string {
+  return `${NOTE_NAMES[root]} ${findScaleType(type)?.name.toLowerCase() ?? type}`;
 }

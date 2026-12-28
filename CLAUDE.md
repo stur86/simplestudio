@@ -43,7 +43,9 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   (`src/editor/BarMap.tsx`). A copy of a section that a change cuts becomes free notes.
 - `src/session`: what the user sees of the open song (tab, tool, selection), and all menu actions.
 - `src/ui`, `src/applets`, `src/editor`: common controls, instrument controls, the song editor.
-- `src/studio`: the program around one session, with its menus and dialogs.
+- `src/studio`: the program around one session, with its menus and dialogs. `HarmonyNavigator.tsx` is
+  the first tool of the Tools menu, with its parts in the other `Harmony*` files. `src/music/harmonyRank.ts`
+  sorts its results, and has the order of the most used scales and chords; add each new type there.
 - `src/book`: the applets of the tutorial book, and the parts of the reader's song.
 - `src/agent`: the agent tools, which run in the page. `src/server`: the MCP endpoint, which sends
   the calls to the page.
@@ -59,6 +61,8 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   decides what a chord does on each type of track.
 - Add menu items and shortcuts in `src/session/actions.ts`. The menu bar, the right-click menus
   and the keys all use that list.
+- A tool that the user needs while editing goes in a `FloatingPanel` (`src/ui`), not in a `Dialog`, which
+  blocks the page. The Tools menu opens it, and it is not a kind of `OpenDialog`.
 - Only `src/app/startStudio.tsx` and `src/app/book.tsx` import `webAudio.ts`. Other code uses the `Engine` interface.
 - Only `standaloneStudio.tsx` imports `src/agent` into a page. The website must not contain it.
 - `src/editor` and `src/applets` must not import `src/studio`.
@@ -103,6 +107,6 @@ the text, the design and what is left to do.
 - After chapter 9, the song can have sections. Write notes only in the bars that `regionAt`
   (`src/book/writing.ts`) gives. Otherwise linked copies get the same notes two times.
 - `src/book/harmony.ts` calculates the chords of each scale, and reads the reader's chords from the
-  notes. `src/book/guides.ts` has the moods. A new scale or chord needs a text there, and a scale
+  notes. `src/music/guides.ts` has the moods and the tags. A new scale or chord needs a text there, and a scale
   without seven notes also needs an entry in `CHORD_SOURCES`.
 - Ask with `useQuestion`, not with `confirm`, before an applet removes work of the reader.

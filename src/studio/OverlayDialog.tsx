@@ -2,7 +2,7 @@
 
 import type { JSX } from "react";
 import { trackColor } from "../editor/colors.ts";
-import { trackName } from "../editor/labels.ts";
+import { numberedName } from "../editor/labels.ts";
 import { cssVariables } from "../editor/trackView.ts";
 import type { Session } from "../session/session.ts";
 import { useSession } from "../session/useSession.ts";
@@ -157,9 +157,4 @@ function NameSwitch({ song, track, label, pairs, onSet }: NameSwitchProps): JSX.
 /** Tell if a track shows behind another one. */
 function isMarked({ viewer, shown }: Pair): boolean {
   return viewer.overlays?.includes(shown.id) ?? false;
-}
-
-/** Name a track with its number, because two tracks can have the same name. */
-function numberedName(song: Song, track: Track): string {
-  return `${song.tracks.indexOf(track) + 1}. ${trackName(song, track)}`;
 }

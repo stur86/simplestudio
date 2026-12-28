@@ -23,6 +23,9 @@ export interface ChordDrag {
   drop: ChordDrop | null;
 }
 
+/** Called for a press on a chord, which can begin a drag. */
+export type ChordGrip = (event: ReactPointerEvent, chord: KeyChord) => void;
+
 /** The press that can become a drag. */
 interface Press {
   pointerId: number;
@@ -45,7 +48,7 @@ export function useChordDrag(
   list: RefObject<HTMLElement | null>,
   newTrack: RefObject<HTMLElement | null>,
   onDone: () => void,
-): { drag: ChordDrag | null; grip: (event: ReactPointerEvent, chord: KeyChord) => void } {
+): { drag: ChordDrag | null; grip: ChordGrip } {
   // The ref holds the truth, because two events can come before the next render.
   const press = useRef<Press | null>(null);
   const [drag, setDrag] = useState<ChordDrag | null>(null);
