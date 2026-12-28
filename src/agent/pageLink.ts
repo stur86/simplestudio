@@ -39,10 +39,10 @@ export function startPageLink(run: RunTool): () => void {
   async function answer({ id, tool, args }: ToolCall, target: WebSocket): Promise<void> {
     try {
       const { value, audio } = await run(tool as ToolName, args);
-      const bytes = audio && (await audio.arrayBuffer());
-      // No other message can come between these two: there is no wait here.
-      if (bytes && target.readyState === WebSocket.OPEN) target.send(bytes);
-      send({ type: "result", id, value, hasAudio: bytes !== undefined }, target);
+      const files = await Promise.all((audio ?? []).map((file) => file.arrayBuffer()));
+      // No other message can come between these: there is no wait here.
+      for (const file of files) if (target.readyState === WebSocket.OPEN) target.send(file);
+      send({ type: "result", id, value, audioCount: files.length }, target);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : String(reason);
       send({ type: "error", id, message }, target);

@@ -128,7 +128,7 @@ function describeNote(song: Song, track: Track, note: FlatNote): object {
 
 /** Describe what the user sees and has selected. */
 function describeView(song: Song, state: SessionState): object {
-  const { tab, trackId, notes, placementId, range, loop, startTick, isPlaying } = state;
+  const { tab, trackId, notes, placementId, range, loop, selectedBars, startTick, isPlaying } = state;
   return {
     tab,
     selected_track: trackId && shortId(trackId),
@@ -136,6 +136,8 @@ function describeView(song: Song, state: SessionState): object {
     selected_copy: placementId && shortId(placementId),
     visible_bars: [range.from + 1, range.to],
     loop_bars: loop && [loop.from + 1, loop.to],
+    // The user selects these on the Song Map tab.
+    selected_bars: selectedBars && [selectedBars.from + 1, selectedBars.to],
     playback_start: placeAt(song, startTick),
     is_playing: isPlaying,
   };

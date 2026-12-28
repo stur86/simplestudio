@@ -50,7 +50,7 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   the first tool of the Tools menu, with its parts in the other `Harmony*` files. `src/music/harmonyRank.ts`
   sorts its results, and has the order of the most used scales and chords; add each new type there.
 - `src/book`: the applets of the tutorial book, and the parts of the reader's song.
-- `src/agent`: the agent tools, which run in the page. `src/server`: the MCP endpoint, which sends
+- `src/agent`: the agent tools, which run in the page. `tools.ts` lists them; add new functions of the studio there too. `src/server`: the MCP endpoint, which sends
   the calls to the page.
 
 ## Rules

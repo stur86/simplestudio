@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { PageMessage, ToolCall } from "../../src/agent/protocol.ts";
 import type { RunTool } from "../../src/agent/runTool.ts";
+import { version } from "../../package.json";
 import { TOOLS } from "../../src/agent/tools.ts";
 import { encodeWav } from "../../src/player/wav.ts";
 import { createBridge } from "../../src/server/bridge.ts";
@@ -49,7 +50,7 @@ const named = (name: string) => ({ id }: ToolCall): PageMessage => ({
   type: "result",
   id,
   value: { name },
-  hasAudio: false,
+  audioCount: 0,
 });
 
 /** Connect a client, use it, and close it. */
@@ -92,6 +93,7 @@ describe("the MCP endpoint", () => {
       expect(addNotes.inputSchema.required).toEqual(["track", "notes"]);
       expect(tools.find(({ name }) => name === "get_song")!.annotations!.readOnlyHint).toBe(true);
       expect(client.getInstructions()).toContain("get_song");
+      expect(client.getServerVersion()!.version).toBe(version);
     });
   });
 
@@ -152,7 +154,7 @@ describe("the MCP endpoint", () => {
     const samples = new Float32Array(4410).fill(0.5);
     await openPage(({ id }, page) => {
       page.send(encodeWav({ samples, sampleRate: 44100 }));
-      return { type: "result", id, value: { title: "My / song" }, hasAudio: true };
+      return { type: "result", id, value: { title: "My / song" }, audioCount: 1 };
     });
     const plain = await call("export_audio");
     expect(plain.content).toHaveLength(1);
@@ -227,7 +229,7 @@ describe("the link of a real page", () => {
       if (name === "stop") throw new Error("It does not stop.");
       if (name !== "export_audio") return { value: { name, args } };
       const samples = new Float32Array(44100).fill(0.25);
-      return { value: { title: "Song" }, audio: new Blob([encodeWav({ samples, sampleRate: 44100 })]) };
+      return { value: { title: "Song" }, audio: [new Blob([encodeWav({ samples, sampleRate: 44100 })])] };
     });
     // At the same time, so a mistake in the order of the answers is visible.
     const [file, notes, error] = await Promise.all([
@@ -241,6 +243,23 @@ describe("the link of a real page", () => {
     stop();
     await Bun.sleep(50);
     expect((await call("get_song")).content[0].text).toContain("not open");
+  });
+
+  test("a loop with a start gives two files, in the correct order", async () => {
+    const wavOf = (level: number) =>
+      new Blob([encodeWav({ samples: new Float32Array(4410).fill(level), sampleRate: 44100 })]);
+    const stop = await linkPage(async () => ({ value: { title: "Song" }, audio: [wavOf(0.25), wavOf(0.5)] }));
+    const { content } = await call("export_audio", { ending: "start-and-loop", include_audio: true });
+    const facts = JSON.parse(content[0].text);
+    expect(facts).toMatchObject({ peak: 0.25, start: { peak: 0.5 } });
+    expect(facts.file).toEndWith(" Song.wav");
+    expect(facts.start.file).toEndWith(" Song start.wav");
+    expect(await Bun.file(facts.start.file).exists()).toBe(true);
+    expect(content).toHaveLength(3);
+    // The files of one call do not stay for the next one.
+    const again = JSON.parse((await call("export_audio")).content[0].text);
+    expect(again).toMatchObject({ peak: 0.25, start: { peak: 0.5 } });
+    stop();
   });
 
   test("a page from another computer makes no connection", async () => {

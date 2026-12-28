@@ -13,8 +13,8 @@ export interface PageConnection {
 /** The answer of a page. */
 export interface PageAnswer {
   value: object;
-  /** The bytes of a WAV file. */
-  audio?: Uint8Array;
+  /** The bytes of each WAV file; empty for most tools. */
+  audio: Uint8Array[];
 }
 
 /** Knows all open pages. The functions work without `this`. */
@@ -43,8 +43,8 @@ export function createBridge(options: { callTime?: number } = {}): Bridge {
   const { callTime = CALL_TIME } = options;
   /** The page that the user used last is at the end. */
   let pages: PageConnection[] = [];
-  /** The last sound file of each page, until its result comes. */
-  const files = new WeakMap<PageConnection, Uint8Array>();
+  /** The sound files of each page, until their result comes. */
+  const files = new WeakMap<PageConnection, Uint8Array[]>();
   const calls = new Map<number, OpenCall>();
   let lastId = 0;
 
@@ -69,7 +69,7 @@ export function createBridge(options: { callTime?: number } = {}): Bridge {
   /** Take a message of a page. */
   function receive(page: PageConnection, data: string | Uint8Array): void {
     if (typeof data !== "string") {
-      files.set(page, data);
+      files.set(page, [...(files.get(page) ?? []), data]);
       return;
     }
     const message = JSON.parse(data) as PageMessage;
@@ -78,7 +78,7 @@ export function createBridge(options: { callTime?: number } = {}): Bridge {
     } else if (message.type === "error") {
       finish(message.id, page, ({ reject }) => reject(new Error(message.message)));
     } else {
-      const audio = message.hasAudio ? files.get(page) : undefined;
+      const audio = message.audioCount > 0 ? (files.get(page) ?? []) : [];
       files.delete(page);
       finish(message.id, page, ({ resolve }) => resolve({ value: message.value, audio }));
     }

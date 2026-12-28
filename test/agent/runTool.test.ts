@@ -15,8 +15,9 @@ import { expectValidSong } from "../song/songRules.ts";
 let session: Session;
 let runTool: RunTool;
 /** The songs and bars of the exports. */
-let exported: { song: Song; bars: { from: number; to: number } }[];
+let exported: { song: Song; bars: { from: number; to: number }; ending: string }[];
 let wav: Blob | null;
+const START = new Blob(["start"]);
 
 /** Run a tool as the server does: the arguments go through the check first. */
 async function run(name: ToolName, args: object = {}): Promise<any> {
@@ -46,9 +47,9 @@ beforeEach(() => {
   session = createSession({ store, player, engine });
   exported = [];
   wav = new Blob(["sound"]);
-  runTool = createToolRunner(session, async (exportedSong, bars) => {
-    exported.push({ song: exportedSong, bars });
-    return wav && { main: wav };
+  runTool = createToolRunner(session, async (exportedSong, bars, ending) => {
+    exported.push({ song: exportedSong, bars, ending });
+    return wav && { main: wav, ...(ending === "start-and-loop" && { start: START }) };
   });
 });
 
@@ -340,6 +341,73 @@ describe("sections", () => {
   });
 });
 
+describe("whole bars", () => {
+  /** The bars of the notes on each track, from 1. */
+  const barsOf = async (track: string) =>
+    (await run("get_notes", { track })).notes.map(({ bar, pitch }: any) => `${bar}:${pitch}`);
+
+  beforeEach(async () => {
+    await run("add_notes", { track: "lead", notes: [{ bar: 1, pitch: "C4" }, { bar: 2, pitch: "D4" }, { bar: 3, pitch: "E4" }] });
+    await run("add_notes", { track: "bass", notes: [{ bar: 2, pitch: "D2" }] });
+  });
+
+  test("insert_bars moves the later bars of all tracks, and can add bars at the end", async () => {
+    expect(await run("insert_bars", { bar: 2, count: 2 })).toMatchObject({ bars: 10 });
+    expect(await barsOf("lead")).toEqual(["1:C4", "4:D4", "5:E4"]);
+    expect(await barsOf("bass")).toEqual(["4:D2"]);
+    expect(await run("insert_bars", { bar: 11 })).toMatchObject({ bars: 11 });
+    expect(await errorOf("insert_bars", { bar: 13 })).toContain("last possible place is bar 12");
+  });
+
+  test("remove_bars closes the gap, as one undo step", async () => {
+    const before = song();
+    expect(await run("remove_bars", { from_bar: 1, to_bar: 2 })).toEqual({ done: "removed bars 1 to 2", bars: 6 });
+    expect(await barsOf("lead")).toEqual(["1:E4"]);
+    expect(await barsOf("bass")).toEqual([]);
+    await run("undo");
+    expect(song()).toEqual(before);
+    expect(await errorOf("remove_bars", { from_bar: 1, to_bar: 8 })).toContain("at least one bar");
+    expect(await errorOf("remove_bars", { from_bar: 1, to_bar: 9 })).toContain("only 8 bars");
+  });
+
+  test("move_bars goes in both directions", async () => {
+    await run("move_bars", { from_bar: 1, to_bar: 1, new_bar: 3 });
+    expect(await barsOf("lead")).toEqual(["1:D4", "2:E4", "3:C4"]);
+    await run("move_bars", { from_bar: 2, to_bar: 3, new_bar: 1 });
+    expect(await barsOf("lead")).toEqual(["1:E4", "2:C4", "3:D4"]);
+    expect(await errorOf("move_bars", { from_bar: 1, to_bar: 2, new_bar: 8 })).toContain("bar 7");
+  });
+
+  test("copy_bars inserts or replaces, and keeps sections linked", async () => {
+    await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 1 });
+    expect(await run("copy_bars", { from_bar: 1, to_bar: 2, new_bar: 3 })).toMatchObject({ bars: 10 });
+    expect(await barsOf("lead")).toEqual(["1:C4", "2:D4", "3:C4", "4:D4", "5:E4"]);
+    expect(song().sections).toHaveLength(1);
+    expect(song().placements).toHaveLength(2);
+    expect(await run("copy_bars", { from_bar: 1, to_bar: 1, new_bar: 5, replace: true })).toMatchObject({ bars: 10 });
+    expect(await barsOf("lead")).toEqual(["1:C4", "2:D4", "3:C4", "4:D4", "5:C4"]);
+    expect(await run("copy_bars", { from_bar: 1, to_bar: 2, new_bar: 11 })).toMatchObject({ bars: 12 });
+    // The agent can use the ids of the new notes.
+    const { notes } = await run("get_notes", { track: "lead", from_bar: 12 });
+    await run("change_notes", { notes: [{ id: notes[0].id, pitch: "G4" }] });
+    expect((await barsOf("lead")).at(-1)).toBe("12:G4");
+    expectValidSong(song());
+  });
+
+  test("the answer tells if a section was cut, but not if it was removed", async () => {
+    await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 2 });
+    expect((await run("insert_bars", { bar: 2 })).hint).toContain("1 copy of a section");
+    await run("undo");
+    expect((await run("remove_bars", { from_bar: 1, to_bar: 2 })).hint).toBeUndefined();
+  });
+
+  test("get_song tells which bars the user selected", async () => {
+    expect((await run("get_song")).view.selected_bars).toBeNull();
+    session.selectBars({ from: 1, to: 3 });
+    expect((await run("get_song")).view.selected_bars).toEqual([2, 3]);
+  });
+});
+
 describe("view, playback and export", () => {
   test("show selects the track and the bars", async () => {
     session.setTab("instruments");
@@ -362,8 +430,11 @@ describe("view, playback and export", () => {
 
   test("export_audio makes a file of the bars", async () => {
     const { audio } = await runTool("export_audio", { from_bar: 2, to_bar: 3 });
-    expect(audio).toBe(wav!);
-    expect(exported).toEqual([{ song: song(), bars: { from: 1, to: 3 } }]);
+    expect(audio).toEqual([wav!]);
+    expect(exported).toEqual([{ song: song(), bars: { from: 1, to: 3 }, ending: "fade" }]);
+    expect((await runTool("export_audio", { ending: "loop" })).audio).toEqual([wav!]);
+    expect((await runTool("export_audio", { ending: "start-and-loop" })).audio).toEqual([wav!, START]);
+    expect(exported.slice(1).map(({ ending }) => ending)).toEqual(["loop", "start-and-loop"]);
     expect(await errorOf("export_audio", { from_bar: 3, to_bar: 2 })).toContain("after the last");
     wav = null;
     expect(await errorOf("export_audio")).toContain("Nothing can be heard");

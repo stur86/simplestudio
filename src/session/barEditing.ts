@@ -36,7 +36,7 @@ export function createBarEditing({ getSong, keeper, send, newId }: BarEditingOpt
     const before = getSong();
     asOneChange(() => {
       if (!send(command)) return;
-      const cutCount = countCut(before, getSong(), removed);
+      const cutCount = countCutCopies(before, getSong(), removed);
       update({ selectedBars: selected, message: cutCount > 0 ? { text: cutText(cutCount), isError: false } : null });
     });
   }
@@ -94,8 +94,12 @@ export function createBarEditing({ getSong, keeper, send, newId }: BarEditingOpt
   };
 }
 
-/** Count the copies of sections that a change made into free notes. */
-function countCut(before: Song, after: Song, removed: BarRange | undefined): number {
+/**
+ * Count the copies of sections that a change made into free notes.
+ *
+ * @param removed - The bars that went away on purpose.
+ */
+export function countCutCopies(before: Song, after: Song, removed: BarRange | undefined): number {
   const keptIds = new Set(after.placements.map(({ id }) => id));
   return before.placements.filter(({ id }) => {
     const bars = barsOfPlacement(before, id);

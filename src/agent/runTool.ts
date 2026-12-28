@@ -6,6 +6,7 @@ import type { Session } from "../session/session.ts";
 import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import type { RenderAudio } from "../studio/ExportDialog.tsx";
+import { copyBars, insertBars, moveBars, removeBars } from "./barEdits.ts";
 import { addChordTrack, changeChords, turnIntoNoteTrack } from "./chordEdits.ts";
 import { describeNotes, describeSong, describeSounds } from "./describe.ts";
 import type { Edit } from "./edit.ts";
@@ -44,8 +45,8 @@ import {
 export interface ToolResult {
   /** The answer for the agent, as data for JSON. */
   value: object;
-  /** A sound file. The server puts it on the disk. */
-  audio?: Blob;
+  /** Sound files: the main one, then the start of a loop if there is one. The server puts them on the disk. */
+  audio?: Blob[];
 }
 
 /** Runs one tool. The arguments must be correct for `TOOLS`. Raises an error with a text for the agent. */
@@ -62,6 +63,10 @@ type MakeEdit<Name extends ToolName> = (
 const EDITS = {
   new_song: newSong,
   change_song: changeSong,
+  insert_bars: insertBars,
+  remove_bars: removeBars,
+  move_bars: moveBars,
+  copy_bars: copyBars,
   add_instrument: addInstrument,
   change_instrument: changeInstrument,
   remove_instrument: removeInstrument,
@@ -154,9 +159,10 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio): Ru
     },
     export_audio: async (args) => {
       const song = getSong();
-      const files = await renderAudio(song, barRange(song, args), "fade", () => {});
+      const files = await renderAudio(song, barRange(song, args), args.ending ?? "fade", () => {});
       if (!files) throw new ToolError("Nothing can be heard in these bars.");
-      return { value: { title: song.title }, audio: files.main };
+      const { main, start } = files;
+      return { value: { title: song.title }, audio: start ? [main, start] : [main] };
     },
   };
 
