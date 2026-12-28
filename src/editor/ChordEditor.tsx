@@ -10,6 +10,7 @@ import type { BarChord, ChordTrack, Song } from "../song/model.ts";
 import { chordsOfTrack } from "../song/query.ts";
 import { BeatLine } from "./BeatLine.tsx";
 import { rhythmForBar } from "./chordDrop.ts";
+import { ChordKeys } from "./ChordKeys.tsx";
 import { nameOfChord } from "./ChordMarks.tsx";
 import { SectionFrames } from "./SectionFrames.tsx";
 import { TrackStrip } from "./TrackStrip.tsx";
@@ -133,6 +134,7 @@ export function ChordEditor(props: ChordEditorProps): JSX.Element {
         onChange={(chord) => bar !== null && change(bar, chord)}
       />
       <div className="ss-chord-editor-notes">
+        <ChordKeys song={song} trackId={trackId} range={range} onPress={session.previewNote} />
         <TrackStrip song={song} trackId={trackId} range={range} playhead={playhead} />
       </div>
       <BeatLine

@@ -110,6 +110,17 @@ describe("the lists", () => {
     expect(results("Scales", 2)).toEqual(["C major", "C minor"]);
   });
 
+  test("the number of notes limits the chords", () => {
+    setUp();
+    fireEvent.click(button("2 notes"));
+    expect(results("Chords", 9)).toEqual(["C5"]);
+    fireEvent.click(button("4 notes"));
+    expect(results("Chords", 2)).toEqual(["C7", "Cm7"]);
+    expect(results("Scales", 1)).toEqual(["C major"]);
+    fireEvent.click(button("Clear filters"));
+    expect(results("Chords", 2)).toEqual(["C", "Cm"]);
+  });
+
   test("a row shows the tags", () => {
     setUp();
     const row = within(column("Scales").getByRole("button", { name: "C lydian" }));

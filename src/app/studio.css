@@ -686,7 +686,7 @@ button.ss-overlays-switch:hover,
   display: flex;
   flex-direction: column;
   width: min(730px, 100vw);
-  height: min(800px, 100dvh);
+  height: min(825px, 100dvh);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -785,6 +785,12 @@ button.ss-overlays-switch:hover,
   border-color: light-dark(oklch(0.62 0.15 var(--ss-hue)), oklch(0.68 0.14 var(--ss-hue)));
   border-radius: 3px;
   background: light-dark(oklch(0.96 0.035 var(--ss-hue)), oklch(0.29 0.045 var(--ss-hue)));
+}
+.ss-harmony-tag.is-size {
+  --tag: var(--action);
+  border-color: var(--line);
+  border-radius: 3px;
+  background: var(--sunken);
 }
 button.ss-harmony-tag {
   min-height: 20px;

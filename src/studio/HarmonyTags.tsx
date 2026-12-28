@@ -1,10 +1,11 @@
-// The tags of the harmony navigator with their colours, and the search with words and tags.
+// The tags of the harmony navigator with their colours, and all filters.
 
 import type { JSX } from "react";
 import { cssVariables } from "../editor/trackView.ts";
 import { HARMONY_TAGS } from "../music/guides.ts";
 import type { HarmonyTag } from "../music/guides.ts";
-import { findHarmony } from "../music/harmonySearch.ts";
+import { CHORD_SIZES, findHarmony } from "../music/harmonySearch.ts";
+import type { HarmonyFilter } from "../music/harmonySearch.ts";
 
 /** The kinds of tags, with their names on the screen. */
 const TAG_KINDS = [
@@ -57,19 +58,27 @@ export function TagLine({ tags }: { tags: readonly HarmonyTag[] }): JSX.Element 
   );
 }
 
+/** The filter that shows all. */
+export const NO_FILTER: HarmonyFilter = { query: "", tags: [], sizes: [] };
+
 /** Properties of `HarmonyFilters`. */
 export interface HarmonyFiltersProps {
-  query: string;
-  tags: readonly HarmonyTag[];
-  onQuery: (query: string) => void;
-  onTags: (tags: readonly HarmonyTag[]) => void;
+  filter: HarmonyFilter;
+  onChange: (filter: HarmonyFilter) => void;
 }
 
-/** Let the user look for words, a mood or a use. */
-export function HarmonyFilters({ query, tags, onQuery, onTags }: HarmonyFiltersProps): JSX.Element {
+/** Add an entry to a list, or remove it. */
+function toggled<T>(list: readonly T[], entry: T): T[] {
+  return list.includes(entry) ? list.filter((other) => other !== entry) : [...list, entry];
+}
+
+/** Let the user look for words, a mood, a use or a number of notes. */
+export function HarmonyFilters({ filter, onChange }: HarmonyFiltersProps): JSX.Element {
+  const { query, tags, sizes } = filter;
+
   /** Tell if one more tag leaves no scale and no chord. */
   function isUseless(tag: HarmonyTag): boolean {
-    const { scales, chords } = findHarmony({ query, tags: [...tags, tag] });
+    const { scales, chords } = findHarmony({ ...filter, tags: [...tags, tag] });
     return scales.size + chords.size === 0;
   }
 
@@ -82,16 +91,13 @@ export function HarmonyFilters({ query, tags, onQuery, onTags }: HarmonyFiltersP
           aria-label="Search scales and chords"
           placeholder="Name, mood or use"
           value={query}
-          onChange={(event) => onQuery(event.currentTarget.value)}
+          onChange={(event) => onChange({ ...filter, query: event.currentTarget.value })}
         />
         <button
           type="button"
           className="ss-button"
-          disabled={query === "" && tags.length === 0}
-          onClick={() => {
-            onQuery("");
-            onTags([]);
-          }}
+          disabled={query === "" && tags.length === 0 && sizes.length === 0}
+          onClick={() => onChange(NO_FILTER)}
         >
           Clear filters
         </button>
@@ -108,7 +114,7 @@ export function HarmonyFilters({ query, tags, onQuery, onTags }: HarmonyFiltersP
                 {...tagLook(id, kind)}
                 aria-pressed={isOn}
                 disabled={!isOn && isUseless(id)}
-                onClick={() => onTags(isOn ? tags.filter((tag) => tag !== id) : [...tags, id])}
+                onClick={() => onChange({ ...filter, tags: toggled(tags, id) })}
               >
                 {tagName}
               </button>
@@ -116,6 +122,25 @@ export function HarmonyFilters({ query, tags, onQuery, onTags }: HarmonyFiltersP
           })}
         </div>
       ))}
+      <div className="ss-harmony-tags" role="group" aria-label="Notes in a chord">
+        <span className="ss-harmony-tags-name">Chords</span>
+        {CHORD_SIZES.map((size) => {
+          const isOn = sizes.includes(size);
+          return (
+            <button
+              key={size}
+              type="button"
+              className="ss-harmony-tag is-size"
+              title={`Show the chords with ${size} notes`}
+              aria-pressed={isOn}
+              disabled={!isOn && findHarmony({ ...filter, sizes: [size] }).chords.size === 0}
+              onClick={() => onChange({ ...filter, sizes: toggled(sizes, size) })}
+            >
+              {size} notes
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -12,7 +12,12 @@ export interface HarmonyFilter {
   readonly query: string;
   /** A result has all of these. */
   readonly tags: readonly HarmonyTag[];
+  /** A chord has one of these numbers of notes. Empty for any. No effect on scales. */
+  readonly sizes: readonly number[];
 }
+
+/** The numbers of notes that chords can have, from low to high. */
+export const CHORD_SIZES: readonly number[] = [...new Set(CHORDS.map(({ steps }) => steps.length))].sort();
 
 /** The ids of the kinds of scales and chords that match. */
 export interface HarmonyMatches {
@@ -21,7 +26,7 @@ export interface HarmonyMatches {
 }
 
 /** Find the kinds of scales and chords that match the words and all tags. */
-export function findHarmony({ query, tags }: HarmonyFilter): HarmonyMatches {
+export function findHarmony({ query, tags, sizes }: HarmonyFilter): HarmonyMatches {
   const words = splitWords(query);
   /** Tell if one kind of scale or chord matches. */
   function isMatch(name: string, guide: Guide | undefined): boolean {
@@ -35,6 +40,11 @@ export function findHarmony({ query, tags }: HarmonyFilter): HarmonyMatches {
   const scales = SCALE_GROUPS.flatMap((group) => group.scales);
   return {
     scales: new Set(scales.filter(({ id, name }) => isMatch(name, SCALE_GUIDES[id])).map(({ id }) => id)),
-    chords: new Set(CHORDS.filter(({ id, name }) => isMatch(name, CHORD_GUIDES[id])).map(({ id }) => id)),
+    chords: new Set(
+      CHORDS.filter(
+        ({ id, name, steps }) =>
+          (sizes.length === 0 || sizes.includes(steps.length)) && isMatch(name, CHORD_GUIDES[id]),
+      ).map(({ id }) => id),
+    ),
   };
 }

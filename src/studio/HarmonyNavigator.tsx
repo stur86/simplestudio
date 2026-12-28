@@ -10,7 +10,6 @@ import { notesOutside } from "../music/chordFinder.ts";
 import { chordName } from "../music/chords.ts";
 import type { KeyChord } from "../music/chords.ts";
 import { CHORD_GUIDES, SCALE_GUIDES } from "../music/guides.ts";
-import type { HarmonyTag } from "../music/guides.ts";
 import { chordNotes, rankChords, rankScales } from "../music/harmonyRank.ts";
 import { findHarmony } from "../music/harmonySearch.ts";
 import type { MelodyNote } from "../music/melody.ts";
@@ -23,7 +22,7 @@ import { FloatingPanel } from "../ui/FloatingPanel.tsx";
 import { HarmonyList, notesText } from "./HarmonyList.tsx";
 import { HarmonyRoll } from "./HarmonyRoll.tsx";
 import { HarmonySongLink } from "./HarmonySongLink.tsx";
-import { HarmonyFilters } from "./HarmonyTags.tsx";
+import { HarmonyFilters, NO_FILTER } from "./HarmonyTags.tsx";
 
 /** Properties of `HarmonyNavigator`. */
 export interface HarmonyNavigatorProps {
@@ -49,8 +48,7 @@ interface RootChoice {
 export function HarmonyNavigator(props: HarmonyNavigatorProps): JSX.Element {
   const { session, position, isDragging, onGrip, onClose } = props;
   const { song, state } = useSession(session);
-  const [query, setQuery] = useState("");
-  const [tags, setTags] = useState<readonly HarmonyTag[]>([]);
+  const [filter, setFilter] = useState(NO_FILTER);
   // The scale of the selected track is what the user works with now.
   const [scale, setScale] = useState<KeyScale | null>(
     () => song.tracks.find(({ id }) => id === state.trackId)?.scale ?? null,
@@ -62,7 +60,7 @@ export function HarmonyNavigator(props: HarmonyNavigatorProps): JSX.Element {
   const [chordRoots, setChordRoots] = useState<RootChoice>({ plain: scale?.root ?? 0, ranked: null });
   const hear = useExamples();
 
-  const matches = useMemo(() => findHarmony({ query, tags }), [query, tags]);
+  const matches = useMemo(() => findHarmony(filter), [filter]);
   const scaleKey = chord || melody.length > 0 ? "ranked" : "plain";
   const chordKey = scale || melody.length > 0 ? "ranked" : "plain";
   const scaleRoot = scaleRoots[scaleKey];
@@ -91,7 +89,7 @@ export function HarmonyNavigator(props: HarmonyNavigatorProps): JSX.Element {
   return (
     <FloatingPanel title="Harmony navigator" position={position} isDragging={isDragging} onClose={onClose}>
       <div className="ss-harmony">
-        <HarmonyFilters query={query} tags={tags} onQuery={setQuery} onTags={setTags} />
+        <HarmonyFilters filter={filter} onChange={setFilter} />
         <div className="ss-harmony-legend">
           {scale && <Chosen kind="scale" name={scaleName(scale)} onClear={() => setScale(null)} />}
           {chord && <Chosen kind="chord" name={chordName(chord)} onClear={() => setChord(null)} />}
