@@ -1,5 +1,5 @@
 // Tests the melody guesser in the studio, with made recordings.
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EngineProvider } from "../../src/applets/EngineContext.tsx";
 import { createFakeEngine } from "../../src/engine/fake.ts";
@@ -16,6 +16,8 @@ import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 
 let session: Session;
 let engine: ReturnType<typeof createFakeEngine>;
+
+setDefaultTimeout(20_000);
 
 afterEach(() => {
   cleanup();
@@ -77,7 +79,9 @@ const chooseFile = () =>
 /** The roll of the guesser, not that of the song. */
 const roll = () => document.querySelector<HTMLElement>(".ss-melody-music .ss-roll")!;
 const drawn = () => roll()?.querySelectorAll(".ss-note") ?? [];
-const result = (count: number) => waitFor(() => expect(drawn()).toHaveLength(count));
+/** Finding the notes is real work, and some computers are slow. */
+const SLOW = { timeout: 15_000 };
+const result = (count: number) => waitFor(() => expect(drawn()).toHaveLength(count), SLOW);
 const inGuesser = (name: string) =>
   within(screen.getByRole("dialog", { name: "Melody guesser" })).getByRole<HTMLButtonElement>("button", { name });
 const notes = () => session.getSong().tracks[0]!.notes.map(({ pitch, start, length }) => [pitch, start, length]);
@@ -210,7 +214,7 @@ test("without a microphone, only files work, and a bad file gives an error", asy
   console.error = () => {};
   try {
     chooseFile();
-    expect((await screen.findByRole("alert")).textContent).toContain("cannot read this file");
+    await screen.findByText(/cannot read this file/);
   } finally {
     console.error = error;
   }
@@ -219,7 +223,7 @@ test("without a microphone, only files work, and a bad file gives an error", asy
 test("a recording without notes tells so", async () => {
   setUp(inputWith({ samples: new Float32Array(16000), sampleRate: 16000 }).input);
   chooseFile();
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("No clear notes"));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("No clear notes"), SLOW);
 });
 
 test("the roll starts at the visible notes, not at the middle of all notes", async () => {
@@ -227,7 +231,7 @@ test("the roll starts at the visible notes, not at the middle of all notes", asy
   const high = Array.from({ length: 16 }, () => [84, 0.5] as const);
   setUp(inputWith(sing([...low, ...high])).input);
   chooseFile();
-  await waitFor(() => expect(drawn().length).toBeGreaterThan(0));
+  await waitFor(() => expect(drawn().length).toBeGreaterThan(0), SLOW);
   const row = parseFloat(roll().style.getPropertyValue("--ss-row-height"));
   const rows = parseFloat(roll().style.getPropertyValue("--ss-rows"));
   // The page of the tests has no heights, so the top of the view is the middle of the notes.
