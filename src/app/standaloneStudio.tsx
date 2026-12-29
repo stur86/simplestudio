@@ -8,9 +8,19 @@ import { startStudio } from "./startStudio.tsx";
 
 const isLocal = LOCAL_NAMES.includes(location.hostname);
 
+/** Give the address for agents. */
+function agentUrl(): string {
+  const url = new URL(MCP_PATH, location.href);
+  // An agent on Windows can first try "localhost" with IPv6. If the server is in WSL, that waits for
+  // many seconds on each call.
+  if (url.hostname === "localhost") url.hostname = "127.0.0.1";
+  return url.href;
+}
+
+const library = createBrowserLibrary(localStorage);
 const { session, renderAudio } = startStudio({
-  library: createBrowserLibrary(localStorage),
-  agentUrl: isLocal ? new URL(MCP_PATH, location.href).href : null,
+  library,
+  agentUrl: isLocal ? agentUrl() : null,
   goHome: null,
 });
-startPageLink(createToolRunner(session, renderAudio));
+startPageLink(createToolRunner(session, renderAudio, library));

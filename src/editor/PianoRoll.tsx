@@ -17,7 +17,7 @@ import { pitchName } from "./labels.ts";
 import { GhostNotes, NoteBlocks } from "./NoteBlocks.tsx";
 import { clampPoint, pointAt } from "./rollPoint.ts";
 import { SectionFrames } from "./SectionFrames.tsx";
-import { cssVariables, drumRows, examplePitch, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
+import { cssVariables, drumRows, examplePitch, isInRange, notesOfTrack, spanPercent, trackLook } from "./trackView.ts";
 import type { PitchWindow } from "./trackView.ts";
 import { useLatest } from "./useLatest.ts";
 import { useRollDrag } from "./useRollDrag.ts";
@@ -102,9 +102,11 @@ export function PianoRoll(props: PianoRollProps): JSX.Element {
   const drag = useRollDrag(props, surface, neededPitches);
   const handleKeyDown = useRollKeys(props, drag.isDragging);
   const { low, high } = drag.pitches;
+  // The visible bars of a long song can be far from the middle of all its pitches.
+  const visibleNotes = notes.filter(({ start, length }) => isInRange(start, length, range, song));
   const scroller = useRollScroll({
     trackId,
-    notes,
+    notes: visibleNotes.length > 0 ? visibleNotes : notes,
     emptyMiddle: examplePitch(song, trackId),
     topPitch: high,
     rowHeight,

@@ -6,7 +6,9 @@
   --hero: light-dark(#2f6db5, #1d4678);
   --hero-row: light-dark(#2c68ae, #1b4272);
   --melody: #4eae70;
+  --humming: #2f8f97;
   --chords: #a8842c;
+  --harmony: #8a5aa8;
   --drums: #8b8f9a;
   --sections: #c2571a;
   --instruments: #5a6fc0;
@@ -186,6 +188,12 @@ img {
 }
 .ss-home-feature.is-melody {
   --field: var(--melody);
+}
+.ss-home-feature.is-humming {
+  --field: var(--humming);
+}
+.ss-home-feature.is-harmony {
+  --field: var(--harmony);
 }
 .ss-home-feature.is-chords {
   --field: var(--chords);
@@ -420,7 +428,7 @@ img {
     object-fit: cover;
     object-position: left bottom;
   }
-  .ss-home-feature:not(.is-instruments) img {
+  .ss-home-feature:not(.is-instruments, .is-humming, .is-harmony) img {
     aspect-ratio: 2;
     object-fit: cover;
     object-position: right;

@@ -31,4 +31,5 @@ const server = startServer();
 
 // Terminals turn a plain URL into a clickable link.
 console.log(`Simple Studio is running at ${server.url}`);
-console.log(`Agents can connect to ${new URL(MCP_PATH, server.url)} (MCP)`);
+// Not "localhost": some agents on Windows then first wait for an IPv6 address that does not answer.
+console.log(`Agents can connect to http://127.0.0.1:${server.port}${MCP_PATH} (MCP)`);

@@ -8,6 +8,7 @@ import type { ArpeggioName, NumericControl } from "../instruments/model.ts";
 import { CATEGORIES } from "../instruments/catalogue.ts";
 import { CHORD_GROUPS } from "../music/chords.ts";
 import { SCALE_GROUPS } from "../music/scales.ts";
+import type { AudioEnding } from "../player/renderSong.ts";
 import { CHORD_MODES } from "../song/chordCommands.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 
@@ -31,7 +32,17 @@ from these, so the tools for notes cannot change them.
 A section is a group of bars that repeats. All its copies are linked: a change of a note in one \
 copy changes all copies.
 
-Use export_audio to get the sound of the song as a WAV file.`;
+To change the form of the song, use insert_bars, remove_bars, move_bars and copy_bars. They work \
+on all tracks together.
+
+Use export_audio to get the sound of the song as a WAV file. For music that repeats, for example \
+in a game, use its ending "loop". measure_audio tells how loud the song and each track are.
+
+The user can keep many songs. Use save_song to keep the open song under a name, and open_song to \
+get one back.`;
+
+/** What an export can have after the last bar. */
+const ENDINGS = ["fade", "loop", "start-and-loop"] as const satisfies readonly AudioEnding[];
 
 const bar = z.number().int().min(1).describe("Bar, from 1");
 const beat = z.number().min(1).describe("Beat in the bar, from 1; fractions are permitted");
@@ -157,6 +168,11 @@ const someBars = {
   to_bar: bar.optional().describe("Last bar, included. Default: the last bar of the song"),
 };
 
+/** Bars that a tool changes, so there is no default. */
+const theseBars = { from_bar: bar.describe("First bar"), to_bar: bar.describe("Last bar, included") };
+
+const someTracks = z.array(z.string()).min(1).optional();
+
 /** All tools, by name. */
 export const TOOLS = {
   get_song: {
@@ -184,12 +200,72 @@ export const TOOLS = {
   new_song: {
     description:
       "Remove everything and start an empty song. The user can undo this. Do it only if the " +
-      "user wants a new song.",
+      "user wants a new song. To keep the present song, use save_song first.",
     input: z.strictObject(songSettings),
   },
   change_song: {
     description: "Change the title, tempo, beats in a bar, or length of the song.",
     input: z.strictObject(songSettings),
+  },
+
+  list_songs: {
+    description: "List the songs that are saved under names, the newest first.",
+    input: z.strictObject({}),
+    isReadOnly: true,
+  },
+  save_song: {
+    description: "Save the open song under a name. The user sees it in the list of saved songs.",
+    input: z.strictObject({
+      name: z.string().optional().describe("Default: the present name, if the song was saved before"),
+      replace: z.boolean().optional().describe("Permit to write over another saved song. Default false"),
+    }),
+  },
+  open_song: {
+    description:
+      "Open a saved song in place of the open one. The undo history starts again, so nobody can undo " +
+      "this. It refuses if the open song has changes that are not saved.",
+    input: z.strictObject({
+      name: z.string().describe("Name from list_songs"),
+      discard_changes: z
+        .boolean()
+        .optional()
+        .describe("Open it also if changes are lost. Only if the user wants that. Default false"),
+    }),
+  },
+
+  insert_bars: {
+    description:
+      "Add empty bars on all tracks. The present bar `bar` and the ones after it go later. " +
+      "A copy of a section that this cuts becomes free notes.",
+    input: z.strictObject({
+      bar: bar.describe("Place of the first new bar. The length of the song plus 1 is the end"),
+      count: z.number().int().min(1).max(SONG_LIMITS.bars.max).optional().describe("Default 1"),
+    }),
+  },
+  remove_bars: {
+    description:
+      "Take bars out of the song, with all that is in them on all tracks. The bars after them go " +
+      "earlier. A copy of a section that this cuts becomes free notes.",
+    input: z.strictObject(theseBars),
+  },
+  move_bars: {
+    description:
+      "Move bars to another place, on all tracks. The other bars close the gap. A copy of a " +
+      "section that this cuts becomes free notes.",
+    input: z.strictObject({
+      ...theseBars,
+      new_bar: bar.describe("Number of the first of these bars after the move"),
+    }),
+  },
+  copy_bars: {
+    description:
+      "Copy bars to another place, on all tracks. Copied sections are linked copies. The bars from " +
+      "`new_bar` on go later, or with `replace` the copy goes over them.",
+    input: z.strictObject({
+      ...theseBars,
+      new_bar: bar.describe("Place of the first copied bar. The length of the song plus 1 is the end"),
+      replace: z.boolean().optional().describe("Replace the bars that are there. Default false"),
+    }),
   },
 
   add_instrument: {
@@ -415,13 +491,37 @@ export const TOOLS = {
       "Gives the path of the file, its duration and its level.",
     input: z.strictObject({
       ...someBars,
+      tracks: someTracks.describe(
+        "Ids of the only tracks to hear, also if they are muted. The song does not change. For files " +
+          'of single tracks with one length, use the ending "loop". Default: the song as it plays',
+      ),
+      ending: z
+        .enum(ENDINGS)
+        .optional()
+        .describe(
+          '"fade": the last notes fade out. "loop": the file is exactly as long as the bars and ' +
+            'repeats without a gap. "start-and-loop": also a second file of the same length, ' +
+            '`start`, to play once before the loop. Default "fade"',
+        ),
       include_audio: z
         .boolean()
         .optional()
         .describe(
-          "Also give the sound in the answer, for at most 60 seconds. Use it only if you can " +
+          "Also give the sound in the answer, for at most 60 seconds in total. Use it only if you can " +
             "hear audio, because it is large. Default false",
         ),
+    }),
+    isReadOnly: true,
+  },
+  measure_audio: {
+    description:
+      "Measure how loud the sound is, without a file: the highest level (peak, 0 to 1) and the mean " +
+      "level (RMS, in dB below the full level; null for silence). It gives the sum of the tracks as " +
+      "the song plays, and each track alone at its volume, also if it is muted.",
+    input: z.strictObject({
+      ...someBars,
+      tracks: someTracks.describe("Ids of the only tracks to measure. Default: all"),
+      every_bars: z.number().int().min(1).optional().describe("Also measure each group of so many bars"),
     }),
     isReadOnly: true,
   },

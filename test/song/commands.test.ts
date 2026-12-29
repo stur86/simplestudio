@@ -549,15 +549,15 @@ describe("addTrack", () => {
     expect(result).toEqual({ ...song, tracks: [...song.tracks, added] });
   });
 
-  test("permits eight tracks with one instrument and fails with invalid-data for the ninth", () => {
+  test("permits 16 tracks with one instrument and fails with invalid-data for one more", () => {
     const add = (index: number): SongCommand => {
       return { type: "addTrack", trackId: `t${index}`, instrumentId: "shared" };
     };
     const song = makeSong({ instruments: [createInstrument("shared", PRESET)] });
-    const full = applyAll(song, [0, 1, 2, 3, 4, 5, 6, 7].map(add));
-    expect(full.tracks.map(({ instrumentId }) => instrumentId)).toEqual(Array(8).fill("shared"));
+    const full = applyAll(song, Array.from({ length: 16 }, (_, index) => add(index)));
+    expect(full.tracks.map(({ instrumentId }) => instrumentId)).toEqual(Array(16).fill("shared"));
     expect(full.instruments).toEqual(song.instruments);
-    expectFailure(full, add(8), "invalid-data");
+    expectFailure(full, add(16), "invalid-data");
   });
 
   testFailures([

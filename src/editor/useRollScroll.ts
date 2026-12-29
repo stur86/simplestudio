@@ -6,7 +6,7 @@ import type { RefObject } from "react";
 /** What the scroll position depends on. */
 interface RollScrollOptions {
   trackId: string;
-  /** The notes of the track. */
+  /** The notes to scroll to. */
   notes: readonly { pitch: number }[];
   /** The middle of the view for a track without notes. */
   emptyMiddle: number;

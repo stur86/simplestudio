@@ -1,5 +1,5 @@
 // The messages between the server and an open studio page. All are JSON text, but a sound
-// file is binary: it comes just before the result that it belongs to.
+// file is binary: the files come just before the result that they belong to.
 
 /** Path of the MCP endpoint, which agents use. */
 export const MCP_PATH = "/mcp";
@@ -21,6 +21,6 @@ export interface ToolCall {
 export type PageMessage =
   /** The user has gone to this page, so it is the one that the agent must use. */
   | { type: "active" }
-  /** `hasAudio`: the last binary message is the sound file of this result. */
-  | { type: "result"; id: number; value: object; hasAudio: boolean }
+  /** `audioCount`: the number of binary messages before this one that are its sound files. */
+  | { type: "result"; id: number; value: object; audioCount: number }
   | { type: "error"; id: number; message: string };

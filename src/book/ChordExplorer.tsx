@@ -6,7 +6,7 @@ import { CHORD_GROUPS, getChord } from "../music/chords.ts";
 import { NOTE_NAMES } from "../music/notes.ts";
 import { AppletFrame, PlayButton } from "./AppletFrame.tsx";
 import type { Demo } from "./book.ts";
-import { CHORD_GUIDES } from "./guides.ts";
+import { CHORD_GUIDES } from "../music/guides.ts";
 import { chordName, chordsOfScale, chordSteps, FIRST_SCALE } from "./harmony.ts";
 import { createChordSong, createVoicedChordSong, useOneShot } from "./oneShot.ts";
 import { MarkedKeys, RootChoice } from "./ScaleApplets.tsx";

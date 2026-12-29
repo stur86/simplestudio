@@ -253,10 +253,10 @@ describe("parseSong accepts the limits", () => {
     ["2 beats in a bar", EMPTY, (data) => (data.beatsPerBar = 2)],
     ["3 beats in a bar", EMPTY, (data) => (data.beatsPerBar = 3)],
     [
-      "8 tracks",
+      "16 tracks",
       EMPTY,
       (data) => {
-        data.tracks = Array.from({ length: 8 }, (_, i) => ({ ...RICH.tracks[3], id: `t${i}` }));
+        data.tracks = Array.from({ length: 16 }, (_, i) => ({ ...RICH.tracks[3], id: `t${i}` }));
         data.instruments = RICH.instruments;
       },
     ],
@@ -462,9 +462,9 @@ describe("parseSong refuses a broken rule", () => {
     ],
     ["more than 64 instruments", (data) => data.instruments.push(...manyInstruments(61))],
     [
-      "more than 8 tracks",
+      "more than 16 tracks",
       (data) => {
-        for (let i = 0; i < 5; i++) data.tracks.push({ ...data.tracks[3], id: `more-${i}` });
+        for (let i = 0; i < 13; i++) data.tracks.push({ ...data.tracks[3], id: `more-${i}` });
       },
     ],
     [

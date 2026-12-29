@@ -36,16 +36,22 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 - `src/song`: the song model, commands, undo history and files. No React and no page.
 - `src/engine`: makes the sound. `engine.ts` is the interface, `webAudio.ts` the real engine and
   `fake.ts` the engine for tests.
-- `src/player`: plays a song on an engine, and makes WAV files.
+- `src/player`: plays a song on an engine, and makes WAV files. An export makes each different note only
+  once (`noteSounds.ts`), adds the notes together, and then limits the sum.
 - `src/song/library.ts` is the interface for songs saved under names; `src/app/browserLibrary.ts` keeps
   them in the browser. The entry points choose the library, and `src/studio/useSongLibrary.ts` uses it.
 - `src/song/barCommands.ts` inserts, removes, moves and pastes bars, for the Song Map tab
   (`src/editor/BarMap.tsx`). A copy of a section that a change cuts becomes free notes.
 - `src/session`: what the user sees of the open song (tab, tool, selection), and all menu actions.
 - `src/ui`, `src/applets`, `src/editor`: common controls, instrument controls, the song editor.
-- `src/studio`: the program around one session, with its menus and dialogs.
+- `src/melody`: finds the notes in a recording of one voice, for the melody guesser. Pure functions, except
+  the interface `soundInput.ts`; `src/app/soundInput.ts` is the real one. It works in both products.
+  The user corrects the result in a private song with its own session (`src/studio/melodyDraft.ts`).
+- `src/studio`: the program around one session, with its menus and dialogs. `HarmonyNavigator.tsx` is
+  the first tool of the Tools menu, with its parts in the other `Harmony*` files. `src/music/harmonyRank.ts`
+  sorts its results, and has the order of the most used scales and chords; add each new type there.
 - `src/book`: the applets of the tutorial book, and the parts of the reader's song.
-- `src/agent`: the agent tools, which run in the page. `src/server`: the MCP endpoint, which sends
+- `src/agent`: the agent tools, which run in the page. `tools.ts` lists them; add new functions of the studio there too. `src/server`: the MCP endpoint, which sends
   the calls to the page.
 
 ## Rules
@@ -59,6 +65,8 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
   decides what a chord does on each type of track.
 - Add menu items and shortcuts in `src/session/actions.ts`. The menu bar, the right-click menus
   and the keys all use that list.
+- A tool that the user needs while editing goes in a `FloatingPanel` (`src/ui`), not in a `Dialog`, which
+  blocks the page. The Tools menu opens it, and it is not a kind of `OpenDialog`.
 - Only `src/app/startStudio.tsx` and `src/app/book.tsx` import `webAudio.ts`. Other code uses the `Engine` interface.
 - Only `standaloneStudio.tsx` imports `src/agent` into a page. The website must not contain it.
 - `src/editor` and `src/applets` must not import `src/studio`.
@@ -103,6 +111,6 @@ the text, the design and what is left to do.
 - After chapter 9, the song can have sections. Write notes only in the bars that `regionAt`
   (`src/book/writing.ts`) gives. Otherwise linked copies get the same notes two times.
 - `src/book/harmony.ts` calculates the chords of each scale, and reads the reader's chords from the
-  notes. `src/book/guides.ts` has the moods. A new scale or chord needs a text there, and a scale
+  notes. `src/music/guides.ts` has the moods and the tags. A new scale or chord needs a text there, and a scale
   without seven notes also needs an entry in `CHORD_SOURCES`.
 - Ask with `useQuestion`, not with `confirm`, before an applet removes work of the reader.

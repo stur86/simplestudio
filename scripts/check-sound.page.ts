@@ -7,7 +7,7 @@ import type { ArpeggioName, Controls, Patch, Preset, Sound } from "../src/instru
 import { EngineClosedError } from "../src/engine/engine.ts";
 import type { Engine } from "../src/engine/engine.ts";
 import { envelopeAt } from "../src/engine/voicePlan.ts";
-import { createWebAudioEngine } from "../src/engine/webAudio.ts";
+import { createWebAudioEngine, webAudioOfflineSound } from "../src/engine/webAudio.ts";
 import { midiToFreq } from "../src/music/notes.ts";
 import { renderSong } from "../src/player/renderSong.ts";
 import type { AudioEnding, SongAudio } from "../src/player/renderSong.ts";
@@ -1238,7 +1238,7 @@ function twoBars(preset: Preset): Song {
 
 /** Export some bars from the start of a song. */
 async function exported(song: Song, bars: number, ending: AudioEnding): Promise<SongAudio> {
-  return renderSong(song, { from: 0, to: bars }, ending, (context) => createWebAudioEngine({ context }));
+  return renderSong(song, { from: 0, to: bars }, ending, webAudioOfflineSound);
 }
 
 /** Check that the second sound can follow the first: a click is a larger step than those before it. */

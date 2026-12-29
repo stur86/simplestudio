@@ -14,7 +14,7 @@ export const SONG_LIMITS = {
   bars: { min: 1, max: 256 },
   /** Beats per minute. */
   tempo: { min: 40, max: 240 },
-  tracks: { min: 0, max: 8 },
+  tracks: { min: 0, max: 16 },
   instruments: { min: 0, max: 64 },
   drumRows: { min: 1, max: 16 },
 } as const;

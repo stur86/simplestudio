@@ -2,21 +2,27 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createToolRunner, type RunTool } from "../../src/agent/runTool.ts";
 import { TOOLS, type ToolName } from "../../src/agent/tools.ts";
+import { createBrowserLibrary } from "../../src/app/browserLibrary.ts";
 import { createFakeEngine } from "../../src/engine/fake.ts";
 import { createPlayer } from "../../src/player/player.ts";
 import { createSession, type Session } from "../../src/session/session.ts";
 import { applyCommand, createSong } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
 import { flattenSong } from "../../src/song/query.ts";
+import { dueNotes } from "../../src/player/timing.ts";
 import { createSongStore } from "../../src/song/store.ts";
+import { encodeWav } from "../../src/player/wav.ts";
+import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { trackWith } from "../song/build.ts";
 import { expectValidSong } from "../song/songRules.ts";
 
 let session: Session;
 let runTool: RunTool;
+let library: ReturnType<typeof createMemoryLibrary>;
 /** The songs and bars of the exports. */
-let exported: { song: Song; bars: { from: number; to: number } }[];
+let exported: { song: Song; bars: { from: number; to: number }; ending: string }[];
 let wav: Blob | null;
+const START = new Blob(["start"]);
 
 /** Run a tool as the server does: the arguments go through the check first. */
 async function run(name: ToolName, args: object = {}): Promise<any> {
@@ -44,12 +50,13 @@ beforeEach(() => {
   const engine = createFakeEngine();
   const player = createPlayer({ engine, store });
   session = createSession({ store, player, engine });
+  library = createMemoryLibrary();
   exported = [];
   wav = new Blob(["sound"]);
-  runTool = createToolRunner(session, async (exportedSong, bars) => {
-    exported.push({ song: exportedSong, bars });
-    return wav && { main: wav };
-  });
+  runTool = createToolRunner(session, async (exportedSong, bars, ending) => {
+    exported.push({ song: exportedSong, bars, ending });
+    return wav && { main: wav, ...(ending === "start-and-loop" && { start: START }) };
+  }, library);
 });
 
 describe("reading", () => {
@@ -340,6 +347,73 @@ describe("sections", () => {
   });
 });
 
+describe("whole bars", () => {
+  /** The bars of the notes on each track, from 1. */
+  const barsOf = async (track: string) =>
+    (await run("get_notes", { track })).notes.map(({ bar, pitch }: any) => `${bar}:${pitch}`);
+
+  beforeEach(async () => {
+    await run("add_notes", { track: "lead", notes: [{ bar: 1, pitch: "C4" }, { bar: 2, pitch: "D4" }, { bar: 3, pitch: "E4" }] });
+    await run("add_notes", { track: "bass", notes: [{ bar: 2, pitch: "D2" }] });
+  });
+
+  test("insert_bars moves the later bars of all tracks, and can add bars at the end", async () => {
+    expect(await run("insert_bars", { bar: 2, count: 2 })).toMatchObject({ bars: 10 });
+    expect(await barsOf("lead")).toEqual(["1:C4", "4:D4", "5:E4"]);
+    expect(await barsOf("bass")).toEqual(["4:D2"]);
+    expect(await run("insert_bars", { bar: 11 })).toMatchObject({ bars: 11 });
+    expect(await errorOf("insert_bars", { bar: 13 })).toContain("last possible place is bar 12");
+  });
+
+  test("remove_bars closes the gap, as one undo step", async () => {
+    const before = song();
+    expect(await run("remove_bars", { from_bar: 1, to_bar: 2 })).toEqual({ done: "removed bars 1 to 2", bars: 6 });
+    expect(await barsOf("lead")).toEqual(["1:E4"]);
+    expect(await barsOf("bass")).toEqual([]);
+    await run("undo");
+    expect(song()).toEqual(before);
+    expect(await errorOf("remove_bars", { from_bar: 1, to_bar: 8 })).toContain("at least one bar");
+    expect(await errorOf("remove_bars", { from_bar: 1, to_bar: 9 })).toContain("only 8 bars");
+  });
+
+  test("move_bars goes in both directions", async () => {
+    await run("move_bars", { from_bar: 1, to_bar: 1, new_bar: 3 });
+    expect(await barsOf("lead")).toEqual(["1:D4", "2:E4", "3:C4"]);
+    await run("move_bars", { from_bar: 2, to_bar: 3, new_bar: 1 });
+    expect(await barsOf("lead")).toEqual(["1:E4", "2:C4", "3:D4"]);
+    expect(await errorOf("move_bars", { from_bar: 1, to_bar: 2, new_bar: 8 })).toContain("bar 7");
+  });
+
+  test("copy_bars inserts or replaces, and keeps sections linked", async () => {
+    await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 1 });
+    expect(await run("copy_bars", { from_bar: 1, to_bar: 2, new_bar: 3 })).toMatchObject({ bars: 10 });
+    expect(await barsOf("lead")).toEqual(["1:C4", "2:D4", "3:C4", "4:D4", "5:E4"]);
+    expect(song().sections).toHaveLength(1);
+    expect(song().placements).toHaveLength(2);
+    expect(await run("copy_bars", { from_bar: 1, to_bar: 1, new_bar: 5, replace: true })).toMatchObject({ bars: 10 });
+    expect(await barsOf("lead")).toEqual(["1:C4", "2:D4", "3:C4", "4:D4", "5:C4"]);
+    expect(await run("copy_bars", { from_bar: 1, to_bar: 2, new_bar: 11 })).toMatchObject({ bars: 12 });
+    // The agent can use the ids of the new notes.
+    const { notes } = await run("get_notes", { track: "lead", from_bar: 12 });
+    await run("change_notes", { notes: [{ id: notes[0].id, pitch: "G4" }] });
+    expect((await barsOf("lead")).at(-1)).toBe("12:G4");
+    expectValidSong(song());
+  });
+
+  test("the answer tells if a section was cut, but not if it was removed", async () => {
+    await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 2 });
+    expect((await run("insert_bars", { bar: 2 })).hint).toContain("1 copy of a section");
+    await run("undo");
+    expect((await run("remove_bars", { from_bar: 1, to_bar: 2 })).hint).toBeUndefined();
+  });
+
+  test("get_song tells which bars the user selected", async () => {
+    expect((await run("get_song")).view.selected_bars).toBeNull();
+    session.selectBars({ from: 1, to: 3 });
+    expect((await run("get_song")).view.selected_bars).toEqual([2, 3]);
+  });
+});
+
 describe("view, playback and export", () => {
   test("show selects the track and the bars", async () => {
     session.setTab("instruments");
@@ -362,11 +436,110 @@ describe("view, playback and export", () => {
 
   test("export_audio makes a file of the bars", async () => {
     const { audio } = await runTool("export_audio", { from_bar: 2, to_bar: 3 });
-    expect(audio).toBe(wav!);
-    expect(exported).toEqual([{ song: song(), bars: { from: 1, to: 3 } }]);
+    expect(audio).toEqual([wav!]);
+    expect(exported).toEqual([{ song: song(), bars: { from: 1, to: 3 }, ending: "fade" }]);
+    expect((await runTool("export_audio", { ending: "loop" })).audio).toEqual([wav!]);
+    expect((await runTool("export_audio", { ending: "start-and-loop" })).audio).toEqual([wav!, START]);
+    expect(exported.slice(1).map(({ ending }) => ending)).toEqual(["loop", "start-and-loop"]);
     expect(await errorOf("export_audio", { from_bar: 3, to_bar: 2 })).toContain("after the last");
     wav = null;
     expect(await errorOf("export_audio")).toContain("Nothing can be heard");
+  });
+});
+
+describe("the sound of single tracks", () => {
+  /** The tracks that the exported song lets the user hear. */
+  const heard = () => exported.map(({ song }) => dueNotes(song, 0, 10_000).map(({ trackId }) => trackId));
+
+  beforeEach(async () => {
+    for (const track of ["lead", "bass"]) await run("add_notes", { track, notes: [{ bar: 1, pitch: 60 }] });
+    await run("change_track", { track: "bass", muted: true, name: "Low" });
+  });
+
+  test("export_audio can give only some tracks, also muted ones, and does not change the song", async () => {
+    const before = song();
+    const { value } = await runTool("export_audio", { tracks: ["bass"] });
+    expect(value).toEqual({ title: "Untitled - Low" });
+    expect(await run("export_audio", { tracks: ["lead", "bass"] })).toEqual({ title: "Untitled" });
+    await run("export_audio");
+    expect(heard()).toEqual([["bass"], ["lead", "bass"], ["lead"]]);
+    expect(song()).toBe(before);
+    expect(await errorOf("export_audio", { tracks: ["x"] })).toContain('no track "x"');
+  });
+
+  test("measure_audio gives the levels of the sum, of each track and of groups of bars", async () => {
+    // 110 beats per minute: a bar has 4 * 60 / 110 seconds. The second half is silent.
+    const bar = Math.round((44100 * 240) / 110);
+    const samples = new Float32Array(3 * bar).fill(0.5, 0, 2 * bar);
+    wav = new Blob([encodeWav({ samples, sampleRate: 44100 })]);
+    const { mix, tracks } = await run("measure_audio", { from_bar: 2, to_bar: 4, every_bars: 2 });
+    expect(mix).toEqual({
+      peak: 0.5,
+      mean_level_db: -7.8,
+      groups: [
+        { from_bar: 2, to_bar: 3, peak: 0.5, mean_level_db: -6 },
+        { from_bar: 4, to_bar: 4, peak: 0, mean_level_db: null },
+      ],
+    });
+    expect(tracks).toMatchObject([{ id: "lead", name: "Kick" }, { id: "bass", name: "Low", muted: true }]);
+    expect(heard()).toEqual([["lead"], ["lead"], ["bass"]]);
+    expect(exported.every(({ bars }) => bars.from === 1 && bars.to === 4)).toBe(true);
+    wav = null;
+    expect((await run("measure_audio", { tracks: ["lead"] })).tracks).toEqual([
+      { id: "lead", name: "Kick", peak: 0, mean_level_db: null },
+    ]);
+  });
+});
+
+describe("saved songs", () => {
+  const add = (pitch: number) => run("add_notes", { track: "lead", notes: [{ bar: 1, pitch }] });
+
+  test("a song can be saved, changed and opened again", async () => {
+    expect(await errorOf("save_song")).toContain("Give a name");
+    expect(await run("save_song", { name: " One " })).toEqual({ saved_as: "One" });
+    expect((await run("get_song")).saved_as).toBe("One");
+    await add(60);
+    expect(await errorOf("open_song", { name: "One" })).toContain("not saved");
+    await run("save_song");
+    await run("change_song", { title: "Other" });
+    await run("open_song", { name: "One", discard_changes: true });
+    expect(song().title).toBe("Untitled");
+    expect(starts()).toHaveLength(1);
+    // Nothing has changed since it was saved.
+    await run("open_song", { name: "One" });
+    expect(await errorOf("open_song", { name: "Two" })).toContain("Two");
+  });
+
+  test("the library of the browser also knows that nothing has changed", async () => {
+    const real = createBrowserLibrary(localStorage);
+    const runReal = createToolRunner(session, async () => null, real);
+    await run("add_track", { sound: "flute", name: "Flute", scale: { root: "C", type: "major" } });
+    await run("add_chord_track", { instrument: "lead", name: "Pad", chords: [{ bar: 1, root: "C3" }] });
+    await add(60);
+    await run("create_section", { tracks: ["lead"], from_bar: 1, to_bar: 1 });
+    await runReal("save_song", { name: "Real" });
+    await runReal("open_song", { name: "Real" });
+    await add(62);
+    expect(runReal("open_song", { name: "Real" })).rejects.toThrow("not saved");
+    await real.remove("Real");
+  });
+
+  test("another saved song is replaced only with permission", async () => {
+    await run("save_song", { name: "One" });
+    await run("save_song", { name: "Two" });
+    expect(await errorOf("save_song", { name: "One" })).toContain("already another");
+    await run("save_song", { name: "One", replace: true });
+    const { songs } = await run("list_songs");
+    expect(songs.map(({ name, is_open }: any) => [name, is_open])).toEqual([["One", true], ["Two", undefined]]);
+  });
+
+  test("a new song does not go over the saved one", async () => {
+    await run("save_song", { name: "One" });
+    await run("new_song");
+    expect(await errorOf("save_song")).toContain("Give a name");
+    // The new song is empty, so nothing is lost.
+    await run("open_song", { name: "One" });
+    expect(song().tracks).toHaveLength(2);
   });
 });
 

@@ -736,8 +736,39 @@
   white-space: nowrap;
 }
 .ss-chord-editor-notes {
+  display: grid;
   flex: 1 0 48px;
-  margin-left: var(--keys-width);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: var(--keys-width) minmax(0, 1fr);
+}
+.ss-chord-keys {
+  position: relative;
+}
+/* The rows are parts of the height, as in the strip beside them. */
+.ss-chord-keys .ss-roll-keys {
+  position: absolute;
+  inset: 0;
+}
+.ss-chord-keys .ss-roll-key {
+  min-height: 0;
+  border-bottom-width: 0;
+  box-shadow: inset 0 -1px #c9c6be;
+  color: #23242a;
+  font-weight: 400;
+}
+.ss-chord-keys .ss-roll-key.is-black {
+  box-shadow: none;
+  color: #fff;
+}
+/* A row can be lower than its name, so the name covers the keys beside it. */
+.ss-chord-keys .ss-roll-key-name {
+  position: relative;
+  z-index: 1;
+  padding-right: 2px;
+  background: #fdfcf9;
+}
+.ss-chord-keys .ss-roll-key.is-black .ss-roll-key-name {
+  background: #2b2d34;
 }
 .ss-beat-line {
   flex: none;

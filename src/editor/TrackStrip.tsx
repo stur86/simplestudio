@@ -12,6 +12,8 @@ import type { PitchWindow } from "./trackView.ts";
 /** A strip shows at least an octave, so that a track with one pitch has thin notes. */
 const MIN_ROWS = 12;
 
+const HIGHEST_PITCH = 127;
+
 /** Properties of `TrackStrip`. */
 export interface TrackStripProps {
   song: Song;
@@ -63,12 +65,14 @@ export function TrackStrip(props: TrackStripProps): JSX.Element {
 }
 
 /** Give the rows from the lowest to the highest note, with more around them if they are few. */
-function fittedPitches(notes: readonly { pitch: number }[]): PitchWindow {
+export function fittedPitches(notes: readonly { pitch: number }[]): PitchWindow {
   if (notes.length === 0) return { low: 0, high: MIN_ROWS - 1 };
   const pitches = notes.map(({ pitch }) => pitch);
   const low = Math.min(...pitches);
   const high = Math.max(...pitches);
-  const missingRows = Math.max(0, MIN_ROWS - (high - low + 1));
-  const rowsBelow = Math.floor(missingRows / 2);
-  return { low: low - rowsBelow, high: high + missingRows - rowsBelow };
+  const rows = Math.max(MIN_ROWS, high - low + 1);
+  const rowsBelow = Math.floor((rows - (high - low + 1)) / 2);
+  // All rows must be MIDI notes, because the keys of a chord track have names and sounds.
+  const first = Math.min(Math.max(0, low - rowsBelow), HIGHEST_PITCH - rows + 1);
+  return { low: first, high: first + rows - 1 };
 }

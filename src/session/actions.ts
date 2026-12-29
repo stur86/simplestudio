@@ -36,6 +36,10 @@ export interface ActionHost {
   showOverlays(): void;
   /** Rename the selected section. */
   renameSection(): void;
+  /** The window that finds scales and chords. It stays open while the user edits. */
+  harmony: { isOpen: boolean; toggle(): void };
+  /** The window that turns a recording into notes. */
+  melody: { isOpen: boolean; toggle(): void };
   showHelp(): void;
   /** Tell how to connect an AI agent; null if agents cannot use this page. */
   showAgentHelp: (() => void) | null;
@@ -90,6 +94,7 @@ export function createActions(session: Session, host: ActionHost): Actions {
     { label: "Section", items: sectionMenu },
     { label: "Bars", items: barItems },
     { label: "Play", items: playItems(session) },
+    { label: "Tools", items: toolItems(host) },
     { label: "Help", items: helpItems(host) },
   ];
   const items = menus.flatMap((menu) => menu.items);
@@ -118,6 +123,14 @@ function fileItems(host: ActionHost): MenuItem[] {
     "separator",
     { label: "Import instruments...", run: () => host.importInstruments() },
     ...homeItems,
+  ];
+}
+
+/** The items of the Tools menu. */
+function toolItems({ harmony, melody }: ActionHost): MenuItem[] {
+  return [
+    { label: "Harmony navigator", checked: harmony.isOpen, run: () => harmony.toggle() },
+    { label: "Melody guesser", checked: melody.isOpen, run: () => melody.toggle() },
   ];
 }
 

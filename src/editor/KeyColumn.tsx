@@ -11,14 +11,16 @@ const BLACK_KEY_STEPS: ReadonlySet<number> = new Set([1, 3, 6, 8, 10]);
 /** Properties of `KeyColumn`. */
 export interface KeyColumnProps extends PitchWindow {
   onPress: (pitch: number) => void;
+  /** The keys that show their names. Without it, all white keys do. */
+  named?: ReadonlySet<number>;
 }
 
 /**
- * Show one key for each row, the highest at the top. The white keys show their names;
+ * Show one key for each row, the highest at the top. Usually the white keys show their names;
  * the style sheet makes the C keys strong, as a landmark.
  */
 export const KeyColumn = memo(function KeyColumn(props: KeyColumnProps): JSX.Element {
-  const { low, high, onPress } = props;
+  const { low, high, onPress, named } = props;
   const pitches = Array.from({ length: high - low + 1 }, (_, row) => high - row);
 
   return (
@@ -31,11 +33,13 @@ export const KeyColumn = memo(function KeyColumn(props: KeyColumnProps): JSX.Ele
           // The keys are not tab stops: there are too many of them.
           tabIndex={-1}
           aria-label={noteName(pitch)}
+          // A key without its name can still tell it.
+          title={named && noteName(pitch)}
           onPointerDown={(event) => {
             if (event.button === 0) onPress(pitch);
           }}
         >
-          {!isBlackKey(pitch) && <span className="ss-roll-key-name">{noteName(pitch)}</span>}
+          {(named ? named.has(pitch) : !isBlackKey(pitch)) && <span className="ss-roll-key-name">{noteName(pitch)}</span>}
         </button>
       ))}
     </div>

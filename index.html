@@ -46,7 +46,7 @@
 
     <main>
       <section class="ss-home-band" id="studio" aria-labelledby="studio-title">
-        <h2 id="studio-title">Everything a song needs, and not much else</h2>
+        <h2 id="studio-title">Everything a song needs, right where you need it</h2>
         <article class="ss-home-feature is-melody">
           <div>
             <h3>Draw the notes</h3>
@@ -57,6 +57,16 @@
             <img src="./src/app/pictures/notes-light.webp" width="750" height="240" alt="A flute melody on a grid of notes, with the notes of A minor shaded, and the chord of each bar behind it." loading="lazy" />
           </picture>
         </article>
+        <article class="ss-home-feature is-humming">
+          <div>
+            <h3>Hum it, then fix it</h3>
+            <p>Have a tune in your head? Record yourself humming, or open a sound file, and the melody guesser turns it into notes. It can guess the scale and the tempo too. Correct what it misheard, then add the melody to your song. The recording never leaves your computer.</p>
+          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/humming-dark.webp" />
+            <img src="./src/app/pictures/humming-light.webp" width="780" height="693" alt="The melody guesser with a recording turned into notes on a grid, and thin lines that show what it heard." loading="lazy" />
+          </picture>
+        </article>
         <article class="ss-home-feature is-chords">
           <div>
             <h3>Plan the chords</h3>
@@ -65,6 +75,16 @@
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/chords-dark.webp" />
             <img src="./src/app/pictures/chords-light.webp" width="750" height="240" alt="A chord track with the chords Am, F, C and G, the notes they play, and the rhythm of each bar." loading="lazy" />
+          </picture>
+        </article>
+        <article class="ss-home-feature is-harmony">
+          <div>
+            <h3>Find the right mood</h3>
+            <p>Pick a mood such as sad, dreamy or tense, or a use such as a battle or a town, and the harmony navigator lists scales and chords to match. Choose a scale to see the chords that fit it, or a chord to see its scales. Listen to each one, and drag the chords you like into your song.</p>
+          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./src/app/pictures/harmony-dark.webp" />
+            <img src="./src/app/pictures/harmony-light.webp" width="730" height="760" alt="The harmony navigator with lists of scales and chords, each with its moods, and a small piano roll that shows the chosen ones." loading="lazy" />
           </picture>
         </article>
         <article class="ss-home-feature is-drums">
@@ -172,7 +192,7 @@
         <h2 id="download-title">Keep the studio on your computer</h2>
         <p class="ss-home-lead">
           The downloaded program is the same studio. It works without an internet connection, and AI
-          agents can work on your songs with you. The newest version is <strong>0.4.0</strong>.
+          agents can work on your songs with you. The newest version is <strong>0.5.0</strong>.
         </p>
         <div class="ss-home-systems">
           <div>
@@ -218,7 +238,7 @@
               export the sound. You see each change as it happens, and can undo it. For example, to
               connect Claude Code while the program runs:
             </p>
-            <pre><code>claude mcp add --transport http simple-studio http://localhost:3000/mcp</code></pre>
+            <pre><code>claude mcp add --transport http simple-studio http://127.0.0.1:3000/mcp</code></pre>
             <p>
               Other agents that support MCP can use the same address. In the program, <b>Help</b> and
               then <b>Connect an agent</b> shows it.

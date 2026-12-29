@@ -14,7 +14,7 @@ import type { TrackScale } from "../song/model.ts";
 import { AppletFrame, PlayButton } from "./AppletFrame.tsx";
 import type { Book, Demo } from "./book.ts";
 import { ErrorMessage, HistoryButtons } from "./EditTools.tsx";
-import { SCALE_GUIDES } from "./guides.ts";
+import { SCALE_GUIDES } from "../music/guides.ts";
 import { FIRST_SCALE, readerScale, scaleName, scaleTypeOf, setReaderScale } from "./harmony.ts";
 import { createScaleSong, useOneShot } from "./oneShot.ts";
 

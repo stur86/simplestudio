@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { EngineProvider } from "../../src/applets/EngineContext.tsx";
+import { spacedPitches } from "../../src/editor/ChordKeys.tsx";
 import { createFakeEngine } from "../../src/engine/fake.ts";
 import { createPlayer } from "../../src/player/player.ts";
 import { createSession, type Session } from "../../src/session/session.ts";
@@ -10,6 +11,7 @@ import type { ChordTrack } from "../../src/song/model.ts";
 import { chordsOfTrack } from "../../src/song/query.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
+import { noSoundInput } from "../melody/sounds.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { trackWith } from "../song/build.ts";
 import { expectValidSong } from "../song/songRules.ts";
@@ -66,6 +68,7 @@ function setUp(...more: SongCommand[]): void {
         player={player}
         newSong={createSong}
         library={createMemoryLibrary()}
+        soundInput={noSoundInput}
         renderAudio={async () => null}
         saveFile={() => {}}
         agentUrl={null}
@@ -122,6 +125,27 @@ describe("the chords", () => {
     expect(chords()).toEqual([[2, 60, "major"]]);
     choose("Type of the chord", "");
     expect(chords()).toEqual([]);
+  });
+});
+
+describe("the keys", () => {
+  test("the notes of the visible chords have their names, and a press plays one", () => {
+    setUp({ type: "setChord", trackId: "ch", bar: 0, chord: { pitch: 57, type: "major" } });
+    const names = [...document.querySelectorAll(".ss-chord-keys .ss-roll-key-name")].map((name) => name.textContent);
+    expect(names).toEqual(["E4", "C♯4", "A3"]);
+    fireEvent.pointerDown(cell("E4"), { button: 0 });
+    expect(engines[0]!.notes.map(({ note }) => note.pitch)).toEqual([64]);
+  });
+
+  test("without chords there are no keys", () => {
+    setUp();
+    expect(document.querySelector(".ss-chord-keys .ss-roll-key")).toBeNull();
+  });
+
+  test("names that would touch are left out, from the lowest note up", () => {
+    expect([...spacedPitches([64, 60, 67, 61], 4)]).toEqual([60, 64, 67]);
+    expect([...spacedPitches([60, 61, 62, 63], 5)]).toEqual([60, 62]);
+    expect([...spacedPitches([60, 61], 12)]).toEqual([60, 61]);
   });
 });
 

@@ -106,6 +106,8 @@ function setUp(song: Song = makeSong()) {
     addTrack: mock((_position?: { x: number; y: number }) => {}),
     showOverlays: mock(() => {}),
     renameSection: mock(() => {}),
+    harmony: { isOpen: false, toggle: mock(() => {}) },
+    melody: { isOpen: false, toggle: mock(() => {}) },
     showHelp: mock(() => {}),
     showAgentHelp: mock(() => {}),
     goHome: mock(() => {}),
@@ -362,13 +364,13 @@ describe("layout", () => {
     expect(host.addTrack.mock.calls).toEqual([[{ x: 10, y: 730 }]]);
   });
 
-  test("the button is disabled only at 8 tracks", () => {
+  test("the button is disabled only at 16 tracks", () => {
     const { session } = setUp();
     const button = () => screen.getByRole<HTMLButtonElement>("button", { name: "Add track" });
     const add = (trackId: string): SongCommand => ({ type: "addTrack", trackId, instrumentId: "lead" });
-    act(() => void session.send(["t4", "t5", "t6", "t7"].map(add)));
+    act(() => void session.send(Array.from({ length: 12 }, (_, i) => add(`t${i + 4}`))));
     expect(button().disabled).toBe(false);
-    act(() => void session.send(add("t8")));
+    act(() => void session.send(add("t16")));
     expect(button().disabled).toBe(true);
   });
 });

@@ -56,8 +56,8 @@ GitHub Pages needs this setup one time, before the first release:
 An AI agent on the same computer can read and change the open song, and export its sound,
 through MCP. Start the standalone program, open its page, and add the address to the agent:
 
-- Claude Code: `claude mcp add --transport http simple-studio http://localhost:3000/mcp`
-- Codex: `codex mcp add simple-studio --url http://localhost:3000/mcp`. Codex waits 60 seconds
+- Claude Code: `claude mcp add --transport http simple-studio http://127.0.0.1:3000/mcp`
+- Codex: `codex mcp add simple-studio --url http://127.0.0.1:3000/mcp`. Codex waits 60 seconds
   for a tool; for the export of very long songs, set a higher `tool_timeout_sec`.
 
 `src/agent/tools.ts` lists the tools. The server (`src/server`) sends each call to the page

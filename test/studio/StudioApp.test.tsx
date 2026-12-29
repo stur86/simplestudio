@@ -14,6 +14,7 @@ import { createSongStore } from "../../src/song/store.ts";
 import type { AudioFiles, RenderAudio } from "../../src/studio/ExportDialog.tsx";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
+import { noSoundInput } from "../melody/sounds.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
 import { expectValidSong } from "../song/songRules.ts";
 
@@ -82,7 +83,7 @@ function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null 
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ session, player, newSong, library, saveFile, renderAudio, agentUrl, goHome: hasHome ? goHome : null }} />
+      <StudioApp {...{ session, player, newSong, library, saveFile, renderAudio, soundInput: noSoundInput, agentUrl, goHome: hasHome ? goHome : null }} />
     </EngineProvider>,
   );
   return { session, library, saveFile, renderAudio, goHome, unmount };
@@ -182,7 +183,7 @@ describe("the parts of the window", () => {
     setUp();
     const menus = within(screen.getByRole("menubar")).getAllByRole("menuitem");
     expect(menus.map((menu) => menu.textContent)).toEqual([
-      "File", "Edit", "View", "Track", "Section", "Bars", "Play", "Help",
+      "File", "Edit", "View", "Track", "Section", "Bars", "Play", "Tools", "Help",
     ]);
     expect(screen.getByRole("toolbar", { name: "Tools" })).toBeDefined();
     expect(document.querySelectorAll("[data-track-row]")).toHaveLength(2);
@@ -1043,6 +1044,7 @@ describe("Export audio", () => {
     chooseMenu("File", "Export audio...");
     fireEvent.click(dialogButton(TITLE, "Export"));
     await screen.findByText("Making the file... 42%");
+    expect(screen.getByRole<HTMLProgressElement>("progressbar", { name: "Export" }).value).toBe(42);
   });
 
   test("Cancel during the work gives no file", async () => {

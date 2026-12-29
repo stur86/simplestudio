@@ -1,6 +1,7 @@
 // Tests the schedule of an export, and the WAV file. A browser check makes the real sound.
 import { describe, expect, test } from "bun:test";
-import { blendEnd, loopedNotes, timedNotes } from "../../src/player/renderSong.ts";
+import { addSound, groupNotes } from "../../src/player/noteSounds.ts";
+import { blendEnd, endOfLoop, timedNotes } from "../../src/player/renderSong.ts";
 import { encodeWav } from "../../src/player/wav.ts";
 import { applyCommand, createSong, type SongCommand } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
@@ -45,29 +46,71 @@ describe("timedNotes", () => {
   });
 });
 
-describe("loopedNotes", () => {
-  /** The song with a release time for its only instrument. */
-  const withRelease = (release: number): Song => ({
-    ...SONG,
-    instruments: SONG.instruments.map((item) => ({ ...item, controls: { ...item.controls, release } })),
-  });
-  const starts = (song: Song, from: number, to: number) =>
-    loopedNotes(song, { from, to }).map(({ note, start }) => [note.pitch, start]);
+describe("groupNotes", () => {
+  /** The notes at the start of each bar, on a track with this instrument. */
+  const groupsOf = (presetId: string, notes: ReturnType<typeof note>[], ...more: SongCommand[]) => {
+    const commands: SongCommand[] = [...trackWith("t", presetId), { type: "addNotes", trackId: "t", notes }, ...more];
+    // At this tempo, a beat is not a whole number of samples.
+    const song = commands.reduce<Song>(applyCommand, createSong({ bars: 12, tempo: 113 }));
+    return groupNotes(timedNotes(song, { from: 0, to: 12 }, 0), 44100);
+  };
+  const repeated = (count: number) => Array.from({ length: count }, (_, bar) => note(`n${bar}`, 60, bar * 96));
 
-  test("starts with the notes of the pass before that can still be heard", () => {
-    // Bar 3 is empty, so with a short release nothing remains from bar 2 after 2 seconds.
-    expect(starts(withRelease(0.1), 0, 3)).toEqual([[62, -2], [60, 0], [40, 2], [62, 4]]);
-    expect(starts(withRelease(0.1), 1, 2)).toEqual([[40, 0]]);
-  });
-
-  test("a long release can go through more than one pass", () => {
-    // Released 0.5 s after its start, and silent 4 s after that. One pass is 2 s.
-    expect(starts(withRelease(2), 1, 2)).toEqual([[40, -4], [40, -2], [40, 0]]);
+  test("equal notes are one note with many places", () => {
+    const groups = groupsOf("electric-piano", repeated(12));
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.places).toHaveLength(12);
+    expect(groups[0]!.places[1]!.frame).toBe(Math.round((4 * 60 * 44100) / 113));
   });
 
-  test("bars without notes give nothing", () => {
-    expect(starts(withRelease(2), 3, 4)).toEqual([]);
+  test("another pitch, length or velocity is another note", () => {
+    const other = { ...note("d", 60, 288), velocity: 0.6 };
+    expect(groupsOf("electric-piano", [note("a", 60, 0), note("b", 61, 96), note("c", 60, 192, 12), other])).toHaveLength(4);
   });
+
+  test("tracks with the same instrument and other volumes share a note", () => {
+    const groups = groupsOf(
+      "electric-piano",
+      repeated(1),
+      { type: "addTrack", trackId: "u", instrumentId: "t" },
+      { type: "addNotes", trackId: "u", notes: [note("u1", 60, 0)] },
+      { type: "setMix", trackId: "t", volume: 0.8 },
+      { type: "setMix", trackId: "u", volume: 0.4 },
+    );
+    expect(groups).toHaveLength(1);
+    const [first, second] = groups[0]!.places;
+    expect(first!.gain / second!.gain).toBeCloseTo(2);
+  });
+
+  test("a sound with noise has a few versions, which take turns", () => {
+    const groups = groupsOf("snare", repeated(12));
+    expect(groups.map(({ places }) => places.length)).toEqual([3, 3, 3, 3]);
+  });
+});
+
+describe("addSound", () => {
+  const sound = new Float32Array([1, 2, 3, 4, 5]);
+  const mixed = (length: number, isLoop: boolean, frame: number) => {
+    const samples = new Float32Array(length).fill(10);
+    addSound({ samples, isLoop }, sound, { frame, gain: 2 });
+    return [...samples];
+  };
+
+  test("adds to what is there, and leaves out what passes the end", () => {
+    expect(mixed(7, false, 1)).toEqual([10, 12, 14, 16, 18, 20, 10]);
+    expect(mixed(4, false, 2)).toEqual([10, 10, 12, 14]);
+  });
+
+  test("in a loop, the rest goes to the start, also more than once", () => {
+    expect(mixed(4, true, 2)).toEqual([16, 18, 10 + 2 + 10, 14]);
+    expect(mixed(2, true, 1)).toEqual([10 + 4 + 8, 10 + 2 + 6 + 10]);
+  });
+});
+
+test("the sound before a loop is its end, also for a very short loop", () => {
+  const loop = new Float32Array([1, 2, 3]);
+  expect([...endOfLoop(loop, 2)]).toEqual([2, 3]);
+  expect([...endOfLoop(loop, 7)]).toEqual([3, 1, 2, 3, 1, 2, 3]);
 });
 
 test("the end of a sound becomes the sound before the loop", () => {

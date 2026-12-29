@@ -2,15 +2,8 @@
 
 import { CHORD_GROUPS } from "./chords.ts";
 import type { Chord, KeyChord } from "./chords.ts";
-import { findScaleType } from "./scales.ts";
-
-/** A scale on a root. */
-export interface KeyScale {
-  /** Semitones above C, 0..11. */
-  readonly root: number;
-  /** The id of a `ScaleType`. */
-  readonly type: string;
-}
+import { scaleNotes } from "./scales.ts";
+import type { KeyScale } from "./scales.ts";
 
 /** A chord that contains the note. */
 export interface FoundChord extends KeyChord {
@@ -32,7 +25,7 @@ export interface FoundGroup {
 const MAX_NEAR_CHORDS = 8;
 
 /** All chords except the octave, which has only the note itself and so tells nothing. */
-const CHORDS = CHORD_GROUPS.flatMap(({ chords }) => chords).filter(({ id }) => id !== "octave");
+export const CHORDS = CHORD_GROUPS.flatMap(({ chords }) => chords).filter(({ id }) => id !== "octave");
 
 /** The chords that most songs use come first: 0 is the most usual kind, and all others are 2. */
 const COMMON: Readonly<Record<string, number>> = {
@@ -82,9 +75,36 @@ export function roleInChord({ root, chord }: KeyChord, pitch: number): string | 
 }
 
 /** Give the distance of two roots on the circle of fifths, 0..6. Near roots sound related. */
-function fifthsBetween(a: number, b: number): number {
+export function fifthsBetween(a: number, b: number): number {
   const up = inOctave((a - b) * 7);
   return Math.min(up, 12 - up);
+}
+
+/** Tell how usual a kind of chord is; 0 is the most usual. */
+function kindOf({ chord }: KeyChord): number {
+  return COMMON[chord.id] ?? RARE;
+}
+
+/** List the notes of a chord that a scale does not have, 0..11 above C. */
+export function notesOutside({ root, chord }: KeyChord, scale: KeyScale): number[] {
+  const inScale = scaleNotes(scale);
+  return chord.steps.map((step) => inOctave(root + step)).filter((note) => !inScale.includes(note));
+}
+
+/**
+ * Make the function that sorts chords by how well they fit a scale: first the fewest notes
+ * outside it, then the usual kinds, then the roots near to that of the scale.
+ */
+function byFit(scale: KeyScale): (a: KeyChord, b: KeyChord) => number {
+  return (a, b) =>
+    notesOutside(a, scale).length - notesOutside(b, scale).length ||
+    kindOf(a) - kindOf(b) ||
+    fifthsBetween(a.root, scale.root) - fifthsBetween(b.root, scale.root);
+}
+
+/** Tell if all roots of a kind of chord with the same notes are equal, so that one is enough. */
+export function isSymmetric({ id }: Chord): boolean {
+  return id === "augmented" || id === "diminished-7";
 }
 
 /**
@@ -101,10 +121,9 @@ export function findChords(pitch: number, scale: KeyScale | null): FoundGroup[] 
   const all = CHORDS.flatMap((chord) =>
     chord.steps
       // All roots give the same notes here, so only the note itself is a useful root.
-      .filter((step) => step === 0 || !["augmented", "diminished-7"].includes(chord.id))
+      .filter((step) => step === 0 || !isSymmetric(chord))
       .map((step) => ({ root: inOctave(pitch - step), chord, step, role: roleOf(chord, step) })),
   );
-  const kindOf = ({ chord }: FoundChord) => COMMON[chord.id] ?? RARE;
   if (!scale) {
     const sorted = all.sort((a, b) => kindOf(a) - kindOf(b) || a.step - b.step);
     return withoutEmpty([
@@ -113,15 +132,8 @@ export function findChords(pitch: number, scale: KeyScale | null): FoundGroup[] 
     ]);
   }
 
-  const inScale = new Set(findScaleType(scale.type)?.steps.map((step) => inOctave(step + scale.root)));
-  const outside = ({ root, chord }: FoundChord) =>
-    chord.steps.filter((step) => !inScale.has(inOctave(root + step))).length;
-  const sorted = all.sort(
-    (a, b) =>
-      outside(a) - outside(b) ||
-      kindOf(a) - kindOf(b) ||
-      fifthsBetween(a.root, scale.root) - fifthsBetween(b.root, scale.root),
-  );
+  const outside = (found: FoundChord) => notesOutside(found, scale).length;
+  const sorted = all.sort(byFit(scale));
   const near = sorted.filter((found) => outside(found) === 1);
   const far = sorted.filter((found) => outside(found) > 1);
   return withoutEmpty([

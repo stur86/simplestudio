@@ -89,6 +89,8 @@ function setUp(song: Song = exampleSong()): Setup {
     addTrack: record("addTrack"),
     showOverlays: record("showOverlays"),
     renameSection: record("renameSection"),
+    harmony: { isOpen: false, toggle: record("harmony") },
+    melody: { isOpen: false, toggle: record("melody") },
     showHelp: record("showHelp"),
     showAgentHelp: record("showAgentHelp"),
     goHome: record("goHome"),
@@ -422,6 +424,8 @@ const CASES: Case[] = [
       expect(session.getState().range).toEqual({ from: 0, to: 4 });
     },
   },
+  hostCase("Tools", "Harmony navigator", "harmony"),
+  hostCase("Tools", "Melody guesser", "melody"),
   hostCase("Help", "Mouse and keys", "showHelp"),
   hostCase("Help", "Connect an agent...", "showAgentHelp"),
 ];
@@ -478,6 +482,7 @@ describe("the menus", () => {
       ],
       ["Bars", "Paste after", "Insert bar before", "Insert bar after", "Move earlier", "Move later"],
       ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
+      ["Tools", "Harmony navigator", "Melody guesser"],
       ["Help", "Mouse and keys", "Connect an agent..."],
     ]);
   });
@@ -651,11 +656,11 @@ describe("disabled items", () => {
     expect(disabledIn(setup, "View")).toEqual(["Zoom in", "Zoom out", "Full view"]);
   });
 
-  test("Add track at 8 tracks, but not at 7", () => {
+  test("Add track at 16 tracks, but not at 15", () => {
     const tracks = (count: number) =>
       build(...Array.from({ length: count }, (_, index) => trackWith(`t${index}`, PRESET)).flat());
-    expect(isDisabled(setUp(tracks(7)), "Track", "Add track...")).toBe(false);
-    expect(isDisabled(setUp(tracks(8)), "Track", "Add track...")).toBe(true);
+    expect(isDisabled(setUp(tracks(15)), "Track", "Add track...")).toBe(false);
+    expect(isDisabled(setUp(tracks(16)), "Track", "Add track...")).toBe(true);
   });
 
   test("Move up at the first track and Move down at the last track", () => {

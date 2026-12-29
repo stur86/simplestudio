@@ -14,6 +14,11 @@ export function trackName(song: Song, track: Track): string {
   return track.chords ? "Chords" : instrumentOf(song, track).name;
 }
 
+/** Name a track with its number, because two tracks can have the same name. */
+export function numberedName(song: Song, track: Track): string {
+  return `${song.tracks.indexOf(track) + 1}. ${trackName(song, track)}`;
+}
+
 /** Name a pitch of a track: a note, or the drum of a row. */
 export function pitchName(song: Song, track: Track | undefined, pitch: number): string {
   if (!track?.rows) return noteName(pitch);
