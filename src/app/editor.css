@@ -187,6 +187,9 @@
   color: var(--dim);
   font-size: var(--small);
   line-height: calc(var(--number-height) - 1px);
+  /* In a narrow window, a long time is cut. */
+  overflow: hidden;
+  white-space: nowrap;
 }
 .ss-bar-map-bar.is-loop .ss-bar-map-number {
   background: color-mix(in srgb, var(--good) 30%, var(--surface));

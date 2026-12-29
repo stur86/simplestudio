@@ -34,3 +34,9 @@ export function placementLabel(song: Song, placement: Placement): string {
   const number = copies.findIndex(({ id }) => id === placement.id) + 1;
   return `Section ${name}, copy ${number} of ${copies.length}`;
 }
+
+/** Tell when a bar starts, as minutes and seconds, for example "1:05". The first bar is 0. */
+export function barTimeText(bar: number, { beatsPerBar, tempo }: Pick<Song, "beatsPerBar" | "tempo">): string {
+  const seconds = Math.floor((bar * beatsPerBar * 60) / tempo);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}

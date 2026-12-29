@@ -12,6 +12,7 @@ import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
 import { SECTION_COLORS } from "./colors.ts";
 import type { BarRange } from "./geometry.ts";
+import { barTimeText } from "./labels.ts";
 import { MapPicture } from "./MapPicture.tsx";
 import { Playhead } from "./Playhead.tsx";
 import { cssVariables } from "./trackView.ts";
@@ -140,7 +141,9 @@ export function BarMap({ session, player, barMenu }: BarMapProps): JSX.Element {
                   onPointerEnter={(event) => handlePointerEnter(event, bar)}
                   onContextMenu={(event) => handleContextMenu(event, bar)}
                 >
-                  <span className="ss-bar-map-number">{bar + 1}</span>
+                  <span className="ss-bar-map-number">
+                    {bar + 1} <span className="ss-song-map-time">{barTimeText(bar, song)}</span>
+                  </span>
                 </div>
               );
             })}

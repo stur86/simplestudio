@@ -47,8 +47,8 @@ afterEach(() => {
 /** The Beats field of the toolbar also has options. */
 const list = () => within(screen.getByRole("listbox", { name: "Bars" }));
 const bar = (number: number) => list().getByRole("option", { name: `Bar ${number}` });
-/** The numbers of the selected bars on the screen. */
-const selected = () => list().queryAllByRole("option", { selected: true }).map(({ textContent }) => Number(textContent));
+/** The numbers of the selected bars on the screen. The time of the bar comes after its number. */
+const selected = () => list().queryAllByRole("option", { selected: true }).map(({ textContent }) => parseInt(textContent ?? ""));
 const down = (number: number, init = {}) => fireEvent.pointerDown(bar(number), { button: 0, ...init });
 const press = (name: string) => fireEvent.click(within(screen.getByRole("toolbar")).getByRole("button", { name }));
 const key = (name: string, init = {}) => fireEvent.keyDown(screen.getByRole("listbox", { name: "Bars" }), { key: name, ...init });
@@ -145,4 +145,13 @@ test("another song has no copied bars", () => {
   act(() => session.replaceSong(createSong()));
   act(() => session.setTab("map"));
   expect(within(screen.getByRole("toolbar")).getByRole<HTMLButtonElement>("button", { name: "Paste after" }).disabled).toBe(true);
+});
+
+test("each bar shows the time at which it starts, and follows the tempo", () => {
+  act(() => void session.send([{ type: "setTempo", tempo: 120 }, { type: "setBars", bars: 40 }]));
+  expect(bar(1).textContent).toBe("1 0:00");
+  expect(bar(2).textContent).toBe("2 0:02");
+  expect(bar(33).textContent).toBe("33 1:04");
+  act(() => void session.send({ type: "setTempo", tempo: 60 }));
+  expect(bar(2).textContent).toBe("2 0:04");
 });

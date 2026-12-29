@@ -6,6 +6,7 @@ import type { JSX, ReactNode } from "react";
 import type { Song } from "../song/model.ts";
 import { clampRange, MAX_VISIBLE_BARS, revealRange } from "./geometry.ts";
 import type { BarRange } from "./geometry.ts";
+import { barTimeText } from "./labels.ts";
 import { MapPicture } from "./MapPicture.tsx";
 import { cssVariables } from "./trackView.ts";
 import { useMapDrag } from "./useMapDrag.ts";
@@ -91,18 +92,12 @@ const MapRuler = memo(function MapRuler({ shown, beatsPerBar, tempo }: MapRulerP
     <div className="ss-song-map-ruler" aria-hidden="true">
       {marks.map((bar) => (
         <span key={bar} className="ss-song-map-mark" style={barsStyle({ from: bar, to: bar + 1 }, shown)}>
-          {bar + 1} <span className="ss-song-map-time">{timeText((bar * beatsPerBar * 60) / tempo)}</span>
+          {bar + 1} <span className="ss-song-map-time">{barTimeText(bar, { beatsPerBar, tempo })}</span>
         </span>
       ))}
     </div>
   );
 });
-
-/** Write a time as minutes and seconds, for example "1:05". */
-function timeText(seconds: number): string {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
 
 /** Show the song, or a part of a long one, and let the user choose the visible bars on it. */
 export function SongMap(props: SongMapProps): JSX.Element {
