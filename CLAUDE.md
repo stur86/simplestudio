@@ -36,7 +36,8 @@ entry points and give it to `startStudio` as an option. Do not use build flags.
 - `src/song`: the song model, commands, undo history and files. No React and no page.
 - `src/engine`: makes the sound. `engine.ts` is the interface, `webAudio.ts` the real engine and
   `fake.ts` the engine for tests.
-- `src/player`: plays a song on an engine, and makes WAV files.
+- `src/player`: plays a song on an engine, and makes WAV files. An export makes each different note only
+  once (`noteSounds.ts`), adds the notes together, and then limits the sum.
 - `src/song/library.ts` is the interface for songs saved under names; `src/app/browserLibrary.ts` keeps
   them in the browser. The entry points choose the library, and `src/studio/useSongLibrary.ts` uses it.
 - `src/song/barCommands.ts` inserts, removes, moves and pastes bars, for the Song Map tab

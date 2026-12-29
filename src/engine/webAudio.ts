@@ -2,7 +2,7 @@
 
 import type { Patch } from "../instruments/model.ts";
 import { checkNote, EngineClosedError } from "./engine.ts";
-import type { Engine, Note, NoteHandle } from "./engine.ts";
+import type { Engine, Note, NoteHandle, OfflineSound } from "./engine.ts";
 import { planVoice } from "./voicePlan.ts";
 import { SharedWaves, Voice } from "./webAudioVoice.ts";
 
@@ -62,6 +62,8 @@ export interface WebAudioEngineOptions {
    * at the first `resume` or `play`.
    */
   context?: BaseAudioContext;
+  /** Leave out the master level, the limiter and the soft clip. Default false. */
+  isDry?: boolean;
 }
 
 /**
@@ -69,8 +71,14 @@ export interface WebAudioEngineOptions {
  * gesture; the clock is 0 until the context exists.
  */
 export function createWebAudioEngine(options: WebAudioEngineOptions = {}): Engine {
-  return new WebAudioEngine(options.context);
+  return new WebAudioEngine(options.context, options.isDry);
 }
+
+/** The parts of this engine, for an export. */
+export const webAudioOfflineSound: OfflineSound = {
+  createVoices: (context) => createWebAudioEngine({ context, isDry: true }),
+  createMaster: (context) => buildMaster(context, INITIAL_VOLUME).input,
+};
 
 /** The Web Audio engine. It is private so that the application depends only on `Engine`. */
 class WebAudioEngine implements Engine {
@@ -79,7 +87,10 @@ class WebAudioEngine implements Engine {
   private volume = INITIAL_VOLUME;
   private closed = false;
 
-  constructor(private readonly givenContext?: BaseAudioContext) {}
+  constructor(
+    private readonly givenContext?: BaseAudioContext,
+    private readonly isDry = false,
+  ) {}
 
   async resume(): Promise<void> {
     this.checkOpen();
@@ -147,7 +158,7 @@ class WebAudioEngine implements Engine {
 
   /** Give the shared nodes; make them, and the context if necessary, at the first call. */
   private openGraph(): Graph {
-    this.graph ??= buildGraph(this.givenContext ?? new AudioContext(), this.volume);
+    this.graph ??= buildGraph(this.givenContext ?? new AudioContext(), this.volume, this.isDry);
     return this.graph;
   }
 
@@ -161,8 +172,17 @@ class WebAudioEngine implements Engine {
   }
 }
 
+/** Build the nodes that all voices share. */
+function buildGraph(context: BaseAudioContext, volume: number, isDry: boolean): Graph {
+  const waves = new SharedWaves(context);
+  if (!isDry) return { context, waves, ...buildMaster(context, volume) };
+  const input = context.createGain();
+  input.connect(context.destination);
+  return { context, waves, input, output: input };
+}
+
 /** Build the master path: volume, compressor as limiter, soft clip, output. */
-function buildGraph(context: BaseAudioContext, volume: number): Graph {
+function buildMaster(context: BaseAudioContext, volume: number): Pick<Graph, "input" | "output"> {
   const input = context.createGain();
   input.gain.value = volume * VOICE_HEADROOM;
 
@@ -180,7 +200,7 @@ function buildGraph(context: BaseAudioContext, volume: number): Graph {
   clip.curve = softClipCurve();
 
   input.connect(limiter).connect(clipInput).connect(clip).connect(context.destination);
-  return { context, waves: new SharedWaves(context), input, output: clip };
+  return { input, output: clip };
 }
 
 /** Give the gain that a DynamicsCompressorNode always adds; the Web Audio standard defines it. */

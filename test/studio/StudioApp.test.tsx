@@ -1044,6 +1044,7 @@ describe("Export audio", () => {
     chooseMenu("File", "Export audio...");
     fireEvent.click(dialogButton(TITLE, "Export"));
     await screen.findByText("Making the file... 42%");
+    expect(screen.getByRole<HTMLProgressElement>("progressbar", { name: "Export" }).value).toBe(42);
   });
 
   test("Cancel during the work gives no file", async () => {

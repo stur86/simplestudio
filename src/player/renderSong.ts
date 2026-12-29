@@ -1,11 +1,14 @@
-// A song as audio samples. It uses the same engine as the playback, so the result is what
-// the user hears, but the notes do not wait for a clock.
+// A song as audio samples. It uses the same engine as the playback, so the result is what the user
+// hears. But it makes each different note only once, and adds the notes together before the limiter.
+// One difference: the playback stops the oldest note if too many sound together, and this does not.
 
-import type { Engine, Note } from "../engine/engine.ts";
+import type { Note, OfflineSound } from "../engine/engine.ts";
 import type { Patch } from "../instruments/model.ts";
 import { TICKS_PER_BEAT } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import { barTicks, soundOfNote } from "../song/query.ts";
+import { addNotes } from "./noteSounds.ts";
+import type { Mix } from "./noteSounds.ts";
 import { dueNotes, trackPatch } from "./timing.ts";
 
 /** Samples in one second, as on a CD. */
@@ -13,9 +16,6 @@ const SAMPLE_RATE = 44_100;
 
 /** Time before the first note, in seconds. A new engine needs a moment to settle. */
 const LEAD = 0.05;
-
-/** Seconds of the song between two moments at which the engine gets notes. */
-const STEP = 1;
 
 /** The samples after the last one above this level are cut off. This is -80 dB. */
 const SILENCE = 1e-4;
@@ -93,93 +93,77 @@ export function timedNotes(song: Song, bars: Bars, startTime: number): TimedNote
 }
 
 /**
- * List the notes for one pass of a loop that already runs: first the notes of the passes before it
- * that can still be heard, then the notes of the pass. Sorted by start.
- *
- * @returns The notes, with 0 as the start of the pass. The ones before it have negative times.
- */
-export function loopedNotes(song: Song, bars: Bars): TimedNote[] {
-  const pass = timedNotes(song, bars, 0);
-  const length = secondsOf(song, bars);
-  const notes = [...pass];
-  for (let shift = length; ; shift += length) {
-    const earlier = pass
-      .map((note) => ({ ...note, start: note.start - shift, release: note.release - shift }))
-      .filter((note) => soundEndOf(note) > -LOOP_HISTORY);
-    if (earlier.length === 0) return notes;
-    notes.unshift(...earlier);
-  }
-}
-
-/**
  * Make the sound of some bars.
  *
  * @param ending - What happens after the last bar.
- * @param createEngine - Makes an engine that plays into a context.
- * @param onProgress - Called with the finished part, 0..1, if the browser permits it.
+ * @param sound - Makes the notes and limits their sum.
+ * @param onProgress - Called with the finished part, 0..1.
  * @returns No samples if nothing can be heard.
  */
 export async function renderSong(
   song: Song,
   bars: Bars,
   ending: AudioEnding,
-  createEngine: (context: BaseAudioContext) => Engine,
+  sound: OfflineSound,
   onProgress: (fraction: number) => void = () => {},
 ): Promise<SongAudio> {
   const notes = timedNotes(song, bars, 0);
-  const [first] = notes;
-  if (!first) return { samples: new Float32Array(0), sampleRate: SAMPLE_RATE };
+  if (notes.length === 0) return { samples: new Float32Array(0), sampleRate: SAMPLE_RATE };
+  const newMix = (seconds: number, isLoop: boolean): Mix => ({
+    samples: new Float32Array(Math.round(seconds * SAMPLE_RATE)),
+    isLoop,
+  });
 
   if (ending === "fade") {
     const end = notes.reduce((latest, note) => Math.max(latest, soundEndOf(note)), 0);
-    const { samples } = await renderNotes(notes, 0, end, createEngine, onProgress);
+    const mix = newMix(end, false);
+    await addNotes(notes, [mix], SAMPLE_RATE, sound, onProgress);
+    const { samples } = await limit(mix.samples, new Float32Array(0), sound);
     return { samples: samples.subarray(0, soundEnd(samples)), sampleRate: SAMPLE_RATE };
   }
 
-  const hasStart = ending === "start-and-loop";
-  const parts = hasStart ? 2 : 1;
   const length = secondsOf(song, bars);
-  const looped = loopedNotes(song, bars);
-  const before = Math.max(LOOP_BLEND, -(looped[0]?.start ?? 0));
-  const loop = await renderNotes(looped, before, length, createEngine, (part) => onProgress(part / parts));
-  const leadIn = loop.before.subarray(-Math.round(LOOP_BLEND * SAMPLE_RATE));
-  blendEnd(loop.samples, leadIn);
-  if (!hasStart) return { samples: loop.samples, sampleRate: SAMPLE_RATE };
+  const loop = newMix(length, true);
+  const start = ending === "start-and-loop" ? newMix(length, false) : null;
+  await addNotes(notes, start ? [loop, start] : [loop], SAMPLE_RATE, sound, onProgress);
+  const limited = await limit(loop.samples, endOfLoop(loop.samples, LOOP_HISTORY * SAMPLE_RATE), sound);
+  const leadIn = limited.before.subarray(-Math.round(LOOP_BLEND * SAMPLE_RATE));
+  blendEnd(limited.samples, leadIn);
+  if (!start) return { samples: limited.samples, sampleRate: SAMPLE_RATE };
 
   // The loop comes after this part too, so both have the same end.
-  const start = await renderNotes(notes, 0, length, createEngine, (part) => onProgress((1 + part) / parts));
-  blendEnd(start.samples, leadIn);
-  return { samples: loop.samples, start: start.samples, sampleRate: SAMPLE_RATE };
+  const { samples } = await limit(start.samples, new Float32Array(0), sound);
+  blendEnd(samples, leadIn);
+  return { samples: limited.samples, start: samples, sampleRate: SAMPLE_RATE };
+}
+
+/** Give the last samples of a loop that already runs. A short loop is there more than once. */
+export function endOfLoop(loop: Float32Array, count: number): Float32Array {
+  const shift = loop.length - (count % loop.length);
+  return Float32Array.from({ length: count }, (_, i) => loop[(i + shift) % loop.length]!);
 }
 
 /**
- * Make the sound of some notes, from the time 0.
+ * Send the sum of all notes through the master part of the engine.
  *
- * @param before - Seconds before the time 0 that also have sound.
- * @param length - Seconds after the time 0.
- * @returns The samples from the time 0, and the ones before it.
+ * @param before - Samples that the limiter hears first, because it reacts to earlier sound.
+ * @returns The samples, and the ones before them.
  */
-async function renderNotes(
-  listed: TimedNote[],
-  before: number,
-  length: number,
-  createEngine: (context: BaseAudioContext) => Engine,
-  onProgress: (fraction: number) => void,
+async function limit(
+  mix: Float32Array,
+  before: Float32Array,
+  sound: OfflineSound,
 ): Promise<{ before: Float32Array; samples: Float32Array }> {
-  // The time 0 is exactly on a sample.
-  const from = Math.ceil((LEAD + before) * SAMPLE_RATE);
-  const startTime = from / SAMPLE_RATE;
-  const notes = listed.map((note) => ({
-    ...note,
-    start: note.start + startTime,
-    release: note.release + startTime,
-  }));
-  const context = new OfflineAudioContext(1, from + Math.round(length * SAMPLE_RATE), SAMPLE_RATE);
-  const engine = createEngine(context);
-  playInSteps(context, engine, notes, (time) => onProgress(time / (startTime + length)));
-  const buffer = await context.startRendering();
-  await engine.close();
-  const samples = buffer.getChannelData(0);
+  const from = Math.ceil(LEAD * SAMPLE_RATE) + before.length;
+  const context = new OfflineAudioContext(1, from + mix.length, SAMPLE_RATE);
+  const buffer = context.createBuffer(1, from + mix.length, SAMPLE_RATE);
+  buffer.getChannelData(0).set(before, from - before.length);
+  buffer.getChannelData(0).set(mix, from);
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(sound.createMaster(context));
+  source.start();
+  const samples = (await context.startRendering()).getChannelData(0);
   return { before: samples.subarray(0, from), samples: samples.subarray(from) };
 }
 
@@ -206,41 +190,6 @@ function secondsOf(song: Song, { from, to }: Bars): number {
 /** Give the time when a note is silent. An engine needs a little more than the release time. */
 function soundEndOf({ release, patch }: TimedNote): number {
   return release + 2 * patch.controls.release;
-}
-
-/**
- * Give the notes to the engine a few seconds at a time, while the context renders. With all
- * notes from the start, a long song takes minutes, because each note costs time until it ends.
- */
-function playInSteps(
-  context: OfflineAudioContext,
-  engine: Engine,
-  notes: TimedNote[],
-  onTime: (time: number) => void,
-): void {
-  let next = 0;
-  /** Play the notes that start before a time. */
-  function playUntil(time: number): void {
-    for (let item = notes[next]; item && item.start < time; item = notes[++next]) {
-      engine.play(item.patch, item.note, item.start).release(item.release);
-    }
-  }
-
-  // Some browsers cannot stop an offline context. It is slow there, but correct.
-  if (typeof context.suspend !== "function") return playUntil(Infinity);
-  playUntil(2 * STEP);
-  const lastStart = notes.at(-1)?.start ?? 0;
-  for (let time = STEP; time + STEP <= lastStart; time += STEP) {
-    void context.suspend(time).then(() => {
-      // Without the resume, a failure here would keep the user waiting for ever.
-      try {
-        playUntil(time + 2 * STEP);
-        onTime(time);
-      } finally {
-        void context.resume();
-      }
-    });
-  }
 }
 
 /** Give the index after the last sample that can be heard. */

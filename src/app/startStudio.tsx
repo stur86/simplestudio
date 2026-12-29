@@ -4,7 +4,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { EngineProvider } from "../applets/EngineContext.tsx";
-import { createWebAudioEngine } from "../engine/webAudio.ts";
+import { createWebAudioEngine, webAudioOfflineSound } from "../engine/webAudio.ts";
 import { renderSong } from "../player/renderSong.ts";
 import { encodeWav } from "../player/wav.ts";
 import { createSession } from "../session/session.ts";
@@ -23,8 +23,7 @@ import "./main.css";
 
 /** Make the sound files of some bars; null if nothing can be heard in them. */
 const renderAudio: RenderAudio = async (song, bars, ending, onProgress) => {
-  const createEngine = (context: BaseAudioContext) => createWebAudioEngine({ context });
-  const audio = await renderSong(song, bars, ending, createEngine, onProgress);
+  const audio = await renderSong(song, bars, ending, webAudioOfflineSound, onProgress);
   const { samples, start, sampleRate } = audio;
   const toFile = (part: Float32Array) => new Blob([encodeWav({ samples: part, sampleRate })], { type: "audio/wav" });
   if (samples.length === 0) return null;

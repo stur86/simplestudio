@@ -134,7 +134,8 @@ export function ExportDialog(props: ExportDialogProps): JSX.Element {
         Each file is a WAV file. It has what you hear: muted tracks are silent.
       </p>
       <p className="ss-export-dialog-status" role="status">
-        {isWorking ? `Making the file... ${percent}%` : error}
+        {isWorking && <progress aria-label="Export" max={100} value={percent} />}
+        <span>{isWorking ? `Making the file... ${percent}%` : error}</span>
       </p>
       <div className="ss-dialog-buttons">
         <button type="button" className="ss-button" disabled={isWorking} onClick={start}>

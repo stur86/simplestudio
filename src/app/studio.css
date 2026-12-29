@@ -419,8 +419,15 @@ body {
 }
 /* It keeps its height, so that the buttons do not move. */
 .ss-export-dialog-status {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   min-height: 1.35em;
   margin: 8px 0 0;
+}
+.ss-export-dialog-status progress {
+  flex: 1;
+  min-width: 0;
 }
 /* The user can select a whole command with one click. */
 .ss-agent-dialog-code {

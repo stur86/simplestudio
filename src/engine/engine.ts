@@ -67,6 +67,17 @@ export interface Engine {
   close(): Promise<void>;
 }
 
+/**
+ * The two parts of an engine, for an export. The voices do not change each other, so their sounds can
+ * be made apart and added. The master part limits the sum, so it must hear the whole song.
+ */
+export interface OfflineSound {
+  /** Make an engine without the master part. */
+  createVoices(context: BaseAudioContext): Engine;
+  /** Make the master part. It plays into the destination of the context. Gives its input. */
+  createMaster(context: BaseAudioContext): AudioNode;
+}
+
 /** Raised by `play` and `resume` after the engine is closed. */
 export class EngineClosedError extends Error {
   constructor() {
