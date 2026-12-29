@@ -37,6 +37,7 @@ on all tracks together.
 
 Use export_audio to get the sound of the song as a WAV file. For music that repeats, for example \
 in a game, use its ending "loop". measure_audio tells how loud the song and each track are.
+Use export_song to get the song itself as a JSON file, and import_song to open such a file.
 
 The user can keep many songs. Use save_song to keep the open song under a name, and open_song to \
 get one back.`;
@@ -171,6 +172,10 @@ const someBars = {
 /** Bars that a tool changes, so there is no default. */
 const theseBars = { from_bar: bar.describe("First bar"), to_bar: bar.describe("Last bar, included") };
 
+const discardChanges = z
+  .boolean()
+  .optional()
+  .describe("Open it also if changes are lost. Only if the user wants that. Default false");
 const someTracks = z.array(z.string()).min(1).optional();
 
 /** All tools, by name. */
@@ -226,10 +231,7 @@ export const TOOLS = {
       "this. It refuses if the open song has changes that are not saved.",
     input: z.strictObject({
       name: z.string().describe("Name from list_songs"),
-      discard_changes: z
-        .boolean()
-        .optional()
-        .describe("Open it also if changes are lost. Only if the user wants that. Default false"),
+      discard_changes: discardChanges,
     }),
   },
 
@@ -512,6 +514,36 @@ export const TOOLS = {
         ),
     }),
     isReadOnly: true,
+  },
+  export_song: {
+    description:
+      "Write the open song to a JSON file, the same as Download file in the File menu. The user can " +
+      "open it there again. Gives the path of the file. Only the newest 20 song files stay, so copy " +
+      "a file that must stay.",
+    input: z.strictObject({
+      include_json: z
+        .boolean()
+        .optional()
+        .describe(
+          "Also give the JSON as a second text in the answer. Use it if you cannot open the path. " +
+            "It is large: about 100 characters for each note. Default false",
+        ),
+    }),
+    isReadOnly: true,
+  },
+  import_song: {
+    description:
+      "Open a song from JSON, for example from export_song, in place of the open one. Give `file` or " +
+      "`json`. The undo history starts again, so nobody can undo this. It refuses if the open song has " +
+      "changes that are not saved. The new song has no saved name: use save_song to keep it.",
+    input: z.strictObject({
+      file: z
+        .string()
+        .optional()
+        .describe("Full path of a .json file on the computer of the server, for example from export_song"),
+      json: z.string().optional().describe("The text of the file, if the server cannot open its path"),
+      discard_changes: discardChanges,
+    }),
   },
   measure_audio: {
     description:

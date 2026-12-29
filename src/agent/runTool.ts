@@ -3,6 +3,7 @@
 
 import { InstrumentError } from "../instruments/model.ts";
 import type { Session } from "../session/session.ts";
+import { serialiseSong } from "../song/file.ts";
 import type { SongLibrary } from "../song/library.ts";
 import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
@@ -13,7 +14,7 @@ import { addChordTrack, changeChords, turnIntoNoteTrack } from "./chordEdits.ts"
 import { describeNotes, describeSong, describeSounds } from "./describe.ts";
 import type { Edit } from "./edit.ts";
 import { findTrack } from "./ids.ts";
-import { listSongs, openSong, saveSong } from "./libraryTools.ts";
+import { importSong, listSongs, openSong, saveSong } from "./libraryTools.ts";
 import { addNotes, changeNotes, removeNotes } from "./noteEdits.ts";
 import { barRange, tickAt } from "./positions.ts";
 import {
@@ -165,6 +166,11 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio, lib
       const { main, start } = files;
       return { value: { title }, audio: start ? [main, start] : [main] };
     },
+    export_song: () => {
+      const song = getSong();
+      return { value: { title: song.title, json: serialiseSong(song) } };
+    },
+    import_song: async (args) => ({ value: await importSong(session, library, args) }),
     measure_audio: async (args) => ({ value: await measureAudio(getSong(), args, renderAudio) }),
     list_songs: async () => ({ value: await listSongs(session, library) }),
     save_song: async (args) => ({ value: await saveSong(session, library, args) }),

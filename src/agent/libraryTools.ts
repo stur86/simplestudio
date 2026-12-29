@@ -1,4 +1,4 @@
-// The tools of an agent for the songs that are saved under names.
+// The tools of an agent that save and open songs: under names, and from the text of a file.
 
 import type { Session } from "../session/session.ts";
 import { parseSong, serialiseSong } from "../song/file.ts";
@@ -46,15 +46,35 @@ export async function openSong(
 ): Promise<object> {
   // First, so that a wrong name is the first error.
   const song = await library.load(name);
-  if (!canDiscard && !(await isSaved(session, library))) {
-    throw new ToolError(
-      "The open song has changes that are not saved. Use save_song first. If the user does not " +
-        "want to keep them, use `discard_changes`.",
-    );
-  }
+  if (!canDiscard) await checkSaved(session, library);
   session.replaceSong(song, name);
   session.tell(`Agent: opened "${name}".`);
   return { opened: name };
+}
+
+/** Open a song from the text of a file, if nothing is lost. */
+export async function importSong(
+  session: Session,
+  library: SongLibrary,
+  { json, discard_changes: canDiscard = false }: ToolArgs<"import_song">,
+): Promise<object> {
+  // The server puts the content of `file` here.
+  if (json === undefined) throw new ToolError("Give `file` or `json`.");
+  const song = parseSong(json);
+  if (!canDiscard) await checkSaved(session, library);
+  // It has no saved name, so that a save cannot go over another song.
+  session.replaceSong(song);
+  session.tell(`Agent: opened the song "${song.title}" from a file.`);
+  return { opened: song.title, tracks: song.tracks.length, bars: song.bars };
+}
+
+/** Refuse to go on if changes of the open song would be lost. */
+async function checkSaved(session: Session, library: SongLibrary): Promise<void> {
+  if (await isSaved(session, library)) return;
+  throw new ToolError(
+    "The open song has changes that are not saved. Use save_song first. If the user does not " +
+      "want to keep them, use `discard_changes`.",
+  );
 }
 
 /** Tell if the open song is empty, or equal to its saved copy. */

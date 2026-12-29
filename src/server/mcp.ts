@@ -8,7 +8,7 @@ import { INSTRUCTIONS, TOOLS } from "../agent/tools.ts";
 import type { ToolArgs, ToolName } from "../agent/tools.ts";
 import { measureWav } from "../player/wav.ts";
 import type { Bridge, PageAnswer } from "./bridge.ts";
-import { saveExport } from "./exports.ts";
+import { readSongFile, saveExport } from "./exports.ts";
 
 /** The longest sound that an answer can have, in seconds. More is too large for an agent. */
 const MAX_ANSWER_SECONDS = 60;
@@ -57,15 +57,27 @@ function createMcpServer(options: McpOptions): McpServer {
 /** Run a tool in the page, and make the answer for the agent. */
 async function runTool(name: ToolName, args: unknown, options: McpOptions): Promise<CallToolResult> {
   try {
-    const answer = await options.bridge.call(name, args);
+    const isImport = name === "import_song";
+    const pageArgs = isImport ? await withSongText(args as ToolArgs<"import_song">) : args;
+    const answer = await options.bridge.call(name, pageArgs);
     if (answer.audio.length > 0) {
       return await audioResult(answer, args as ToolArgs<"export_audio">, options.exportsFolder);
+    }
+    if (name === "export_song") {
+      return await songResult(answer, args as ToolArgs<"export_song">, options.exportsFolder);
     }
     return textResult(answer.value);
   } catch (reason) {
     const text = reason instanceof Error ? reason.message : String(reason);
     return { content: [{ type: "text", text }], isError: true };
   }
+}
+
+/** Put the text of a song file into the arguments, because the page cannot read the disk. */
+async function withSongText({ file, ...args }: ToolArgs<"import_song">): Promise<ToolArgs<"import_song">> {
+  if (file === undefined) return args;
+  if (args.json !== undefined) throw new Error("Give only one of `file` and `json`.");
+  return { ...args, json: await readSongFile(file) };
 }
 
 /** Put the sound files on the disk, and in the answer if the agent wants that. */
@@ -92,9 +104,22 @@ async function audioResult(
   return { content: [...textResult(facts).content, ...sounds] };
 }
 
+/** Put the song file on the disk, and in the answer if the agent wants that. */
+async function songResult(
+  { value }: PageAnswer,
+  args: ToolArgs<"export_song">,
+  folder: string,
+): Promise<CallToolResult> {
+  const { title, json } = value as { title: string; json: string };
+  const file = await saveExport(folder, title, "json", json);
+  const facts = textResult({ file, bytes: Buffer.byteLength(json) });
+  // The text of the file as it is, so that the agent can write it to a file of its own.
+  return args.include_json ? { content: [...facts.content, { type: "text", text: json }] } : facts;
+}
+
 /** Put one sound file on the disk, and tell the agent about it. */
 async function saveAndMeasure(folder: string, title: string, wav: Uint8Array) {
-  const file = await saveExport(folder, title, wav);
+  const file = await saveExport(folder, title, "wav", wav);
   const { seconds, peak, meanDb } = measureWav(wav);
   return { file, seconds, peak, mean_level_db: meanDb };
 }

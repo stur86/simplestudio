@@ -10,6 +10,7 @@ import { applyCommand, createSong } from "../../src/song/commands.ts";
 import type { Song } from "../../src/song/model.ts";
 import { flattenSong } from "../../src/song/query.ts";
 import { dueNotes } from "../../src/player/timing.ts";
+import { parseSong } from "../../src/song/file.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { encodeWav } from "../../src/player/wav.ts";
 import { createMemoryLibrary } from "../song/memoryLibrary.ts";
@@ -489,6 +490,30 @@ describe("the sound of single tracks", () => {
       { id: "lead", name: "Kick", peak: 0, mean_level_db: null },
     ]);
   });
+});
+
+test("export_song gives a file that the program can open", async () => {
+  await run("add_notes", { track: "lead", notes: [{ bar: 1, pitch: 60 }] });
+  const { title, json } = await run("export_song");
+  expect(title).toBe("Untitled");
+  expect(parseSong(json)).toEqual(song());
+});
+
+test("import_song opens the text of a file, but does not lose changes", async () => {
+  const { json } = await run("export_song");
+  await run("save_song", { name: "One" });
+  await run("change_song", { title: "Changed" });
+  expect(await errorOf("import_song")).toContain("Give `file` or `json`");
+  expect(await errorOf("import_song", { json })).toContain("not saved");
+  // A bad file is refused, and the open song stays.
+  expect(await errorOf("import_song", { json: "{}", discard_changes: true })).not.toBe("no error");
+  expect(await errorOf("import_song", { json: "no", discard_changes: true })).not.toBe("no error");
+  expect(song().title).toBe("Changed");
+  await run("save_song");
+  expect(await run("import_song", { json })).toEqual({ opened: "Untitled", tracks: 2, bars: 8 });
+  expect(song()).toEqual(parseSong(json));
+  // The next save must not go over "One".
+  expect(session.getState()).toMatchObject({ savedName: null, canUndo: false });
 });
 
 describe("saved songs", () => {

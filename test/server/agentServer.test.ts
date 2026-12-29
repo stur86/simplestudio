@@ -201,9 +201,14 @@ test("only the newest 20 exports stay, and other files are not touched", async (
   const own = await mkdtemp(join(folder, "many-"));
   await Bun.write(join(own, "mine.wav"), "x");
   const wav = new Uint8Array(encodeWav({ samples: new Float32Array(2).fill(1), sampleRate: 44100 }));
-  for (let day = 1; day <= 22; day++) await saveExport(own, "s", wav, new Date(2026, 0, day));
+  for (let day = 1; day <= 22; day++) {
+    await saveExport(own, "s", "wav", wav, new Date(2026, 0, day));
+    if (day === 1) await saveExport(own, "s", "json", "{}", new Date(2026, 0, day));
+  }
   const names = (await readdir(own)).sort();
-  expect(names).toHaveLength(21);
+  expect(names).toHaveLength(22);
+  // The sound files do not remove the older song file.
+  expect(names.filter((name) => name.endsWith(".json"))).toHaveLength(1);
   expect(names).toContain("mine.wav");
   expect(names[0]).toStartWith("202601");
   expect(measureWav(wav)).toMatchObject({ peak: 1, meanDb: 0 });
@@ -259,6 +264,45 @@ describe("the link of a real page", () => {
     // The files of one call do not stay for the next one.
     const again = JSON.parse((await call("export_audio")).content[0].text);
     expect(again).toMatchObject({ peak: 0.25, start: { peak: 0.5 } });
+    stop();
+  });
+
+  test("a song goes to a JSON file, and into the answer only on request", async () => {
+    const json = '{"title":"Été ♯1"}';
+    const stop = await linkPage(async () => ({ value: { title: "My / song", json } }));
+    const { content } = await call("export_song");
+    expect(content).toHaveLength(1);
+    const { file, bytes } = JSON.parse(content[0].text);
+    expect(file).toStartWith(folder);
+    expect(file).toEndWith(" My  song.json");
+    expect(await Bun.file(file).text()).toBe(json);
+    expect(Bun.file(file).size).toBe(bytes);
+    expect((await call("export_song", { include_json: true })).content[1].text).toBe(json);
+    stop();
+  });
+
+  test("a song file goes to the page as text", async () => {
+    const received: unknown[] = [];
+    const stop = await linkPage(async (_name, args) => {
+      received.push(args);
+      return { value: {} };
+    });
+    const path = join(folder, "Mine.json");
+    await Bun.write(path, '{"title":"Été"}');
+    await Bun.write(join(folder, "secret.txt"), "x");
+    await call("import_song", { file: path, discard_changes: true });
+    await call("import_song", { json: "{}" });
+    expect(received).toEqual([{ json: '{"title":"Été"}', discard_changes: true }, { json: "{}" }]);
+    const errorOf = async (args: Record<string, unknown>) => {
+      const { isError, content } = await call("import_song", args);
+      expect(isError).toBe(true);
+      return content[0].text;
+    };
+    expect(await errorOf({ file: "Mine.json" })).toContain("full path");
+    expect(await errorOf({ file: join(folder, "secret.txt") })).toContain(".json");
+    expect(await errorOf({ file: join(folder, "none.json") })).toContain("cannot find");
+    expect(await errorOf({ file: path, json: "{}" })).toContain("only one");
+    expect(received).toHaveLength(2);
     stop();
   });
 

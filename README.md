@@ -53,7 +53,7 @@ GitHub Pages needs this setup one time, before the first release:
 
 ## Agents
 
-An AI agent on the same computer can read and change the open song, and export its sound,
+An AI agent on the same computer can read and change the open song, and export it as sound or JSON,
 through MCP. Start the standalone program, open its page, and add the address to the agent:
 
 - Claude Code: `claude mcp add --transport http simple-studio http://127.0.0.1:3000/mcp`
