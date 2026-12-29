@@ -3,14 +3,17 @@
 
 import { InstrumentError } from "../instruments/model.ts";
 import type { Session } from "../session/session.ts";
+import type { SongLibrary } from "../song/library.ts";
 import { SongError } from "../song/model.ts";
 import type { Song } from "../song/model.ts";
 import type { RenderAudio } from "../studio/ExportDialog.tsx";
 import { copyBars, insertBars, moveBars, removeBars } from "./barEdits.ts";
+import { exportAudio, measureAudio } from "./audioTools.ts";
 import { addChordTrack, changeChords, turnIntoNoteTrack } from "./chordEdits.ts";
 import { describeNotes, describeSong, describeSounds } from "./describe.ts";
 import type { Edit } from "./edit.ts";
 import { findTrack } from "./ids.ts";
+import { listSongs, openSong, saveSong } from "./libraryTools.ts";
 import { addNotes, changeNotes, removeNotes } from "./noteEdits.ts";
 import { barRange, tickAt } from "./positions.ts";
 import {
@@ -100,7 +103,7 @@ type OtherTools = {
 };
 
 /** Make the function that runs tools on one session. */
-export function createToolRunner(session: Session, renderAudio: RenderAudio): RunTool {
+export function createToolRunner(session: Session, renderAudio: RenderAudio, library: SongLibrary): RunTool {
   const { getSong, getState } = session;
 
   /** Do a change as one undo step, and tell the user. */
@@ -158,12 +161,14 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio): Ru
       return { value: { is_playing: false } };
     },
     export_audio: async (args) => {
-      const song = getSong();
-      const files = await renderAudio(song, barRange(song, args), args.ending ?? "fade", () => {});
-      if (!files) throw new ToolError("Nothing can be heard in these bars.");
+      const { title, files } = await exportAudio(getSong(), args, renderAudio);
       const { main, start } = files;
-      return { value: { title: song.title }, audio: start ? [main, start] : [main] };
+      return { value: { title }, audio: start ? [main, start] : [main] };
     },
+    measure_audio: async (args) => ({ value: await measureAudio(getSong(), args, renderAudio) }),
+    list_songs: async () => ({ value: await listSongs(session, library) }),
+    save_song: async (args) => ({ value: await saveSong(session, library, args) }),
+    open_song: async (args) => ({ value: await openSong(session, library, args) }),
   };
 
   return async (name, args) => {
@@ -171,7 +176,10 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio): Ru
       if (Object.hasOwn(EDITS, name)) {
         // The table and the arguments have the same name, but the compiler cannot see that.
         const makeEdit = EDITS[name as EditName] as MakeEdit<EditName>;
-        return edit(makeEdit(getSong(), args as ToolArgs<EditName>, session.newId));
+        const result = edit(makeEdit(getSong(), args as ToolArgs<EditName>, session.newId));
+        // Without this, the next save would write the new song over the one before.
+        if (name === "new_song") session.setSavedName(null);
+        return result;
       }
       const run = others[name as keyof OtherTools] as (args: unknown) => Promise<ToolResult>;
       return await run(args);

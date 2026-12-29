@@ -6,8 +6,9 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { version } from "../../package.json";
 import { INSTRUCTIONS, TOOLS } from "../agent/tools.ts";
 import type { ToolArgs, ToolName } from "../agent/tools.ts";
+import { measureWav } from "../player/wav.ts";
 import type { Bridge, PageAnswer } from "./bridge.ts";
-import { measureWav, saveExport } from "./exports.ts";
+import { saveExport } from "./exports.ts";
 
 /** The longest sound that an answer can have, in seconds. More is too large for an agent. */
 const MAX_ANSWER_SECONDS = 60;

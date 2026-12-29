@@ -8,9 +8,9 @@ import type { PageMessage, ToolCall } from "../../src/agent/protocol.ts";
 import type { RunTool } from "../../src/agent/runTool.ts";
 import { version } from "../../package.json";
 import { TOOLS } from "../../src/agent/tools.ts";
-import { encodeWav } from "../../src/player/wav.ts";
+import { encodeWav, measureWav } from "../../src/player/wav.ts";
 import { createBridge } from "../../src/server/bridge.ts";
-import { measureWav, saveExport } from "../../src/server/exports.ts";
+import { saveExport } from "../../src/server/exports.ts";
 import { isLocalRequest } from "../../src/server/localOnly.ts";
 import { hidePage } from "../page.ts";
 

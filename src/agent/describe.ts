@@ -22,6 +22,8 @@ export function describeSong(song: Song, state: SessionState): object {
   const seconds = (songTicks(song) / TICKS_PER_BEAT) * (60 / song.tempo);
   return {
     title: song.title,
+    // Its name for save_song and open_song.
+    saved_as: state.savedName,
     tempo: song.tempo,
     beats_per_bar: song.beatsPerBar,
     bars: song.bars,

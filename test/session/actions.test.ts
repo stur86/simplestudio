@@ -656,11 +656,11 @@ describe("disabled items", () => {
     expect(disabledIn(setup, "View")).toEqual(["Zoom in", "Zoom out", "Full view"]);
   });
 
-  test("Add track at 8 tracks, but not at 7", () => {
+  test("Add track at 16 tracks, but not at 15", () => {
     const tracks = (count: number) =>
       build(...Array.from({ length: count }, (_, index) => trackWith(`t${index}`, PRESET)).flat());
-    expect(isDisabled(setUp(tracks(7)), "Track", "Add track...")).toBe(false);
-    expect(isDisabled(setUp(tracks(8)), "Track", "Add track...")).toBe(true);
+    expect(isDisabled(setUp(tracks(15)), "Track", "Add track...")).toBe(false);
+    expect(isDisabled(setUp(tracks(16)), "Track", "Add track...")).toBe(true);
   });
 
   test("Move up at the first track and Move down at the last track", () => {

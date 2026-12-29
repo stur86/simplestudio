@@ -1,4 +1,4 @@
-// Sound as a WAV file: a short header, then the samples as 16-bit integers.
+// Sound as a WAV file: a short header, then the samples as 16-bit integers. Also measures such files.
 
 import type { Audio } from "./renderSong.ts";
 
@@ -36,4 +36,39 @@ export function encodeWav({ samples, sampleRate }: Audio): ArrayBuffer {
 /** Write text with one byte for each character. */
 function writeText(view: DataView, offset: number, text: string): void {
   for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+}
+
+/** How loud a sound is. */
+export interface Loudness {
+  seconds: number;
+  /** Highest level, 0..1. */
+  peak: number;
+  /** Mean level (RMS), in dB below the full level. Null for silence. */
+  meanDb: number | null;
+}
+
+/**
+ * Measure a WAV file from `encodeWav`, or a part of it.
+ *
+ * @param from - Start of the part, in seconds.
+ * @param to - End of the part. The end of the file is possibly earlier.
+ */
+export function measureWav(wav: Uint8Array, from = 0, to = Infinity): Loudness {
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  const sampleRate = view.getUint32(24, true);
+  const total = (wav.byteLength - HEADER_BYTES) / BYTES_PER_SAMPLE;
+  const first = Math.min(total, Math.round(from * sampleRate));
+  const last = Math.min(total, Math.round(to * sampleRate));
+  let peak = 0;
+  let sum = 0;
+  for (let index = first; index < last; index++) {
+    const sample = Math.abs(view.getInt16(HEADER_BYTES + index * BYTES_PER_SAMPLE, true) / LARGEST_SAMPLE);
+    peak = Math.max(peak, sample);
+    sum += sample * sample;
+  }
+  return {
+    seconds: Number(((last - first) / sampleRate).toFixed(2)),
+    peak: Number(peak.toFixed(3)),
+    meanDb: sum === 0 ? null : Number((10 * Math.log10(sum / (last - first))).toFixed(1)),
+  };
 }

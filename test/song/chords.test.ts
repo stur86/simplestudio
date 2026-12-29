@@ -256,9 +256,9 @@ describe("a copy of a track", () => {
 
   test("is refused if the song is full", () => {
     let song = start();
-    for (let count = 3; count <= 8; count++) {
+    for (let count = 3; count <= 16; count++) {
       song = run(song, { type: "duplicateTrack", trackId: "ch", newTrackId: `t${count}` });
     }
-    expect(() => applyCommand(song, { type: "duplicateTrack", trackId: "ch", newTrackId: "x" })).toThrow("at most 8");
+    expect(() => applyCommand(song, { type: "duplicateTrack", trackId: "ch", newTrackId: "x" })).toThrow("at most 16");
   });
 });
