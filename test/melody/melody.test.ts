@@ -57,6 +57,24 @@ describe("the notes", () => {
     expect(notes).toHaveLength(1);
     expect(Math.round(notes[0]!.pitch)).toBe(64);
   });
+
+  /** Make frames of 0.01 seconds with one level. */
+  const framesOf = (...pitches: (number | null)[]) => pitches.map((pitch) => ({ pitch, level: pitch === null ? 0 : 0.1 }));
+  const hold = (pitch: number | null, count: number) => new Array<number | null>(count).fill(pitch);
+
+  // These two are from a real recording of a hum.
+  test("a voice that slides into a note, and goes past it, sings one note", () => {
+    const slide = Array.from({ length: 10 }, (_, index) => 56.4 - index * 0.1);
+    const notes = findNotes(framesOf(...hold(null, 5), ...hold(56.5, 15), ...slide, ...hold(55.5, 10), ...hold(56.1, 25)));
+    expect(notes).toHaveLength(1);
+    expect(Math.round(notes[0]!.pitch)).toBe(56);
+    expect(notes[0]!.end - notes[0]!.start).toBeCloseTo(0.6);
+  });
+
+  test("a wrong octave at the start of a hum is not a note", () => {
+    const notes = findNotes(framesOf(...hold(null, 5), ...hold(63, 5), ...hold(50.8, 30)));
+    expect(notes.map(({ pitch }) => pitch)).toEqual([50.8]);
+  });
 });
 
 describe("the corrections", () => {

@@ -18,8 +18,11 @@ export interface HeardNote {
 const NEW_PITCH = 0.7;
 /** So many frames must agree before a new note or a silence counts. */
 const SURE_FRAMES = 4;
-/** A note is at least this long, in frames. Shorter ones are a slide or a noise. */
-const SHORTEST = 5;
+/**
+ * A note is at least this long, in frames. Shorter ones are a slide or a noise. The start of a hum
+ * can have a wrong octave for five frames.
+ */
+const SHORTEST = 7;
 /** The level must rise by this factor in a few frames for the same note to start again. */
 const NEW_START = 1.7;
 /** So many frames back is the level to compare with. */
@@ -83,5 +86,26 @@ export function findNotes(frames: readonly PitchFrame[]): HeardNote[] {
     if (pitch !== null) pitches.push(pitch);
   }
   endAt(frames.length);
-  return notes;
+  return joinSlides(notes);
+}
+
+/**
+ * Join the parts of notes that a slide divided. A voice often starts a note too high or too low, goes
+ * past it and comes back. That is a large change for a moment, but the parts have almost one pitch.
+ */
+function joinSlides(notes: readonly HeardNote[]): HeardNote[] {
+  const joined: HeardNote[] = [];
+  for (const note of notes) {
+    const last = joined.at(-1);
+    const isSame =
+      last && !note.isAttack && note.start - last.end < FRAME_TIME / 2 && Math.abs(note.pitch - last.pitch) < NEW_PITCH;
+    if (!isSame) {
+      joined.push(note);
+      continue;
+    }
+    // The longer part has the pitch that the singer wanted.
+    const { pitch } = note.end - note.start > last.end - last.start ? note : last;
+    joined[joined.length - 1] = { ...last, pitch, end: note.end };
+  }
+  return joined;
 }
