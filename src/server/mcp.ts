@@ -43,8 +43,8 @@ function createMcpServer(options: McpOptions): McpServer {
     const { description, input, ...hints } = TOOLS[name];
     const annotations = {
       readOnlyHint: "isReadOnly" in hints,
-      // The user can undo all changes.
-      destructiveHint: false,
+      // The user can undo the changes of the song.
+      destructiveHint: "isDestructive" in hints,
       openWorldHint: false,
     };
     server.registerTool(name, { description, inputSchema: input, annotations }, (args: unknown) =>

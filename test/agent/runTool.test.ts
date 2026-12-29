@@ -558,6 +558,35 @@ describe("saved songs", () => {
     expect(songs.map(({ name, is_open }: any) => [name, is_open])).toEqual([["One", true], ["Two", undefined]]);
   });
 
+  test("delete_song deletes only the song with the exact name", async () => {
+    await run("save_song", { name: "One" });
+    await run("save_song", { name: "Two" });
+    expect(await errorOf("delete_song", { name: "one" })).toContain("exact name");
+    expect(await run("delete_song", { name: "One" })).toEqual({ deleted: "One" });
+    expect([...library.songs.keys()]).toEqual(["Two"]);
+    expect(session.getState().savedName).toBe("Two");
+  });
+
+  test("the open song stays after delete_song, and is not saved then", async () => {
+    await run("save_song", { name: "One" });
+    await run("save_song", { name: "Two" });
+    const before = song();
+    expect((await run("delete_song", { name: "Two" })).note).toContain("not saved");
+    expect(song()).toBe(before);
+    expect(session.getState().savedName).toBeNull();
+    expect(await errorOf("open_song", { name: "One" })).toContain("not saved");
+  });
+
+  test("check_storage tells the space in kB", async () => {
+    library.measure = async () => ({ used: 1536, limit: 5120, songs: [{ name: "One", size: 1024 }] });
+    expect(await run("check_storage")).toEqual({
+      used_kb: 1.5,
+      limit_kb: 5,
+      free_kb: 3.5,
+      songs: [{ name: "One", kb: 1 }],
+    });
+  });
+
   test("a new song does not go over the saved one", async () => {
     await run("save_song", { name: "One" });
     await run("new_song");

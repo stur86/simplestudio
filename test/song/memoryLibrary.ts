@@ -15,5 +15,10 @@ export function createMemoryLibrary(songs = new Map<string, Song>()): SongLibrar
     },
     save: async (name, song) => void songs.set(name, song),
     remove: async (name) => void songs.delete(name),
+    measure: async () => ({
+      used: 100 * songs.size + 50,
+      limit: 1000,
+      songs: [...songs.keys()].map((name) => ({ name, size: 100 })),
+    }),
   };
 }

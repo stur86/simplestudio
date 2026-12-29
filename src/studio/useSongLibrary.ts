@@ -88,7 +88,9 @@ export function useSongLibrary({ session, library, onDialog }: SongLibraryOption
   /** Ask the user if the open song can go, but not if nothing is lost. */
   function mayReplace(): boolean {
     const song = session.getSong();
-    return song === savedSong.current || canReplace(song);
+    // An agent can delete the saved copy. Then the open song has no saved name.
+    const isSaved = song === savedSong.current && session.getState().savedName !== null;
+    return isSaved || canReplace(song);
   }
 
   return {

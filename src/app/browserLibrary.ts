@@ -1,11 +1,14 @@
 // The library of saved songs in the storage of the browser.
 
 import { parseSong, serialiseSong } from "../song/file.ts";
-import type { SavedSong, SongLibrary } from "../song/library.ts";
+import type { SavedSong, SongLibrary, StorageUse } from "../song/library.ts";
 import { SongError } from "../song/model.ts";
 
 /** The start of the key of each saved song. The name of the song follows it. */
 const KEY_START = "simplestudio.songs/";
+
+/** About how many characters a browser permits for one website: 5 MB in the usual browsers. */
+const STORAGE_LIMIT = 5 * 1024 * 1024;
 
 /** The part of `localStorage` that the library uses. */
 export type LibraryStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
@@ -29,6 +32,20 @@ export function createBrowserLibrary(storage: LibraryStorage, now: () => number 
     return songs.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0) || a.name.localeCompare(b.name));
   }
 
+  /** Add the sizes of all entries. The automatic save and the book use the same space. */
+  function measure(): StorageUse {
+    let used = 0;
+    const songs: { name: string; size: number }[] = [];
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index);
+      if (key === null) continue;
+      const size = key.length + (storage.getItem(key)?.length ?? 0);
+      used += size;
+      if (key.startsWith(KEY_START)) songs.push({ name: key.slice(KEY_START.length), size });
+    }
+    return { used, limit: STORAGE_LIMIT, songs: songs.sort((a, b) => b.size - a.size) };
+  }
+
   return {
     list: async () => attempt(list),
     load: async (name) => {
@@ -42,6 +59,7 @@ export function createBrowserLibrary(storage: LibraryStorage, now: () => number 
       attempt(() => storage.setItem(KEY_START + name, text));
     },
     remove: async (name) => attempt(() => storage.removeItem(KEY_START + name)),
+    measure: async () => attempt(measure),
   };
 }
 

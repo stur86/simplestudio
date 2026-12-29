@@ -40,7 +40,7 @@ in a game, use its ending "loop". measure_audio tells how loud the song and each
 Use export_song to get the song itself as a JSON file, and import_song to open such a file.
 
 The user can keep many songs. Use save_song to keep the open song under a name, and open_song to \
-get one back.`;
+get one back. The space for them is small: check_storage tells how much is free.`;
 
 /** What an export can have after the last bar. */
 const ENDINGS = ["fade", "loop", "start-and-loop"] as const satisfies readonly AudioEnding[];
@@ -233,6 +233,20 @@ export const TOOLS = {
       name: z.string().describe("Name from list_songs"),
       discard_changes: discardChanges,
     }),
+  },
+  delete_song: {
+    description:
+      "Delete a saved song. Nobody can undo this. Do it only if the user asked you to delete this " +
+      "song. If it is the open song, it stays open, but it is not saved then.",
+    input: z.strictObject({ name: z.string().describe("The exact name from list_songs") }),
+    isDestructive: true,
+  },
+  check_storage: {
+    description:
+      "Tell how much space the browser has for saved songs, in kB, and the size of each saved song. " +
+      "The limit is about right, but not exact. The automatic save of the open song uses the same space.",
+    input: z.strictObject({}),
+    isReadOnly: true,
   },
 
   insert_bars: {
@@ -565,6 +579,8 @@ interface Tool {
   input: z.ZodType;
   /** It does not change the song. */
   isReadOnly?: true;
+  /** Its purpose is to remove something that nobody can get back. */
+  isDestructive?: true;
 }
 
 /** The name of a tool. */

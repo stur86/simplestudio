@@ -11,6 +11,16 @@ export interface SavedSong {
   readonly savedAt: number | null;
 }
 
+/** How full the place of the songs is. All sizes are in characters, because browsers count these. */
+export interface StorageUse {
+  /** All that is in the place, also what is not a saved song. */
+  readonly used: number;
+  /** About how much the place can hold. No browser tells this exactly. */
+  readonly limit: number;
+  /** The size of each saved song, the largest first. */
+  readonly songs: readonly { readonly name: string; readonly size: number }[];
+}
+
 /**
  * Keeps songs under names. All functions are asynchronous, because not each place is as quick
  * as the storage of a browser. A failure is a `SongError` with a message for the user.
@@ -24,4 +34,6 @@ export interface SongLibrary {
   save(name: string, song: Song): Promise<void>;
   /** Delete a song. Without a song of this name, nothing happens. */
   remove(name: string): Promise<void>;
+  /** Measure how full the place is. */
+  measure(): Promise<StorageUse>;
 }

@@ -508,6 +508,16 @@ describe("saved songs", () => {
     expect(confirmMock).toHaveBeenCalledTimes(1);
   });
 
+  test("there is a question if an agent deleted the saved copy", async () => {
+    const { session, library } = setUp(TWO_TRACKS, true, null, { A: TWO_TRACKS });
+    act(() => session.setSavedName("A"));
+    await chooseFile("Save");
+    await library.remove("A");
+    act(() => session.setSavedName(null));
+    chooseMenu("File", "New song");
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+  });
+
   test.each([
     ["New song", () => chooseMenu("File", "New song")],
     ["a song from a file", () => giveFile("Song file", serialiseSong(OTHER_SONG))],

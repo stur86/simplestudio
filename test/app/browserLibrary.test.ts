@@ -45,6 +45,19 @@ describe("the library in the browser", () => {
     expect(library.load("One")).rejects.toThrow('There is no saved song "One".');
   });
 
+  test("measures all that is in the storage, and each song", async () => {
+    const library = makeLibrary();
+    expect(await library.measure()).toEqual({ used: 0, limit: 5 * 1024 * 1024, songs: [] });
+    localStorage.setItem("other", "12345");
+    localStorage.setItem(`${KEY}Small`, "123");
+    localStorage.setItem(`${KEY}Large`, "123456");
+    const [small, large] = [KEY.length + 5 + 3, KEY.length + 5 + 6];
+    expect(await library.measure()).toMatchObject({
+      used: 10 + small + large,
+      songs: [{ name: "Large", size: large }, { name: "Small", size: small }],
+    });
+  });
+
   test.each(["{ damaged", "null", "5", "{}", '{"savedAt":"x","song":{"version":3}}'])(
     "a damaged song %p is in the list, but does not open",
     async (text) => {
@@ -67,7 +80,7 @@ describe("the library in the browser", () => {
       throw new DOMException("No", name);
     };
     const library = createBrowserLibrary({ getItem: refuse, setItem: refuse, removeItem: refuse, key: refuse, length: 1 });
-    for (const attempt of [library.save("One", createSong()), library.list(), library.load("One"), library.remove("One")]) {
+    for (const attempt of [library.save("One", createSong()), library.list(), library.load("One"), library.remove("One"), library.measure()]) {
       const error = await attempt.then(() => null, (reason: unknown) => reason);
       expect(error).toBeInstanceOf(SongError);
       expect((error as SongError).message).toMatch(message);

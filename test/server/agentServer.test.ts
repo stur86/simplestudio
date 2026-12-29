@@ -92,6 +92,8 @@ describe("the MCP endpoint", () => {
       const addNotes = tools.find(({ name }) => name === "add_notes")!;
       expect(addNotes.inputSchema.required).toEqual(["track", "notes"]);
       expect(tools.find(({ name }) => name === "get_song")!.annotations!.readOnlyHint).toBe(true);
+      const destructive = tools.filter(({ annotations }) => annotations!.destructiveHint);
+      expect(destructive.map(({ name }) => name)).toEqual(["delete_song"]);
       expect(client.getInstructions()).toContain("get_song");
       expect(client.getServerVersion()!.version).toBe(version);
     });

@@ -1,4 +1,4 @@
-// The tools of an agent that save and open songs: under names, and from the text of a file.
+// The tools of an agent for saved songs, and for songs from the text of a file.
 
 import type { Session } from "../session/session.ts";
 import { parseSong, serialiseSong } from "../song/file.ts";
@@ -50,6 +50,39 @@ export async function openSong(
   session.replaceSong(song, name);
   session.tell(`Agent: opened "${name}".`);
   return { opened: name };
+}
+
+/** Delete a saved song. The open song stays open, also if it is the deleted one. */
+export async function deleteSong(
+  session: Session,
+  library: SongLibrary,
+  { name }: ToolArgs<"delete_song">,
+): Promise<object> {
+  // The library says nothing about a wrong name.
+  if (!(await library.list()).some((song) => song.name === name)) {
+    throw new ToolError(`There is no saved song "${name}". Use the exact name from list_songs.`);
+  }
+  await library.remove(name);
+  const isOpen = session.getState().savedName === name;
+  if (isOpen) session.setSavedName(null);
+  session.tell(`Agent: deleted the saved song "${name}".`);
+  return { deleted: name, ...(isOpen && { note: "This song is still open, but it is not saved now." }) };
+}
+
+/** Tell how full the place of the saved songs is. */
+export async function checkStorage(library: SongLibrary): Promise<object> {
+  const { used, limit, songs } = await library.measure();
+  return {
+    used_kb: kilobytes(used),
+    limit_kb: kilobytes(limit),
+    free_kb: kilobytes(Math.max(0, limit - used)),
+    songs: songs.map(({ name, size }) => ({ name, kb: kilobytes(size) })),
+  };
+}
+
+/** Give a size in kB, with one decimal. */
+function kilobytes(size: number): number {
+  return Math.round((size / 1024) * 10) / 10;
 }
 
 /** Open a song from the text of a file, if nothing is lost. */

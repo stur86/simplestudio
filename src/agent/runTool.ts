@@ -14,7 +14,7 @@ import { addChordTrack, changeChords, turnIntoNoteTrack } from "./chordEdits.ts"
 import { describeNotes, describeSong, describeSounds } from "./describe.ts";
 import type { Edit } from "./edit.ts";
 import { findTrack } from "./ids.ts";
-import { importSong, listSongs, openSong, saveSong } from "./libraryTools.ts";
+import { checkStorage, deleteSong, importSong, listSongs, openSong, saveSong } from "./libraryTools.ts";
 import { addNotes, changeNotes, removeNotes } from "./noteEdits.ts";
 import { barRange, tickAt } from "./positions.ts";
 import {
@@ -175,6 +175,8 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio, lib
     list_songs: async () => ({ value: await listSongs(session, library) }),
     save_song: async (args) => ({ value: await saveSong(session, library, args) }),
     open_song: async (args) => ({ value: await openSong(session, library, args) }),
+    delete_song: async (args) => ({ value: await deleteSong(session, library, args) }),
+    check_storage: async () => ({ value: await checkStorage(library) }),
   };
 
   return async (name, args) => {
