@@ -8,9 +8,11 @@ import { createBookExample } from "../src/book/exampleSong.ts";
 import { formCommands, setPlaysIn } from "../src/book/sections.ts";
 import { setReaderScale } from "../src/book/harmony.ts";
 import { applyCommand, type SongCommand } from "../src/song/commands.ts";
+import { encodeWav } from "../src/player/wav.ts";
 import { serialiseSong } from "../src/song/file.ts";
 import { TICKS_PER_BEAT, type Song } from "../src/song/model.ts";
 import { barTicks } from "../src/song/query.ts";
+import { sing } from "../test/melody/sounds.ts";
 import { findChromium } from "./chromium.ts";
 
 const FOLDER = join(import.meta.dir, "../src/app/pictures");
@@ -111,6 +113,23 @@ const row = (part: keyof typeof ROWS) => (page: Page) => page.locator(".ss-track
 const openRow = (part: keyof typeof ROWS) => (page: Page) =>
   row(part)(page).getByRole("button", { name: /^Open track/ }).click();
 
+/** Open a tool of the Tools menu. */
+async function openTool(page: Page, name: string): Promise<void> {
+  await page.getByRole("menuitem", { name: "Tools" }).click();
+  await page.getByRole("menuitemcheckbox", { name }).click();
+}
+const toolWindow = (page: Page) => page.getByRole("dialog");
+
+/** A made voice that sings a tune, a little out of tune: the pitch and the seconds of each note. */
+const HUM = encodeWav(
+  sing(
+    ([[60, 0.5], [60, 0.5], [67, 0.5], [67, 0.5], [69, 0.5], [69, 0.5], [67, 1], [65, 0.5], [65, 0.5], [64, 0.5], [64, 0.5], [62, 0.5], [62, 0.5], [60, 1]] as const).map(
+      ([pitch, seconds]) => [pitch + 0.25 * Math.sin(pitch), seconds] as const,
+    ),
+    0.15,
+  ),
+);
+
 const PICTURES: readonly Picture[] = [
   { name: "studio", song: linkedSong(), size: { width: 1280, height: 760 }, prepare: openRow("melody") },
   {
@@ -126,6 +145,32 @@ const PICTURES: readonly Picture[] = [
     size: { width: 760, height: 660 },
     prepare: openRow("chords"),
     part: { first: row("chords") },
+  },
+  {
+    name: "humming",
+    song: halfSong(),
+    size: { width: 1010, height: 760 },
+    prepare: async (page) => {
+      await openTool(page, "Melody guesser");
+      const file = { name: "hum.wav", mimeType: "audio/wav", buffer: Buffer.from(HUM) };
+      await page.getByLabel("Audio file").setInputFiles(file);
+      await toolWindow(page).getByRole("button", { name: "Guess tempo" }).click();
+    },
+    part: { first: toolWindow },
+  },
+  {
+    name: "harmony",
+    song: halfSong(),
+    size: { width: 1010, height: 760 },
+    prepare: async (page) => {
+      await openTool(page, "Harmony navigator");
+      const tool = toolWindow(page);
+      const column = (name: string) => tool.getByRole("region", { name });
+      await tool.getByRole("button", { name: "Dreamy" }).first().click();
+      await column("Scales").getByRole("button", { name: "C lydian" }).click();
+      await column("Chords").getByRole("button", { name: /maj7/ }).first().click();
+    },
+    part: { first: toolWindow },
   },
   { name: "drums", song: halfSong(), size: { width: 760, height: 660 }, part: { first: row("drums") } },
   {
