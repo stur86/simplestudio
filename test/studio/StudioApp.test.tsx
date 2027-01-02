@@ -11,6 +11,7 @@ import { applyCommand, createSong, type SongCommand } from "../../src/song/comma
 import { parseSong, serialiseSong } from "../../src/song/file.ts";
 import { SongError, type Song } from "../../src/song/model.ts";
 import { createSongStore } from "../../src/song/store.ts";
+import { AgentDialog } from "../../src/studio/AgentDialog.tsx";
 import type { AudioFiles, RenderAudio } from "../../src/studio/ExportDialog.tsx";
 import { createExampleSong } from "../../src/studio/exampleSong.ts";
 import type { DocumentFile, DocumentFiles } from "../../src/studio/documentFiles.ts";
@@ -185,7 +186,7 @@ describe("the parts of the window", () => {
     setUp();
     const menus = within(screen.getByRole("menubar")).getAllByRole("menuitem");
     expect(menus.map((menu) => menu.textContent)).toEqual([
-      "File", "Edit", "View", "Track", "Section", "Bars", "Play", "Tools", "Help",
+      "File", "Edit", "View", "Track", "Section", "Bars", "Play", "Tools", "AI", "Help",
     ]);
     expect(screen.getByRole("toolbar", { name: "Tools" })).toBeDefined();
     expect(document.querySelectorAll("[data-track-row]")).toHaveLength(2);
@@ -911,10 +912,29 @@ describe("Change the base sound", () => {
   });
 });
 
-describe("Help and Homepage", () => {
+describe("AI, Help and Homepage", () => {
+  test("the server status, action and connection details change together", async () => {
+    const control = {
+      enabled: false,
+      async setEnabled(value: boolean) { this.enabled = value; },
+    };
+    render(<AgentDialog agentUrl={AGENT_URL} control={control} onClose={() => {}} />);
+    const view = within(dialog("Connect an agent"));
+    expect(view.getByRole("status").textContent).toBe("MCP server off");
+    expect(view.queryByText(AGENT_URL)).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Run server" }));
+    await view.findByRole("button", { name: "Stop server" });
+    expect(view.getByRole("status").textContent).toBe("MCP server running");
+    expect(view.getByText(AGENT_URL)).toBeDefined();
+    fireEvent.click(view.getByRole("button", { name: "Stop server" }));
+    await view.findByRole("button", { name: "Run server" });
+    expect(view.getByRole("status").textContent).toBe("MCP server off");
+    expect(view.queryByText(AGENT_URL)).toBeNull();
+  });
+
   test("Connect an agent shows the address and the commands", () => {
     setUp();
-    chooseMenu("Help", "Connect an agent...");
+    chooseMenu("AI", "Connect an agent...");
     const text = dialog("Connect an agent").textContent;
     expect(text).toContain("claude mcp add --transport http simple-studio http://localhost:3000/mcp");
     expect(text).toContain("codex mcp add simple-studio --url http://localhost:3000/mcp");
@@ -941,6 +961,7 @@ describe("Help and Homepage", () => {
     fireEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
     expect(menuTexts("File").at(-1)).toStartWith("Import instruments...");
     fireEvent.click(within(bar).getByRole("menuitem", { name: "Help" }));
+    expect(within(bar).queryByRole("menuitem", { name: "AI" })).toBeNull();
     expect(menuTexts("Help")).toEqual(["Mouse and keys", "Load example song"]);
   });
 });

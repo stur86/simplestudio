@@ -429,17 +429,67 @@ body {
   flex: 1;
   min-width: 0;
 }
+.ss-dialog:has(.ss-agent-dialog) {
+  width: min(580px, calc(100vw - 16px));
+}
+.ss-agent-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.5;
+}
+.ss-agent-server,
+.ss-agent-status,
+.ss-agent-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ss-agent-server {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.ss-agent-status {
+  font-weight: 600;
+}
+.ss-agent-toggle {
+  height: max(30px, var(--target));
+  padding: 0 12px;
+  font-weight: 600;
+}
+.ss-agent-toggle.is-start {
+  background: var(--action);
+  border-color: var(--action);
+  color: white;
+}
+@media (max-width: 400px) {
+  .ss-agent-toggle {
+    width: 100%;
+    justify-content: center;
+  }
+}
+.ss-agent-note {
+  color: var(--dim);
+}
+.ss-agent-dialog [role="alert"] {
+  color: var(--bad);
+}
 /* The user can select a whole command with one click. */
 .ss-agent-dialog-code {
-  margin: 0 0 10px;
-  padding: 6px 8px;
-  overflow-x: auto;
+  font-size: 12px;
+  margin: 4px 0 0;
+  padding: 7px 9px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--sunken);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius);
   user-select: all;
-}
-.ss-dialog:has(.ss-agent-dialog-code) {
-  width: min(620px, calc(100vw - 16px));
+  -webkit-user-select: all;
 }
 .ss-dialog:has(.ss-help-table) {
   width: min(620px, calc(100vw - 16px));

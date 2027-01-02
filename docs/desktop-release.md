@@ -28,7 +28,7 @@ verify that the original file is unchanged.
 ## 2. Keep agent access optional
 
 - [x] Start the desktop MCP endpoint disabled on each launch. Reject MCP calls and new agent WebSocket connections while disabled.
-- [x] Put Run server and Stop server in Help → Connect an agent. Show the active URL and setup commands when running.
+- [x] Put Run server and Stop server in AI → Connect an agent. Show the active URL and setup commands when running.
 - [x] Test a rejected request, a successful `get_song` and another rejection after stopping.
 - [ ] Verify stopping access during a long export and reconnecting from a real agent.
 - [ ] Handle a busy port 3000 without blocking startup. Try another loopback port and display the actual address.

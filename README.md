@@ -58,7 +58,7 @@ To move songs from a browser or a previous desktop build, use File → Download 
 in that version, then File → Open in the new desktop app. Existing browser data is
 left in place.
 
-The window uses a local server. MCP starts off. Use Help → Connect an agent → Run server
+The window uses a local server. MCP starts off. Use AI → Connect an agent → Run server
 to enable it for this session, and Stop server to disable it. Close any other studio server on port 3000
 first, or use `PORT=3001 bun run desktop`. Closing the window stops the server.
 Desktop agents can import and export JSON. The named library tools are available

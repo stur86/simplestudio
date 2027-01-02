@@ -99,6 +99,9 @@ export function createActions(session: Session, host: ActionHost): Actions {
     { label: "Bars", items: barItems },
     { label: "Play", items: playItems(session) },
     { label: "Tools", items: toolItems(host) },
+    ...(host.showAgentHelp ? [
+      { label: "AI", items: [{ label: "Connect an agent...", run: host.showAgentHelp }] },
+    ] : []),
     { label: "Help", items: helpItems(host) },
   ];
   const items = menus.flatMap((menu) => menu.items);
@@ -144,11 +147,9 @@ function toolItems({ harmony, melody }: ActionHost): MenuItem[] {
 
 /** The items of the Help menu. */
 function helpItems(host: ActionHost): MenuItem[] {
-  const { showAgentHelp } = host;
   return [
     { label: "Mouse and keys", run: () => host.showHelp() },
     { label: "Load example song", run: () => host.loadExample() },
-    ...(showAgentHelp ? [{ label: "Connect an agent...", run: showAgentHelp }] : []),
   ];
 }
 

@@ -39,34 +39,54 @@ export function AgentDialog({ agentUrl, control, onClose }: AgentDialogProps): J
 
   return (
     <Dialog title="Connect an agent" onClose={onClose}>
-      <p className="ss-dialog-text">
-        An AI agent on this computer can read and change the open song. You see each change at
-        once, and can undo it.
-      </p>
-      {control && (
-        <>
-          <p className="ss-dialog-text" role="status">
-            {enabled ? "MCP is running on this computer." : "MCP is off. Access lasts until you stop it or quit."}
-          </p>
-          <button className="ss-button" type="button" onClick={toggle} disabled={busy}>
-            {enabled ? "Stop server" : "Run server"}
-          </button>
-          {error && <p role="alert">{error}</p>}
-        </>
-      )}
-      {enabled && (
-        <>
-          <p className="ss-dialog-text">The agent needs this MCP address:</p>
-          <pre className="ss-agent-dialog-code">{agentUrl}</pre>
-          <p className="ss-dialog-text">Claude Code:</p>
-          <pre className="ss-agent-dialog-code">
-            claude mcp add --transport http simple-studio {agentUrl}
-          </pre>
-          <p className="ss-dialog-text">Codex:</p>
-          <pre className="ss-agent-dialog-code">codex mcp add simple-studio --url {agentUrl}</pre>
-          {!control && <p className="ss-dialog-text">Keep this page open while the agent works.</p>}
-        </>
-      )}
+      <div className="ss-agent-dialog">
+        <p className="ss-dialog-text">
+          Local AI agents can read and edit this song. You can undo their changes.
+        </p>
+        <div className="ss-agent-server">
+          <div className="ss-agent-status" role="status">
+            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+              {enabled ? (
+                <>
+                  <circle cx="10" cy="10" r="9" fill="var(--good)" />
+                  <path d="M5.5 10l3 3 6-6" stroke="var(--surface)" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </>
+              ) : (
+                <circle cx="10" cy="10" r="5" fill="var(--dim)" />
+              )}
+            </svg>
+            {enabled ? "MCP server running" : "MCP server off"}
+          </div>
+          {control && (
+            <button className={enabled ? "ss-button ss-agent-toggle" : "ss-button ss-agent-toggle is-start"} type="button" onClick={toggle} disabled={busy}>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                {enabled ? <rect x="1" y="1" width="10" height="10" rx="1" /> : <path d="M2 0.5 11 6 2 11.5Z" />}
+              </svg>
+              {enabled ? "Stop server" : "Run server"}
+            </button>
+          )}
+        </div>
+        {error && <p className="ss-dialog-text" role="alert">{error}</p>}
+        {enabled && (
+          <>
+            <Command label="MCP address" text={agentUrl} />
+            <Command label="Claude Code" text={`claude mcp add --transport http simple-studio ${agentUrl}`} />
+            <Command label="Codex" text={`codex mcp add simple-studio --url ${agentUrl}`} />
+          </>
+        )}
+        <p className="ss-dialog-text ss-agent-note">
+          {control ? "Access ends when you stop the server or quit Simple Studio." : "Keep this page open while the agent works."}
+        </p>
+      </div>
     </Dialog>
+  );
+}
+
+function Command({ label, text }: { label: string; text: string }): JSX.Element {
+  return (
+    <div>
+      <strong>{label}</strong>
+      <pre className="ss-agent-dialog-code">{text}</pre>
+    </div>
   );
 }

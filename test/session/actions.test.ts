@@ -431,7 +431,7 @@ const CASES: Case[] = [
   hostCase("Tools", "Melody guesser", "melody"),
   hostCase("Help", "Load example song", "loadExample"),
   hostCase("Help", "Mouse and keys", "showHelp"),
-  hostCase("Help", "Connect an agent...", "showAgentHelp"),
+  hostCase("AI", "Connect an agent...", "showAgentHelp"),
 ];
 
 const KEY_CASES = CASES.flatMap((item) => (item.keys ?? []).map((keys) => ({ ...item, keys })));
@@ -488,7 +488,8 @@ describe("the menus", () => {
       ["Bars", "Paste after", "Insert bar before", "Insert bar after", "Move earlier", "Move later"],
       ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
       ["Tools", "Harmony navigator", "Melody guesser"],
-      ["Help", "Mouse and keys", "Load example song", "Connect an agent..."],
+      ["AI", "Connect an agent..."],
+      ["Help", "Mouse and keys", "Load example song"],
     ]);
   });
 
