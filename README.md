@@ -32,6 +32,22 @@ the program, so other pages can use them.
 `src/app/standaloneStudio.tsx` and `src/app/siteStudio.tsx` start the studio of each product.
 Only the first one imports the connection for agents.
 
+## Desktop experiment
+
+After `bun install`, run `bun run desktop` to open the studio in a native window.
+Use `bun run build:desktop` to compile `dist/app/simple-studio-desktop` for this computer.
+The executable includes Bun and the webview binding. It uses the system webview
+(GTK 4 and WebKitGTK 6 on Linux, WebView2 on Windows, WebKit on macOS).
+On Ubuntu 24.04 the WebKit package is `libwebkitgtk-6.0-4`.
+
+The window starts its own local server for the studio and MCP. Close any other
+studio server on port 3000 first, or choose another port with `PORT=3001 bun run desktop`.
+Closing the window stops the server. The webview has separate storage from your
+browser, so save a copy of your song before switching.
+
+The desktop build is experimental and separate from the release downloads.
+The patch for webview-bun 2.4.0 narrows the native pointer type for TypeScript.
+
 ## Releases
 
 The download buttons of the homepage go to the files of the newest release on GitHub. Visitors can

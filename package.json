@@ -14,12 +14,15 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "check:sound": "bun scripts/check-sound.ts",
-    "pictures": "bun scripts/home-pictures.ts"
+    "pictures": "bun scripts/home-pictures.ts",
+    "desktop": "bun ./src/desktop.ts",
+    "build:desktop": "bun build --compile --production --no-compile-autoload-dotenv --no-compile-autoload-bunfig ./src/desktop.ts ./src/server.ts --outfile ./dist/app/simple-studio-desktop"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "webview-bun": "2.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -31,5 +34,8 @@
     "@types/react-dom": "^19.3.0",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2"
+  },
+  "patchedDependencies": {
+    "webview-bun@2.4.0": "patches/webview-bun@2.4.0.patch"
   }
 }
