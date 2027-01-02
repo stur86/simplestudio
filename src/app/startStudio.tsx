@@ -11,6 +11,7 @@ import { createSession } from "../session/session.ts";
 import type { Session } from "../session/session.ts";
 import { createSong } from "../song/commands.ts";
 import type { SongLibrary } from "../song/library.ts";
+import type { Song } from "../song/model.ts";
 import { createSongStore } from "../song/store.ts";
 import type { RenderAudio } from "../studio/ExportDialog.tsx";
 import { StudioApp } from "../studio/StudioApp.tsx";
@@ -31,6 +32,8 @@ const renderAudio: RenderAudio = async (song, bars, ending, onProgress) => {
 
 /** What is different between the website and the standalone program. */
 export interface StartOptions {
+  /** A song explicitly sent from the tutorial. */
+  offeredSong?: Song | null;
   /** Keeps the songs that the user saves under names. */
   library: SongLibrary;
   /** Address for AI agents; null if they cannot use this page. */
@@ -40,16 +43,18 @@ export interface StartOptions {
 }
 
 /** Show the studio on the page. Call it one time only. */
-export function startStudio({ library, agentUrl, goHome }: StartOptions): {
+export function startStudio({ library, agentUrl, goHome, offeredSong }: StartOptions): {
   session: Session;
   renderAudio: RenderAudio;
 } {
   // All of these live as long as the page, so nothing closes them.
   const engine = createWebAudioEngine();
-  const store = createSongStore(loadAutosave(localStorage) ?? createSong());
+  // Snapshot the previous session before edits start updating the autosave.
+  const previous = offeredSong ? null : loadAutosave(localStorage);
+  const recovery = previous ? { song: previous, name: loadSavedName(localStorage) } : null;
+  const store = createSongStore(offeredSong ?? createSong());
   const player = createPagePlayer(engine, store);
   const session = createSession({ store, player, engine });
-  session.setSavedName(loadSavedName(localStorage));
   startAutosave({ ...session, getSavedName: () => session.getState().savedName }, localStorage);
 
   const soundInput = createSoundInput();
@@ -58,6 +63,7 @@ export function startStudio({ library, agentUrl, goHome }: StartOptions): {
       <EngineProvider engine={engine}>
         <StudioApp
           session={session}
+          recovery={recovery}
           player={player}
           newSong={() => createSong()}
           library={library}

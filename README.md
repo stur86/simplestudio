@@ -40,6 +40,15 @@ The executable includes Bun and the webview binding. It uses the system webview
 (GTK 4 and WebKitGTK 6 on Linux, WebView2 on Windows, WebKit on macOS).
 On Ubuntu 24.04 the WebKit package is `libwebkitgtk-6.0-4`.
 
+From WSL on x64 Windows, use `bun run desktop:wsl` to build and launch the Windows
+executable. This uses WebView2 and Windows audio directly, avoiding the WSLg audio
+bridge. The Windows app has its own storage. Download songs from the Linux app
+before switching and use File → Open file in the Windows app.
+
+The studio starts blank unless you send it a song from the book. File → Recover last
+session opens the previous autosave when available. Edits update the autosave, so
+use File → Save to keep a named copy across sessions.
+
 The window starts its own local server for the studio and MCP. Close any other
 studio server on port 3000 first, or choose another port with `PORT=3001 bun run desktop`.
 Closing the window stops the server. The webview has separate storage from your

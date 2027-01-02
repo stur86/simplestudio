@@ -18,6 +18,7 @@ export type InstrumentTarget =
 /** Actions that need more than the session: dialogs, files and other pages. */
 export interface ActionHost {
   newSong(): void;
+  recoverSession?: () => void;
   /** Show the list of saved songs. */
   openSong(): void;
   /** Save under the present name, or ask for one. */
@@ -116,6 +117,7 @@ function fileItems(host: ActionHost): MenuItem[] {
   return [
     { label: "New song", run: () => host.newSong() },
     { label: "Open...", shortcut: "Ctrl+O", run: () => host.openSong() },
+    ...(host.recoverSession ? [{ label: "Recover last session", run: host.recoverSession }] : []),
     { label: "Save", shortcut: "Ctrl+S", run: () => host.saveSong() },
     { label: "Save as...", run: () => host.saveSongAs() },
     "separator",

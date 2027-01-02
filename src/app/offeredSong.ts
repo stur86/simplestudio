@@ -22,11 +22,13 @@ export function offerSong(storage: SongStorage, song: Song): void {
 export function acceptOfferedSong(
   storage: SongStorage & Pick<Storage, "removeItem">,
   canReplace: (present: Song) => boolean,
-): void {
+): Song | null {
   const offered = loadAutosave(storage, OFFER_KEY);
-  if (!offered) return;
+  if (!offered) return null;
   // The studio must not ask again the next time that it opens.
   storage.removeItem(OFFER_KEY);
   const present = loadAutosave(storage);
-  if (!present || canReplace(present)) saveNow(storage, offered);
+  if (present && !canReplace(present)) return null;
+  saveNow(storage, offered);
+  return offered;
 }

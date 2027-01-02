@@ -105,11 +105,11 @@ describe("a song for the studio", () => {
 
   test("becomes the song of the studio, one time", () => {
     offerSong(localStorage, offered);
-    acceptOfferedSong(localStorage, () => false);
+    expect(acceptOfferedSong(localStorage, () => false)).toEqual(offered);
     expect(loadAutosave(localStorage)).toEqual(offered);
     const next = createSong({ title: "Next" });
     saveNow(localStorage, next);
-    acceptOfferedSong(localStorage, () => true);
+    expect(acceptOfferedSong(localStorage, () => true)).toBeNull();
     expect(loadAutosave(localStorage)).toEqual(next);
   });
 

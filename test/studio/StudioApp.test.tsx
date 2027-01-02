@@ -70,7 +70,7 @@ const OTHER_SONG = applyCommand(createSong({ title: "Other", tempo: 90 }), instr
 const AGENT_URL = "http://localhost:3000/mcp";
 
 /** Show the program for a song. */
-function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null = AGENT_URL, saved: Record<string, Song> = {}) {
+function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null = AGENT_URL, saved: Record<string, Song> = {}, recovery?: { song: Song; name: string | null }) {
   const library = createMemoryLibrary(new Map(Object.entries(saved)));
   const engine = createFakeEngine();
   const store = createSongStore(song);
@@ -84,7 +84,7 @@ function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null 
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ session, player, newSong, library, saveFile, renderAudio, soundInput: noSoundInput, agentUrl, goHome: hasHome ? goHome : null }} />
+      <StudioApp {...{ recovery, session, player, newSong, library, saveFile, renderAudio, soundInput: noSoundInput, agentUrl, goHome: hasHome ? goHome : null }} />
     </EngineProvider>,
   );
   return { session, library, saveFile, renderAudio, goHome, unmount };
@@ -1102,4 +1102,15 @@ test("Theme remembers the choice and System returns control to the browser", () 
   } finally {
     localStorage.removeItem("simplestudio.theme");
   }
+});
+
+test("Recover last session asks before replacing work and restores the saved name", () => {
+  const { session } = setUp(TWO_TRACKS, true, null, {}, { song: OTHER_SONG, name: "Draft" });
+  answer(false);
+  chooseMenu("File", "Recover last session");
+  expect(session.getSong()).toBe(TWO_TRACKS);
+  answer(true);
+  chooseMenu("File", "Recover last session");
+  expect(session.getSong()).toEqual(OTHER_SONG);
+  expect(session.getState().savedName).toBe("Draft");
 });

@@ -40,6 +40,7 @@ const TABS: readonly { id: Tab; label: string }[] = [
 /** Properties of `StudioApp`. */
 export interface StudioAppProps {
   session: Session;
+  recovery?: { song: Song; name: string | null } | null;
   /** Plays the song of the session. */
   player: Player;
   /** Makes the song for "New song". */
@@ -111,7 +112,11 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     if (section) setDialog({ kind: "rename-section", section });
   }
 
+  const { recovery } = props;
   const host: ActionHost = {
+    recoverSession: recovery ? () => {
+      if (savedSongs.mayReplace()) session.replaceSong(recovery.song, recovery.name ?? undefined);
+    } : undefined,
     ...fileActions,
     ...savedSongs.menuActions,
     addTrack,

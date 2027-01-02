@@ -6,9 +6,10 @@ import { acceptOfferedSong } from "./offeredSong.ts";
 import { startStudio } from "./startStudio.tsx";
 
 // The reader of the book can bring a song. It must be there before the studio loads its song.
-acceptOfferedSong(localStorage, canReplace);
+const offeredSong = acceptOfferedSong(localStorage, canReplace);
 
 startStudio({
+  offeredSong,
   library: createBrowserLibrary(localStorage),
   agentUrl: null,
   // Relative, so that the pages also work in a folder of another site.
