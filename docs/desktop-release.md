@@ -31,8 +31,9 @@ verify that the original file is unchanged.
 - [x] Put Run server and Stop server in AI → Connect an agent. Show the active URL and setup commands when running.
 - [x] Test a rejected request, a successful `get_song` and another rejection after stopping.
 - [ ] Verify stopping access during a long export and reconnecting from a real agent.
-- [ ] Handle a busy port 3000 without blocking startup. Try another loopback port and display the actual address.
-- [ ] Check a second launch and make startup errors visible without a terminal.
+- [x] Handle a busy port 3000 without blocking startup. Try another loopback port and display the actual address.
+- [x] Launch two independent Linux desktop windows and verify that closing one leaves the other available.
+- [ ] Make startup errors visible without a terminal.
 
 The local HTTP listener still serves the studio and native file dialogs when MCP
 is off. The switch controls agent access for this session. The standalone browser

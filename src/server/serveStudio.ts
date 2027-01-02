@@ -28,16 +28,29 @@ export function serveStudio(studio: HTMLBundle, desktop?: { files: FileHandler; 
   if (!desktop) console.log(`Agents can connect to http://127.0.0.1:${server.port}${MCP_PATH} (MCP)`);
   return server;
 
+  function listen(port?: number) {
+    return Bun.serve({
+      // Omit the port on the first attempt so Bun honours PORT and its other defaults.
+      ...(port !== undefined && { port }),
+      hostname: files ? "127.0.0.1" : undefined,
+      maxRequestBodySize: files ? 256 * 1024 * 1024 : undefined,
+      routes: { "/": studio, ...agent.routes, "/desktop/*": files ?? false },
+      websocket: agent.websocket,
+    });
+  }
+
   function startServer() {
     try {
-      return Bun.serve({
-        hostname: files ? "127.0.0.1" : undefined,
-        maxRequestBodySize: files ? 256 * 1024 * 1024 : undefined,
-        routes: { "/": studio, ...agent.routes, "/desktop/*": files ?? false },
-        websocket: agent.websocket,
-      });
+      return listen();
     } catch (error) {
-      return stopAtStart(error);
+      // The browser version needs a stable origin for its library. Desktop windows
+      // can use any port. Let the OS select and bind it in a single operation.
+      if (!desktop || (error as NodeJS.ErrnoException)?.code !== "EADDRINUSE") return stopAtStart(error);
+      try {
+        return listen(0);
+      } catch (retryError) {
+        return stopAtStart(retryError);
+      }
     }
   }
 }

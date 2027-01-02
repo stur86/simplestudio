@@ -27,3 +27,29 @@ test("the program tells that its port is not free, and stops", async () => {
   );
   expect(await program.exited).toBe(1);
 });
+
+test("the desktop worker uses a free loopback port when its preferred port is busy", async () => {
+  using other = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("original") });
+  // Bun reads its default port at process startup. Run the worker in a fresh
+  // process so the test cannot accidentally use the test runner's own port.
+  const entry = new URL("../../src/desktopServer.ts", import.meta.url).href;
+  const program = Bun.spawn(["bun", "-e", `
+    const worker = new Worker(new URL(${JSON.stringify(entry)}));
+    worker.onmessage = async ({ data }) => {
+      const url = new URL(data);
+      const response = await fetch(new URL("/mcp", url));
+      console.log(url.hostname, url.port, response.status);
+      worker.terminate();
+    };
+  `], {
+    env: { ...process.env, PORT: String(other.port), BUN_PORT: undefined },
+    stdout: "pipe",
+    stderr: "inherit",
+  });
+  const output = await new Response(program.stdout).text();
+  expect(await program.exited).toBe(0);
+  const result = output.match(/127\.0\.0\.1 (\d+) 403/);
+  expect(result).not.toBeNull();
+  expect(Number(result?.[1])).toBeGreaterThan(0);
+  expect(Number(result?.[1])).not.toBe(other.port);
+});

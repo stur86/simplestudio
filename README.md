@@ -59,8 +59,10 @@ in that version, then File → Open in the new desktop app. Existing browser dat
 left in place.
 
 The window uses a local server. MCP starts off. Use AI → Connect an agent → Run server
-to enable it for this session, and Stop server to disable it. Close any other studio server on port 3000
-first, or use `PORT=3001 bun run desktop`. Closing the window stops the server.
+to enable it for this session, and Stop server to disable it. Each desktop instance tries port
+3000 (or the port you set with `PORT=3001 bun run desktop`). If it is busy, the
+operating system assigns a free port. Use the MCP address shown in the AI menu
+of the window you want to control. Closing a window stops its own server.
 Desktop agents can import and export JSON. The named library tools are available
 only on the standalone HTTP server.
 
