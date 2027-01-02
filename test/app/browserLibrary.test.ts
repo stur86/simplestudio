@@ -1,7 +1,7 @@
 // Tests of the library of saved songs in the storage of the browser.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createBrowserLibrary } from "../../src/app/browserLibrary.ts";
-import { createExampleSong } from "../../src/app/exampleSong.ts";
+import { createExampleSong } from "../../src/studio/exampleSong.ts";
 import { createSong } from "../../src/song/commands.ts";
 import { SongError } from "../../src/song/model.ts";
 

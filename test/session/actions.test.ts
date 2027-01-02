@@ -92,6 +92,8 @@ function setUp(song: Song = exampleSong()): Setup {
     harmony: { isOpen: false, toggle: record("harmony") },
     melody: { isOpen: false, toggle: record("melody") },
     showHelp: record("showHelp"),
+    showTheme: record("showTheme"),
+    loadExample: record("loadExample"),
     showAgentHelp: record("showAgentHelp"),
     goHome: record("goHome"),
   };
@@ -289,6 +291,7 @@ const CASES: Case[] = [
     prepare: (session) => session.setRange({ from: 4, to: 8 }),
     check: ({ session }) => expect(session.getState().range).toEqual({ from: 0, to: 16 }),
   },
+  hostCase("View", "Theme", "showTheme"),
   hostCase("View", "Overlays...", "showOverlays"),
   hostCase("Track", "Add track...", "addTrack"),
   {
@@ -426,6 +429,7 @@ const CASES: Case[] = [
   },
   hostCase("Tools", "Harmony navigator", "harmony"),
   hostCase("Tools", "Melody guesser", "melody"),
+  hostCase("Help", "Load example song", "loadExample"),
   hostCase("Help", "Mouse and keys", "showHelp"),
   hostCase("Help", "Connect an agent...", "showAgentHelp"),
 ];
@@ -466,6 +470,7 @@ describe("the menus", () => {
         "Full view | Ctrl+0",
         "-",
         "Overlays...",
+        "Theme",
       ],
       ["Track", "Add track...", "Move up", "Move down", "Duplicate track", "-", "Turn into note track", "Delete track"],
       [
@@ -483,7 +488,7 @@ describe("the menus", () => {
       ["Bars", "Paste after", "Insert bar before", "Insert bar after", "Move earlier", "Move later"],
       ["Play", "Play | Space", "Loop | L", "Follow playback", "Back to start | Home"],
       ["Tools", "Harmony navigator", "Melody guesser"],
-      ["Help", "Mouse and keys", "Connect an agent..."],
+      ["Help", "Mouse and keys", "Load example song", "Connect an agent..."],
     ]);
   });
 

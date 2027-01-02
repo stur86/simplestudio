@@ -14,8 +14,10 @@ import { useSession } from "../session/useSession.ts";
 import type { SongLibrary } from "../song/library.ts";
 import type { Song } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
+import { Menu } from "../ui/Menu.tsx";
 import { MenuBar } from "../ui/MenuBar.tsx";
 import type { RenderAudio } from "./ExportDialog.tsx";
+import { createExampleSong } from "./exampleSong.ts";
 import { HarmonyNavigator } from "./HarmonyNavigator.tsx";
 import { InstrumentsTab } from "./InstrumentsTab.tsx";
 import { MelodyGuesser } from "./MelodyGuesser.tsx";
@@ -25,6 +27,7 @@ import type { OpenDialog } from "./StudioDialogs.tsx";
 import { Toolbar } from "./Toolbar.tsx";
 import { useSongFiles } from "./useSongFiles.tsx";
 import { useSongLibrary } from "./useSongLibrary.ts";
+import { useTheme } from "./useTheme.ts";
 import { useStudioKeys } from "./useStudioKeys.ts";
 
 /** The tabs in order, with their names on the screen. */
@@ -60,6 +63,8 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
   const { session, player, newSong, library, saveFile, renderAudio, soundInput, agentUrl, goHome } = props;
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [themeMenu, setThemeMenu] = useState<{ x: number; y: number } | null>(null);
+  const themes = useTheme();
   const [hint, setHint] = useState<string | null>(null);
   // Not a kind of dialog, because it stays while dialogs open and close.
   const [isHarmonyOpen, setHarmonyOpen] = useState(false);
@@ -116,6 +121,11 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     exportAudio: () => setDialog({ kind: "export" }),
     harmony: { isOpen: isHarmonyOpen, toggle: () => setHarmonyOpen(!isHarmonyOpen) },
     melody: { isOpen: isMelodyOpen, toggle: () => setMelodyOpen(!isMelodyOpen) },
+    // The menu has returned focus to the View button.
+    showTheme: () => setThemeMenu(positionBelow(document.activeElement)),
+    loadExample: () => {
+      if (savedSongs.mayReplace()) session.replaceSong(createExampleSong());
+    },
     showHelp: () => setDialog({ kind: "help" }),
     showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
     goHome,
@@ -127,6 +137,9 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     <div className="ss-studio-app">
       <div ref={barRef} className="ss-studio-bar">
         <MenuBar menus={menus} />
+        {themeMenu && (
+          <Menu label="Theme" position={themeMenu} items={themes} onClose={() => setThemeMenu(null)} />
+        )}
         <div className="ss-studio-title">
           <CommitField
             label="Title"

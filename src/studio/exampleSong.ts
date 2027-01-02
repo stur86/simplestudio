@@ -1,4 +1,4 @@
-// The song that a new user finds: short, with linked sections and free notes.
+// The example in the Help menu: short, with linked sections and free notes.
 
 import { createInstrument } from "../instruments/instrument.ts";
 import { applyCommand, createSong } from "../song/commands.ts";

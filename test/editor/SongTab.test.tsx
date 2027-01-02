@@ -109,6 +109,8 @@ function setUp(song: Song = makeSong()) {
     harmony: { isOpen: false, toggle: mock(() => {}) },
     melody: { isOpen: false, toggle: mock(() => {}) },
     showHelp: mock(() => {}),
+    showTheme: mock(() => {}),
+    loadExample: mock(() => {}),
     showAgentHelp: mock(() => {}),
     goHome: mock(() => {}),
   } satisfies ActionHost;

@@ -40,6 +40,8 @@ function realMenus(): ActionMenu[] {
     harmony: { isOpen: false, toggle: nothing },
     melody: { isOpen: false, toggle: nothing },
     showHelp: nothing,
+    showTheme: nothing,
+    loadExample: nothing,
     showAgentHelp: nothing,
     goHome: nothing,
   };

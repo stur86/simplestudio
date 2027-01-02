@@ -16,7 +16,6 @@ import type { RenderAudio } from "../studio/ExportDialog.tsx";
 import { StudioApp } from "../studio/StudioApp.tsx";
 import { loadAutosave, loadSavedName, startAutosave } from "./autosave.ts";
 import { downloadFile } from "./downloadFile.ts";
-import { createExampleSong } from "./exampleSong.ts";
 import { createPagePlayer } from "./pagePlayer.ts";
 import { createSoundInput } from "./soundInput.ts";
 import "./main.css";
@@ -47,7 +46,7 @@ export function startStudio({ library, agentUrl, goHome }: StartOptions): {
 } {
   // All of these live as long as the page, so nothing closes them.
   const engine = createWebAudioEngine();
-  const store = createSongStore(loadAutosave(localStorage) ?? createExampleSong());
+  const store = createSongStore(loadAutosave(localStorage) ?? createSong());
   const player = createPagePlayer(engine, store);
   const session = createSession({ store, player, engine });
   session.setSavedName(loadSavedName(localStorage));

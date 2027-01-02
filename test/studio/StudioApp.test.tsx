@@ -12,6 +12,7 @@ import { parseSong, serialiseSong } from "../../src/song/file.ts";
 import { SongError, type Song } from "../../src/song/model.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import type { AudioFiles, RenderAudio } from "../../src/studio/ExportDialog.tsx";
+import { createExampleSong } from "../../src/studio/exampleSong.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
 import { noSoundInput } from "../melody/sounds.ts";
@@ -939,7 +940,7 @@ describe("Help and Homepage", () => {
     fireEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
     expect(menuTexts("File").at(-1)).toStartWith("Import instruments...");
     fireEvent.click(within(bar).getByRole("menuitem", { name: "Help" }));
-    expect(menuTexts("Help")).toHaveLength(1);
+    expect(menuTexts("Help")).toEqual(["Mouse and keys", "Load example song"]);
   });
 });
 
@@ -1066,4 +1067,39 @@ describe("Export audio", () => {
     expectNoDialog();
     expect(saveFile).not.toHaveBeenCalled();
   });
+});
+
+test("Load example song checks before replacing unsaved music", () => {
+  const { session } = setUp();
+  answer(false);
+  chooseMenu("Help", "Load example song");
+  expect(confirmMock.mock.calls).toEqual([[REPLACE_QUESTION]]);
+  expect(session.getSong()).toBe(TWO_TRACKS);
+  answer(true);
+  chooseMenu("Help", "Load example song");
+  expect(session.getSong()).toEqual(createExampleSong());
+});
+
+test("Theme remembers the choice and System returns control to the browser", () => {
+  function select(previous: string, next: string) {
+    chooseMenu("View", "Theme");
+    const menu = within(screen.getByRole("menu", { name: "Theme" }));
+    menu.getByRole("menuitemcheckbox", { name: previous, checked: true });
+    fireEvent.click(menu.getByRole("menuitemcheckbox", { name: next }));
+  }
+  const scheme = () => document.documentElement.style.getPropertyValue("color-scheme");
+  try {
+    const { unmount } = setUp();
+    select("System", "Dark");
+    expect(scheme()).toBe("dark");
+    unmount();
+    setUp();
+    expect(scheme()).toBe("dark");
+    select("Dark", "Light");
+    expect(scheme()).toBe("light");
+    select("Light", "System");
+    expect(scheme()).toBe("");
+  } finally {
+    localStorage.removeItem("simplestudio.theme");
+  }
 });

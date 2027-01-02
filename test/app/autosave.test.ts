@@ -2,7 +2,7 @@
 
 import { describe, expect, jest, spyOn, test, beforeEach, afterEach } from "bun:test";
 import { loadAutosave, loadSavedName, startAutosave } from "../../src/app/autosave.ts";
-import { createExampleSong } from "../../src/app/exampleSong.ts";
+import { createExampleSong } from "../../src/studio/exampleSong.ts";
 import { createSong } from "../../src/song/commands.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import { expectValidSong } from "../song/songRules.ts";

@@ -40,6 +40,8 @@ export interface ActionHost {
   harmony: { isOpen: boolean; toggle(): void };
   /** The window that turns a recording into notes. */
   melody: { isOpen: boolean; toggle(): void };
+  showTheme(): void;
+  loadExample(): void;
   showHelp(): void;
   /** Tell how to connect an AI agent; null if agents cannot use this page. */
   showAgentHelp: (() => void) | null;
@@ -139,6 +141,7 @@ function helpItems(host: ActionHost): MenuItem[] {
   const { showAgentHelp } = host;
   return [
     { label: "Mouse and keys", run: () => host.showHelp() },
+    { label: "Load example song", run: () => host.loadExample() },
     ...(showAgentHelp ? [{ label: "Connect an agent...", run: showAgentHelp }] : []),
   ];
 }
@@ -233,6 +236,7 @@ function viewItems(session: Session, host: ActionHost): MenuItem[] {
     },
     "separator",
     { label: "Overlays...", disabled: isHidden, run: () => host.showOverlays() },
+    { label: "Theme", run: () => host.showTheme() },
   ];
 }
 
