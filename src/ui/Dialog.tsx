@@ -9,6 +9,7 @@ export interface DialogProps {
   title: string;
   /** The parent must then remove the dialog. */
   onClose: () => void;
+  closeLabel?: string;
   children: ReactNode;
 }
 
@@ -83,7 +84,7 @@ export function Dialog(props: DialogProps): JSX.Element {
         <div className="ss-dialog-body">{children}</div>
         <div className="ss-dialog-actions">
           <button type="button" className="ss-dialog-close" onClick={onClose}>
-            Close
+            {props.closeLabel ?? "Close"}
           </button>
         </div>
       </div>

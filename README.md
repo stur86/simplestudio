@@ -36,6 +36,8 @@ keeps a named copy in the browser.
 
 ## Desktop experiment
 
+See the [desktop release plan and checklist](docs/desktop-release.md).
+
 After `bun install`, run `bun run desktop` to open the studio in a native window.
 Use `bun run build:desktop` to compile `dist/app/simple-studio-desktop` for this computer.
 The desktop entry points are `src/desktopServer.ts` and `src/app/desktopStudio.tsx`.
@@ -49,14 +51,15 @@ executable to use Windows audio directly.
 
 The desktop studio starts blank. File → Open (Ctrl+O) reads a JSON song. File → Save
 (Ctrl+S) asks for a location once, then writes to that file. Save as chooses another
-file. Audio export asks where to write each WAV. Save before closing the window.
+file. Audio export asks where to write each WAV. An asterisk marks unsaved changes. Closing a changed song offers Save, Discard or Cancel.
 There is no desktop autosave or recovery. The theme lives in `~/.config/simple-studio/theme`.
 
 To move songs from a browser or a previous desktop build, use File → Download file
 in that version, then File → Open in the new desktop app. Existing browser data is
 left in place.
 
-The window runs a local server for MCP. Close any other studio server on port 3000
+The window uses a local server. MCP starts off. Use Help → Connect an agent → Run server
+to enable it for this session, and Stop server to disable it. Close any other studio server on port 3000
 first, or use `PORT=3001 bun run desktop`. Closing the window stops the server.
 Desktop agents can import and export JSON. The named library tools are available
 only on the standalone HTTP server.

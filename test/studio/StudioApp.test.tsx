@@ -1140,3 +1140,103 @@ test("desktop Save follows the selected file and New clears its handle", async (
   expect(save).toHaveBeenCalledTimes(3);
   expect(save.mock.calls[2]?.[1]).toBeUndefined();
 });
+
+describe("desktop close requests", () => {
+  function desktop(save: DocumentFiles["save"] = async () => null) {
+    const quit = mock(() => {});
+    const setTitle = mock((_title: string) => {});
+    let close = () => {};
+    const { session } = setUp(NO_TRACKS, false, null, {}, undefined, {
+      window: {
+        setTitle, quit,
+        onCloseRequest(handler) { close = handler; return () => { close = () => {}; }; },
+      },
+      open: async () => null,
+      save,
+    });
+    return {
+      session, quit, setTitle,
+      request: () => act(async () => { close(); }),
+      edit: () => act(() => { session.send({ type: "setTitle", title: "Edited" }); }),
+    };
+  }
+
+  async function decide(name: string) {
+    const button = within(dialog("Save changes?")).getByRole("button", { name });
+    await act(async () => { fireEvent.click(button); });
+  }
+
+  test("editing only the title marks the song, and undo returns to clean", async () => {
+    const app = desktop();
+    app.edit();
+    expect(app.setTitle.mock.calls.at(-1)?.[0]).toStartWith("*Edited");
+    act(() => app.session.undo());
+    expect(app.setTitle.mock.calls.at(-1)?.[0]).not.toStartWith("*");
+    await app.request();
+    expect(app.quit).toHaveBeenCalledTimes(1);
+  });
+
+  test("close commits pending text and Cancel preserves it, then Discard exits", async () => {
+    const app = desktop();
+    const title = screen.getByLabelText("Title");
+    title.focus();
+    fireEvent.change(title, { target: { value: "Draft" } });
+    await app.request();
+    await app.request();
+    await decide("Cancel");
+    expect(app.quit).not.toHaveBeenCalled();
+    expect(app.session.getSong().title).toBe("Draft");
+    await app.request();
+    await decide("Discard");
+    expect(app.quit).toHaveBeenCalledTimes(1);
+  });
+
+  test("save and quit waits for the file, and ignores repeated close requests", async () => {
+    const pending = Promise.withResolvers<DocumentFile>();
+    const app = desktop(() => pending.promise);
+    app.edit();
+    await app.request();
+    await decide("Save");
+    await app.request();
+    expect(app.quit).not.toHaveBeenCalled();
+    await act(async () => { pending.resolve({ name: "Test.json", id: "one" }); });
+    expect(app.quit).toHaveBeenCalledTimes(1);
+    expect(app.session.getState().savedName).toBe("Test.json");
+  });
+
+  test("cancelling the file picker keeps the document dirty", async () => {
+    const app = desktop();
+    app.edit();
+    await app.request();
+    await decide("Save");
+    expect(app.quit).not.toHaveBeenCalled();
+    await app.request();
+    await decide("Cancel");
+    expect(app.session.getSong().title).toBe("Edited");
+  });
+
+  test("a failed write leaves the song open and reports the error", async () => {
+    const app = desktop(async () => { throw new Error("Disk full"); });
+    app.edit();
+    await app.request();
+    await decide("Save");
+    expect(app.quit).not.toHaveBeenCalled();
+    expect(dialog("The song was not saved").textContent).toContain("Disk full");
+    expect(app.session.getSong().title).toBe("Edited");
+  });
+
+  test("an edit during a save prevents quit", async () => {
+    const pending = Promise.withResolvers<DocumentFile>();
+    const app = desktop(() => pending.promise);
+    app.edit();
+    await app.request();
+    await decide("Save");
+    await act(async () => {
+      app.session.send({ type: "setTitle", title: "Newer" });
+      pending.resolve({ name: "Test.json", id: "one" });
+    });
+    expect(app.quit).not.toHaveBeenCalled();
+    expect(app.session.getSong().title).toBe("Newer");
+    expect(app.setTitle.mock.calls.at(-1)?.[0]).toStartWith("*Newer");
+  });
+});

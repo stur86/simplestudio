@@ -7,6 +7,14 @@ export interface DocumentFile {
 }
 
 export interface DocumentFiles {
+  window?: DocumentWindow;
   open(): Promise<(DocumentFile & { song: Song }) | null>;
   save(song: Song, current?: DocumentFile): Promise<DocumentFile | null>;
+}
+
+/** Provided by the desktop host. The page must approve an ordinary window close. */
+export interface DocumentWindow {
+  setTitle(title: string): void;
+  onCloseRequest(handler: () => void): () => void;
+  quit(): void;
 }

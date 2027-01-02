@@ -1,3 +1,4 @@
+import { guardClose } from "./desktop/close.ts";
 import { SizeHint, Webview } from "webview-bun";
 
 // The native event loop blocks Bun. Keep the window on the main thread (required
@@ -14,9 +15,13 @@ server.onmessage = ({ data: url }) => {
   try {
     const window = new Webview(false, { width: 1280, height: 800, hint: SizeHint.NONE });
     window.title = "Simple Studio";
-    window.navigate(url);
-    window.run();
-    window.destroy();
+    const release = guardClose(window, new URL(url).hash.slice(1));
+    try {
+      window.navigate(url);
+      window.run(); // Also destroys the webview.
+    } finally {
+      release();
+    }
   } finally {
     server.terminate();
   }

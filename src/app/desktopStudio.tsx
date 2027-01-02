@@ -18,7 +18,22 @@ async function request(path: string, body?: string | Blob) {
   return response.json();
 }
 
+declare global {
+  interface Window {
+    studioTitle?(key: string, title: string): Promise<null>;
+    studioQuit?(key: string): Promise<null>;
+  }
+}
+
 const files: DocumentFiles = {
+  window: {
+    setTitle: (title) => { void window.studioTitle?.(token, title); },
+    onCloseRequest(handler) {
+      window.addEventListener("studio-close", handler);
+      return () => window.removeEventListener("studio-close", handler);
+    },
+    quit: () => { void window.studioQuit?.(token); },
+  },
   async open() {
     const file = await request("open");
     return file && { id: file.id, name: file.name, song: parseSong(file.json) };
@@ -34,12 +49,22 @@ function queue(path: string, body: string | Blob) {
   pending = pending.then(() => request(path, body)).catch((error) => alert(error.message));
 }
 
+// Reloading the webview also revokes access. The worker owns the actual gate.
+await request("agents", "stop");
+let disconnect: (() => void) | undefined;
 const theme = await request("theme");
 const { session, renderAudio } = startStudio({
   library: files,
   themeStorage: { getItem: () => theme, setItem: (_, value) => queue("theme", value) },
   saveFile: (name, content) => queue("audio?title=" + encodeURIComponent(name.replace(/\.wav$/, "")), content),
+  agentControl: {
+    enabled: false,
+    async setEnabled(value) {
+      this.enabled = await request("agents", value ? "start" : "stop");
+      disconnect?.();
+      disconnect = this.enabled ? startPageLink(createToolRunner(session, renderAudio, null)) : undefined;
+    },
+  },
   agentUrl: new URL(MCP_PATH, location.href).href,
   goHome: null,
 });
-startPageLink(createToolRunner(session, renderAudio, null));

@@ -10,7 +10,7 @@ import type { SavedSong } from "../song/library.ts";
 import type { Section } from "../song/model.ts";
 import { Menu } from "../ui/Menu.tsx";
 import type { MenuItem } from "../ui/Menu.tsx";
-import { AgentDialog } from "./AgentDialog.tsx";
+import { AgentDialog, type AgentControl } from "./AgentDialog.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
 import type { RenderAudio } from "./ExportDialog.tsx";
 import { HelpDialog } from "./HelpDialog.tsx";
@@ -39,7 +39,7 @@ export type OpenDialog =
   | { kind: "export" }
   | { kind: "overlays" }
   | { kind: "help" }
-  | { kind: "agent"; agentUrl: string };
+  | { kind: "agent"; agentUrl: string; control?: AgentControl };
 
 /** Properties of `StudioDialogs`. */
 export interface StudioDialogsProps {
@@ -166,7 +166,7 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element | null {
     case "help":
       return <HelpDialog menus={menus} onClose={onClose} />;
     case "agent":
-      return <AgentDialog agentUrl={dialog.agentUrl} onClose={onClose} />;
+      return <AgentDialog agentUrl={dialog.agentUrl} control={dialog.control} onClose={onClose} />;
   }
 }
 

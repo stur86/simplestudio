@@ -15,15 +15,17 @@ kept.studioBridge ??= createBridge();
 
 type FileHandler = (request: Request, server: Server<undefined>) => Response | Promise<Response>;
 
-export function serveStudio(studio: HTMLBundle, files?: FileHandler) {
+export function serveStudio(studio: HTMLBundle, desktop?: { files: FileHandler; agentsEnabled(): boolean }) {
+  const files = desktop?.files;
   const agent = createAgentRoutes({
     bridge: kept.studioBridge!,
     exportsFolder: join(homedir(), ".cache", "simple-studio", "exports"),
-    desktop: !!files,
+    desktop: !!desktop,
+    isEnabled: desktop?.agentsEnabled,
   });
   const server = startServer();
   console.log(`Simple Studio is running at ${server.url}`);
-  console.log(`Agents can connect to http://127.0.0.1:${server.port}${MCP_PATH} (MCP)`);
+  if (!desktop) console.log(`Agents can connect to http://127.0.0.1:${server.port}${MCP_PATH} (MCP)`);
   return server;
 
   function startServer() {

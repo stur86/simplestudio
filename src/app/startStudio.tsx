@@ -28,7 +28,7 @@ const renderAudio: RenderAudio = async (song, bars, ending, onProgress) => {
 };
 
 /** What is different between the website and the standalone program. */
-export interface StartOptions extends Pick<StudioAppProps, "library" | "saveFile" | "themeStorage" | "recovery"> {
+export interface StartOptions extends Pick<StudioAppProps, "library" | "saveFile" | "themeStorage" | "recovery" | "agentControl"> {
   /** A song explicitly sent from the tutorial. */
   offeredSong?: Song | null;
   /** Address for AI agents; null if they cannot use this page. */
@@ -38,7 +38,7 @@ export interface StartOptions extends Pick<StudioAppProps, "library" | "saveFile
 }
 
 /** Show the studio on the page. Call it one time only. */
-export function startStudio({ library, agentUrl, goHome, offeredSong, recovery, saveFile, themeStorage }: StartOptions): {
+export function startStudio({ library, agentUrl, goHome, offeredSong, recovery, saveFile, themeStorage, agentControl }: StartOptions): {
   session: Session;
   renderAudio: RenderAudio;
 } {
@@ -63,6 +63,7 @@ export function startStudio({ library, agentUrl, goHome, offeredSong, recovery, 
           renderAudio={renderAudio}
           soundInput={soundInput}
           agentUrl={agentUrl}
+          agentControl={agentControl}
           goHome={goHome}
         />
       </EngineProvider>

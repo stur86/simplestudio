@@ -85,6 +85,27 @@ afterAll(async () => {
 });
 
 describe("the MCP endpoint", () => {
+  test("desktop access can be started and stopped without stopping the web server", async () => {
+    let enabled = false;
+    const { routes, websocket } = createAgentRoutes({
+      bridge: createBridge(), exportsFolder: folder, desktop: true, isEnabled: () => enabled,
+    });
+    const desktop = Bun.serve({ hostname: "127.0.0.1", port: 0, routes, websocket });
+    const status = async (path: string) => (await fetch(new URL(path, desktop.url))).status;
+    try {
+      expect(await status("/mcp")).toBe(403);
+      expect(await status("/agent-link")).toBe(403);
+      enabled = true;
+      expect(await status("/mcp")).toBe(405); // MCP requires POST.
+      expect(await status("/agent-link")).toBe(426); // Only a WebSocket can connect.
+      enabled = false;
+      expect(await status("/mcp")).toBe(403);
+      expect(await status("/agent-link")).toBe(403);
+    } finally {
+      await desktop.stop(true);
+    }
+  });
+
   test("lists all tools with their arguments, and tells how to start", async () => {
     await withClient(async (client) => {
       const { tools } = await client.listTools();

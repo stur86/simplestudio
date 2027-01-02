@@ -13,18 +13,27 @@ const MAX_FILE_BYTES = 256 * 1024 * 1024;
 type Handler = (request: Request, server: Server<undefined>) => Promise<Response | undefined>;
 
 /** Make the routes and the WebSocket handler for `Bun.serve`. */
-export function createAgentRoutes(options: McpOptions): {
+export function createAgentRoutes(options: McpOptions & { isEnabled?: () => boolean }): {
   routes: Record<string, Handler>;
   websocket: WebSocketHandler<undefined>;
 } {
+  function enabled(handle: Handler): Handler {
+    return localOnly((request, server) => {
+      if (options.isEnabled && !options.isEnabled()) {
+        return Promise.resolve(new Response("Agent access is off in Simple Studio.", { status: 403 }));
+      }
+      return handle(request, server);
+    });
+  }
+
   return {
     routes: {
-      [MCP_PATH]: localOnly(async (request, server) => {
+      [MCP_PATH]: enabled(async (request, server) => {
         // An export can be silent for longer than the server usually permits.
         server.timeout(request, 0);
         return handleMcp(request, options);
       }),
-      [LINK_PATH]: localOnly(async (request, server) => {
+      [LINK_PATH]: enabled(async (request, server) => {
         if (server.upgrade(request)) return undefined;
         return new Response("Use a WebSocket.", { status: 426 });
       }),

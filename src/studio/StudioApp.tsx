@@ -16,6 +16,7 @@ import type { Song } from "../song/model.ts";
 import { CommitField } from "../ui/CommitField.tsx";
 import { Menu } from "../ui/Menu.tsx";
 import { MenuBar } from "../ui/MenuBar.tsx";
+import type { AgentControl } from "./AgentDialog.tsx";
 import type { RenderAudio } from "./ExportDialog.tsx";
 import { createExampleSong } from "./exampleSong.ts";
 import { HarmonyNavigator } from "./HarmonyNavigator.tsx";
@@ -56,6 +57,7 @@ export interface StudioAppProps {
   soundInput: SoundInput;
   /** Address for AI agents; null if they cannot use this page. */
   agentUrl: string | null;
+  agentControl?: AgentControl;
   /** Leaves the program for the homepage; null if there is no homepage. */
   goHome: (() => void) | null;
 }
@@ -119,6 +121,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
       if (savedSongs.mayReplace()) session.replaceSong(recovery.song, recovery.name ?? undefined);
     } : undefined,
     ...fileActions,
+    newSong: savedSongs.document ? () => savedSongs.document?.replace(newSong) : fileActions.newSong,
     fileOnly: "open" in library,
     ...savedSongs.menuActions,
     addTrack,
@@ -131,14 +134,15 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
     // The menu has returned focus to the View button.
     showTheme: () => setThemeMenu(positionBelow(document.activeElement)),
     loadExample: () => {
-      if (savedSongs.mayReplace()) session.replaceSong(createExampleSong());
+      if (savedSongs.document) savedSongs.document.replace(createExampleSong);
+      else if (savedSongs.mayReplace()) session.replaceSong(createExampleSong());
     },
     showHelp: () => setDialog({ kind: "help" }),
-    showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl }),
+    showAgentHelp: agentUrl === null ? null : () => setDialog({ kind: "agent", agentUrl, control: props.agentControl }),
     goHome,
   };
   const { menus, trackMenu, sectionMenu, barMenu } = createActions(session, host);
-  useStudioKeys(session, host, dialog !== null);
+  useStudioKeys(session, host, dialog !== null || !!savedSongs.document?.prompt);
 
   return (
     <div className="ss-studio-app">
@@ -198,6 +202,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
         />
       )}
       {fields}
+      {savedSongs.document?.prompt}
       {dialog && (
         <StudioDialogs
           session={session}
