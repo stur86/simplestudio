@@ -13,7 +13,7 @@ import { CHORD_MODES } from "../song/chordCommands.ts";
 import { SONG_LIMITS } from "../song/model.ts";
 
 /** What an agent must know before it uses the tools. */
-export const INSTRUCTIONS = `Simple Studio is a music program that is open in the user's browser. \
+export const FILE_INSTRUCTIONS = `Simple Studio is a music program open on the user's computer. \
 These tools read and change the song that the user sees, while they see it. Each call that \
 changes the song is one step that the user can undo.
 
@@ -37,7 +37,9 @@ on all tracks together.
 
 Use export_audio to get the sound of the song as a WAV file. For music that repeats, for example \
 in a game, use its ending "loop". measure_audio tells how loud the song and each track are.
-Use export_song to get the song itself as a JSON file, and import_song to open such a file.
+Use export_song to get the song itself as a JSON file, and import_song to open such a file.`;
+
+export const INSTRUCTIONS = `${FILE_INSTRUCTIONS}
 
 The user can keep many songs. Use save_song to keep the open song under a name, and open_song to \
 get one back. The space for them is small: check_storage tells how much is free.`;
@@ -205,7 +207,7 @@ export const TOOLS = {
   new_song: {
     description:
       "Remove everything and start an empty song. The user can undo this. Do it only if the " +
-      "user wants a new song. To keep the present song, use save_song first.",
+      "user wants a new song. To keep the present song, save or export it first.",
     input: z.strictObject(songSettings),
   },
   change_song: {
@@ -531,7 +533,7 @@ export const TOOLS = {
   },
   export_song: {
     description:
-      "Write the open song to a JSON file, the same as Download file in the File menu. The user can " +
+      "Write the open song to a JSON file, in Simple Studio format. The user can " +
       "open it there again. Gives the path of the file. Only the newest 20 song files stay, so copy " +
       "a file that must stay.",
     input: z.strictObject({
@@ -549,7 +551,7 @@ export const TOOLS = {
     description:
       "Open a song from JSON, for example from export_song, in place of the open one. Give `file` or " +
       "`json`. The undo history starts again, so nobody can undo this. It refuses if the open song has " +
-      "changes that are not saved. The new song has no saved name: use save_song to keep it.",
+      "changes that are not saved. The new song has no saved name: save or export it to keep it.",
     input: z.strictObject({
       file: z
         .string()

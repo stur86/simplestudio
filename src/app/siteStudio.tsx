@@ -3,12 +3,12 @@
 import { canReplace } from "../studio/openSong.ts";
 import { createBrowserLibrary } from "./browserLibrary.ts";
 import { acceptOfferedSong } from "./offeredSong.ts";
-import { startStudio } from "./startStudio.tsx";
+import { startBrowserStudio } from "./startBrowserStudio.ts";
 
 // The reader of the book can bring a song. It must be there before the studio loads its song.
 const offeredSong = acceptOfferedSong(localStorage, canReplace);
 
-startStudio({
+startBrowserStudio({
   offeredSong,
   library: createBrowserLibrary(localStorage),
   agentUrl: null,

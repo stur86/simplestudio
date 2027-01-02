@@ -10,13 +10,10 @@ import { encodeWav } from "../player/wav.ts";
 import { createSession } from "../session/session.ts";
 import type { Session } from "../session/session.ts";
 import { createSong } from "../song/commands.ts";
-import type { SongLibrary } from "../song/library.ts";
 import type { Song } from "../song/model.ts";
 import { createSongStore } from "../song/store.ts";
 import type { RenderAudio } from "../studio/ExportDialog.tsx";
-import { StudioApp } from "../studio/StudioApp.tsx";
-import { loadAutosave, loadSavedName, startAutosave } from "./autosave.ts";
-import { downloadFile } from "./downloadFile.ts";
+import { StudioApp, type StudioAppProps } from "../studio/StudioApp.tsx";
 import { createPagePlayer } from "./pagePlayer.ts";
 import { createSoundInput } from "./soundInput.ts";
 import "./main.css";
@@ -31,11 +28,9 @@ const renderAudio: RenderAudio = async (song, bars, ending, onProgress) => {
 };
 
 /** What is different between the website and the standalone program. */
-export interface StartOptions {
+export interface StartOptions extends Pick<StudioAppProps, "library" | "saveFile" | "themeStorage" | "recovery"> {
   /** A song explicitly sent from the tutorial. */
   offeredSong?: Song | null;
-  /** Keeps the songs that the user saves under names. */
-  library: SongLibrary;
   /** Address for AI agents; null if they cannot use this page. */
   agentUrl: string | null;
   /** Leaves the program for the homepage; null if there is no homepage. */
@@ -43,19 +38,15 @@ export interface StartOptions {
 }
 
 /** Show the studio on the page. Call it one time only. */
-export function startStudio({ library, agentUrl, goHome, offeredSong }: StartOptions): {
+export function startStudio({ library, agentUrl, goHome, offeredSong, recovery, saveFile, themeStorage }: StartOptions): {
   session: Session;
   renderAudio: RenderAudio;
 } {
   // All of these live as long as the page, so nothing closes them.
   const engine = createWebAudioEngine();
-  // Snapshot the previous session before edits start updating the autosave.
-  const previous = offeredSong ? null : loadAutosave(localStorage);
-  const recovery = previous ? { song: previous, name: loadSavedName(localStorage) } : null;
   const store = createSongStore(offeredSong ?? createSong());
   const player = createPagePlayer(engine, store);
   const session = createSession({ store, player, engine });
-  startAutosave({ ...session, getSavedName: () => session.getState().savedName }, localStorage);
 
   const soundInput = createSoundInput();
   createRoot(document.getElementById("root")!).render(
@@ -67,7 +58,8 @@ export function startStudio({ library, agentUrl, goHome, offeredSong }: StartOpt
           player={player}
           newSong={() => createSong()}
           library={library}
-          saveFile={downloadFile}
+          saveFile={saveFile}
+          themeStorage={themeStorage}
           renderAudio={renderAudio}
           soundInput={soundInput}
           agentUrl={agentUrl}

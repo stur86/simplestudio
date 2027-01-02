@@ -52,20 +52,21 @@ export interface StudioDialogsProps {
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: Blob) => void;
   /** What the dialogs with the saved songs do. */
-  libraryActions: LibraryDialogActions;
+  libraryActions: LibraryDialogActions | null;
   /** Open another dialog in place of this one. */
   onOpen: (dialog: OpenDialog) => void;
   onClose: () => void;
 }
 
 /** Show the open dialog, and do what the user chooses in it. */
-export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
+export function StudioDialogs(props: StudioDialogsProps): JSX.Element | null {
   const { session, dialog, menus, libraryActions, onOpen, onClose } = props;
 
   switch (dialog.kind) {
     case "message":
       return <MessageDialog title={dialog.title} text={dialog.text} onClose={onClose} />;
     case "open-song":
+      if (!libraryActions) return null;
       return (
         <OpenSongDialog
           songs={dialog.songs}
@@ -76,6 +77,7 @@ export function StudioDialogs(props: StudioDialogsProps): JSX.Element {
         />
       );
     case "save-song":
+      if (!libraryActions) return null;
       return (
         <SaveSongDialog
           name={dialog.name}

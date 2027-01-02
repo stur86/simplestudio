@@ -4,8 +4,9 @@ A simple music composition tool, with note, chord and drum tracks, sections and 
 instruments. Use it in your browser, read the tutorial book or download the program at
 **[stur86.github.io/simplestudio](https://stur86.github.io/simplestudio/)**.
 
-The same code makes two products:
+The same code makes three products:
 
+- The desktop experiment: a native window with file dialogs and a local server for agents.
 - The standalone program: the studio with its own server, which also lets AI agents in.
 - The website: a homepage, the studio, and the tutorial book, in which a reader composes
   a first song. It is only files, so agents cannot use it.
@@ -29,30 +30,36 @@ Run `bun install` first.
 song and the view. The editor (`src/editor`) and the applets (`src/applets`) do not need
 the program, so other pages can use them.
 
-`src/app/standaloneStudio.tsx` and `src/app/siteStudio.tsx` start the studio of each product.
-Only the first one imports the connection for agents.
+The website and standalone HTTP server use `startBrowserStudio` with browser storage.
+File → Recover last session opens the previous autosave when available. File → Save
+keeps a named copy in the browser.
 
 ## Desktop experiment
 
 After `bun install`, run `bun run desktop` to open the studio in a native window.
 Use `bun run build:desktop` to compile `dist/app/simple-studio-desktop` for this computer.
-The executable includes Bun and the webview binding. It uses the system webview
-(GTK 4 and WebKitGTK 6 on Linux, WebView2 on Windows, WebKit on macOS).
-On Ubuntu 24.04 the WebKit package is `libwebkitgtk-6.0-4`.
+The desktop entry points are `src/desktopServer.ts` and `src/app/desktopStudio.tsx`.
+Only this build includes the native file service.
 
-From WSL on x64 Windows, use `bun run desktop:wsl` to build and launch the Windows
-executable. This uses WebView2 and Windows audio directly, avoiding the WSLg audio
-bridge. The Windows app has its own storage. Download songs from the Linux app
-before switching and use File → Open file in the Windows app.
+The executable includes Bun and the webview binding. It uses WebView2 and Windows
+PowerShell on Windows, WebKit and AppleScript on macOS, or GTK 4, WebKitGTK 6 and
+Zenity on Linux. On Ubuntu 24.04 run `sudo apt install libwebkitgtk-6.0-4 zenity`.
+From WSL on x64 Windows, `bun run desktop:wsl` builds and launches the Windows
+executable to use Windows audio directly.
 
-The studio starts blank unless you send it a song from the book. File → Recover last
-session opens the previous autosave when available. Edits update the autosave, so
-use File → Save to keep a named copy across sessions.
+The desktop studio starts blank. File → Open (Ctrl+O) reads a JSON song. File → Save
+(Ctrl+S) asks for a location once, then writes to that file. Save as chooses another
+file. Audio export asks where to write each WAV. Save before closing the window.
+There is no desktop autosave or recovery. The theme lives in `~/.config/simple-studio/theme`.
 
-The window starts its own local server for the studio and MCP. Close any other
-studio server on port 3000 first, or choose another port with `PORT=3001 bun run desktop`.
-Closing the window stops the server. The webview has separate storage from your
-browser, so save a copy of your song before switching.
+To move songs from a browser or a previous desktop build, use File → Download file
+in that version, then File → Open in the new desktop app. Existing browser data is
+left in place.
+
+The window runs a local server for MCP. Close any other studio server on port 3000
+first, or use `PORT=3001 bun run desktop`. Closing the window stops the server.
+Desktop agents can import and export JSON. The named library tools are available
+only on the standalone HTTP server.
 
 The desktop build is experimental and separate from the release downloads.
 The patch for webview-bun 2.4.0 narrows the native pointer type for TypeScript.

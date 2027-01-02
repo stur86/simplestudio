@@ -4,7 +4,7 @@ import { startPageLink } from "../agent/pageLink.ts";
 import { LOCAL_NAMES, MCP_PATH } from "../agent/protocol.ts";
 import { createToolRunner } from "../agent/runTool.ts";
 import { createBrowserLibrary } from "./browserLibrary.ts";
-import { startStudio } from "./startStudio.tsx";
+import { startBrowserStudio } from "./startBrowserStudio.ts";
 
 const isLocal = LOCAL_NAMES.includes(location.hostname);
 
@@ -18,7 +18,7 @@ function agentUrl(): string {
 }
 
 const library = createBrowserLibrary(localStorage);
-const { session, renderAudio } = startStudio({
+const { session, renderAudio } = startBrowserStudio({
   library,
   agentUrl: isLocal ? agentUrl() : null,
   goHome: null,

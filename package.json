@@ -18,7 +18,7 @@
     "desktop": "bun ./src/desktop.ts",
     "build:desktop:windows": "bun run build:desktop --target=bun-windows-x64 --outfile=./dist/app/simple-studio-desktop.exe",
     "desktop:wsl": "bun run build:desktop:windows && ./dist/app/simple-studio-desktop.exe",
-    "build:desktop": "bun build --compile --production --no-compile-autoload-dotenv --no-compile-autoload-bunfig ./src/desktop.ts ./src/server.ts --outfile ./dist/app/simple-studio-desktop"
+    "build:desktop": "bun build --compile --production --no-compile-autoload-dotenv --no-compile-autoload-bunfig ./src/desktop.ts ./src/desktopServer.ts --outfile ./dist/app/simple-studio-desktop"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

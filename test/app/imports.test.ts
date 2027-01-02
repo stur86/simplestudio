@@ -24,10 +24,20 @@ test("outside src/engine, only the engine interface and the Web Audio engine are
   expect(users.filter((path) => !path.startsWith("engine/"))).toEqual([]);
 });
 
-test("only the standalone program imports the connection for agents", async () => {
+test("only the standalone and desktop pages import the connection for agents", async () => {
   const users = await importers(/\/agent\/|\/standaloneStudio\.tsx$/);
   const pages = users.filter((path) => !/^(agent|server)\/|^server\.ts$/.test(path));
-  expect(pages).toEqual(["app/standaloneStudio.tsx"]);
+  expect(pages).toEqual(["app/desktopStudio.tsx", "app/standaloneStudio.tsx"]);
+});
+
+test("the desktop page builds without browser storage or autosave", async () => {
+  const result = await Bun.build({ entrypoints: [`${SRC}/app/desktopStudio.tsx`], target: "browser" });
+  expect(result.success).toBe(true);
+  const js = result.outputs.find((file) => file.path.endsWith(".js"));
+  expect(js).toBeDefined();
+  const text = await js!.text();
+  expect(text).not.toContain("localStorage");
+  expect(text).not.toContain("simplestudio.song");
 });
 
 test("only the entry points of the studio choose where the saved songs are", async () => {
@@ -48,7 +58,7 @@ test("each page loads one style sheet, because the dev server changes the order 
   for (const page of ["index.html", "tutorial.html", ...(await bookPages())]) {
     expect((await read(page)).match(/rel="stylesheet"/g)).toHaveLength(1);
   }
-  for (const [page, entry] of [["studio.html", "siteStudio"], ["standalone.html", "standaloneStudio"]]) {
+  for (const [page, entry] of [["studio.html", "siteStudio"], ["standalone.html", "standaloneStudio"], ["desktop.html", "desktopStudio"]]) {
     const html = await read(page!);
     expect(html).not.toContain('rel="stylesheet"');
     expect(html).toContain(`./src/app/${entry}.tsx`);

@@ -88,7 +88,7 @@ function kilobytes(size: number): number {
 /** Open a song from the text of a file, if nothing is lost. */
 export async function importSong(
   session: Session,
-  library: SongLibrary,
+  library: SongLibrary | null,
   { json, discard_changes: canDiscard = false }: ToolArgs<"import_song">,
 ): Promise<object> {
   // The server puts the content of `file` here.
@@ -102,7 +102,11 @@ export async function importSong(
 }
 
 /** Refuse to go on if changes of the open song would be lost. */
-async function checkSaved(session: Session, library: SongLibrary): Promise<void> {
+async function checkSaved(session: Session, library: SongLibrary | null): Promise<void> {
+  if (!library) {
+    if (session.getSong().tracks.length === 0) return;
+    throw new ToolError("Export the open song first or explicitly allow discard_changes.");
+  }
   if (await isSaved(session, library)) return;
   throw new ToolError(
     "The open song has changes that are not saved. Use save_song first. If the user does not " +

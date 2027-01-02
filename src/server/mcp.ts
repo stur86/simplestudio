@@ -4,7 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { version } from "../../package.json";
-import { INSTRUCTIONS, TOOLS } from "../agent/tools.ts";
+import { FILE_INSTRUCTIONS, INSTRUCTIONS, TOOLS } from "../agent/tools.ts";
 import type { ToolArgs, ToolName } from "../agent/tools.ts";
 import { measureWav } from "../player/wav.ts";
 import type { Bridge, PageAnswer } from "./bridge.ts";
@@ -16,6 +16,7 @@ const MAX_ANSWER_SECONDS = 60;
 /** What the endpoint needs. */
 export interface McpOptions {
   bridge: Bridge;
+  desktop?: boolean;
   /** Folder for the sound files. */
   exportsFolder: string;
 }
@@ -37,9 +38,10 @@ export async function handleMcp(request: Request, options: McpOptions): Promise<
 function createMcpServer(options: McpOptions): McpServer {
   const server = new McpServer(
     { name: "simple-studio", title: "Simple Studio", version },
-    { instructions: INSTRUCTIONS },
+    { instructions: options.desktop ? FILE_INSTRUCTIONS : INSTRUCTIONS },
   );
   for (const name of Object.keys(TOOLS) as ToolName[]) {
+    if (options.desktop && ["list_songs", "save_song", "open_song", "delete_song", "check_storage"].includes(name)) continue;
     const { description, input, ...hints } = TOOLS[name];
     const annotations = {
       readOnlyHint: "isReadOnly" in hints,

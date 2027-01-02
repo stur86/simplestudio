@@ -13,6 +13,7 @@ import { SongError, type Song } from "../../src/song/model.ts";
 import { createSongStore } from "../../src/song/store.ts";
 import type { AudioFiles, RenderAudio } from "../../src/studio/ExportDialog.tsx";
 import { createExampleSong } from "../../src/studio/exampleSong.ts";
+import type { DocumentFile, DocumentFiles } from "../../src/studio/documentFiles.ts";
 import { StudioApp } from "../../src/studio/StudioApp.tsx";
 import { trackWith } from "../song/build.ts";
 import { noSoundInput } from "../melody/sounds.ts";
@@ -70,7 +71,7 @@ const OTHER_SONG = applyCommand(createSong({ title: "Other", tempo: 90 }), instr
 const AGENT_URL = "http://localhost:3000/mcp";
 
 /** Show the program for a song. */
-function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null = AGENT_URL, saved: Record<string, Song> = {}, recovery?: { song: Song; name: string | null }) {
+function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null = AGENT_URL, saved: Record<string, Song> = {}, recovery?: { song: Song; name: string | null }, files?: DocumentFiles) {
   const library = createMemoryLibrary(new Map(Object.entries(saved)));
   const engine = createFakeEngine();
   const store = createSongStore(song);
@@ -84,7 +85,7 @@ function setUp(song: Song = TWO_TRACKS, hasHome = true, agentUrl: string | null 
   const goHome = mock(() => {});
   const { unmount } = render(
     <EngineProvider engine={engine}>
-      <StudioApp {...{ recovery, session, player, newSong, library, saveFile, renderAudio, soundInput: noSoundInput, agentUrl, goHome: hasHome ? goHome : null }} />
+      <StudioApp themeStorage={localStorage} {...{ recovery, session, player, newSong, library: files ?? library, saveFile, renderAudio, soundInput: noSoundInput, agentUrl, goHome: hasHome ? goHome : null }} />
     </EngineProvider>,
   );
   return { session, library, saveFile, renderAudio, goHome, unmount };
@@ -1113,4 +1114,29 @@ test("Recover last session asks before replacing work and restores the saved nam
   chooseMenu("File", "Recover last session");
   expect(session.getSong()).toEqual(OTHER_SONG);
   expect(session.getState().savedName).toBe("Draft");
+});
+
+test("desktop Save follows the selected file and New clears its handle", async () => {
+  const selected = { id: "chosen", name: "A song.json" };
+  const save = mock(async (_song: Song, _file?: DocumentFile) => selected);
+  const files = { open: async () => ({ ...selected, song: OTHER_SONG }), save };
+  const { session } = setUp(NO_TRACKS, false, null, {}, undefined, files);
+  fireEvent.click(within(screen.getByRole("menubar")).getByRole("menuitem", { name: "File" }));
+  const items = menuTexts("File");
+  expect(items).not.toContain("Download file");
+  expect(items).not.toContain("Open file...");
+  expect(items).not.toContain("Recover last session");
+  await act(async () => chooseItem("File", "Open..."));
+  expect(session.getSong()).toBe(OTHER_SONG);
+  chooseMenu("File", "Save");
+  await act(async () => {});
+  expect(save.mock.calls[0]?.[1]).toEqual(selected);
+  chooseMenu("File", "Save as...");
+  await act(async () => {});
+  expect(save.mock.calls[1]?.[1]).toBeUndefined();
+  chooseMenu("File", "New song");
+  chooseMenu("File", "Save");
+  await act(async () => {});
+  expect(save).toHaveBeenCalledTimes(3);
+  expect(save.mock.calls[2]?.[1]).toBeUndefined();
 });

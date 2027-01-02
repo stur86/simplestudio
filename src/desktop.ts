@@ -2,7 +2,7 @@ import { SizeHint, Webview } from "webview-bun";
 
 // The native event loop blocks Bun. Keep the window on the main thread (required
 // by macOS) and serve the studio and MCP requests from a worker.
-const server = new Worker(new URL("./server.ts", import.meta.url));
+const server = new Worker(new URL("./desktopServer.ts", import.meta.url));
 server.onerror = (event) => {
   console.error(event.message);
   process.exitCode = 1;

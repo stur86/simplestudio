@@ -18,6 +18,7 @@ export type InstrumentTarget =
 /** Actions that need more than the session: dialogs, files and other pages. */
 export interface ActionHost {
   newSong(): void;
+  fileOnly?: boolean;
   recoverSession?: () => void;
   /** Show the list of saved songs. */
   openSong(): void;
@@ -113,6 +114,10 @@ export function createActions(session: Session, host: ActionHost): Actions {
 /** The items of the File menu. */
 function fileItems(host: ActionHost): MenuItem[] {
   const { goHome } = host;
+  const transfers: MenuItem[] = host.fileOnly ? [] : [
+    { label: "Open file...", run: () => host.openFile() },
+    { label: "Download file", run: () => host.downloadFile() },
+  ];
   const homeItems: MenuItem[] = goHome ? ["separator", { label: "Homepage", run: goHome }] : [];
   return [
     { label: "New song", run: () => host.newSong() },
@@ -121,8 +126,7 @@ function fileItems(host: ActionHost): MenuItem[] {
     { label: "Save", shortcut: "Ctrl+S", run: () => host.saveSong() },
     { label: "Save as...", run: () => host.saveSongAs() },
     "separator",
-    { label: "Open file...", run: () => host.openFile() },
-    { label: "Download file", run: () => host.downloadFile() },
+    ...transfers,
     { label: "Export audio...", run: () => host.exportAudio() },
     "separator",
     { label: "Import instruments...", run: () => host.importInstruments() },

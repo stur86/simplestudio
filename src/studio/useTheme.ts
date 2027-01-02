@@ -5,9 +5,11 @@ const KEY = "simplestudio.theme";
 const THEMES = ["System", "Light", "Dark"] as const;
 type Theme = (typeof THEMES)[number];
 
-function readTheme(): Theme {
+export type ThemeStorage = Pick<Storage, "getItem" | "setItem">;
+
+function readTheme(storage?: ThemeStorage): Theme {
   try {
-    const value = localStorage.getItem(KEY);
+    const value = storage?.getItem(KEY);
     if (value === "Light" || value === "Dark") return value;
   } catch {
     // Storage may be unavailable in a private window.
@@ -16,8 +18,8 @@ function readTheme(): Theme {
 }
 
 /** Apply the theme to the whole page, including dialogs, before the first paint. */
-export function useTheme(): MenuItem[] {
-  const [theme, setTheme] = useState(readTheme);
+export function useTheme(storage?: ThemeStorage): MenuItem[] {
+  const [theme, setTheme] = useState(() => readTheme(storage));
   useLayoutEffect(() => {
     const style = document.documentElement.style;
     if (theme === "System") style.removeProperty("color-scheme");
@@ -31,7 +33,7 @@ export function useTheme(): MenuItem[] {
     run() {
       setTheme(label);
       try {
-        localStorage.setItem(KEY, label);
+        storage?.setItem(KEY, label);
       } catch {
         // The choice still applies until the page closes.
       }

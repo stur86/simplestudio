@@ -27,7 +27,8 @@ import type { OpenDialog } from "./StudioDialogs.tsx";
 import { Toolbar } from "./Toolbar.tsx";
 import { useSongFiles } from "./useSongFiles.tsx";
 import { useSongLibrary } from "./useSongLibrary.ts";
-import { useTheme } from "./useTheme.ts";
+import type { DocumentFiles } from "./documentFiles.ts";
+import { useTheme, type ThemeStorage } from "./useTheme.ts";
 import { useStudioKeys } from "./useStudioKeys.ts";
 
 /** The tabs in order, with their names on the screen. */
@@ -45,8 +46,8 @@ export interface StudioAppProps {
   player: Player;
   /** Makes the song for "New song". */
   newSong: () => Song;
-  /** Keeps songs under names. */
-  library: SongLibrary;
+  library: SongLibrary | DocumentFiles;
+  themeStorage?: ThemeStorage;
   /** Gives a file to the user. */
   saveFile: (fileName: string, content: string | Blob) => void;
   /** Makes the sound files of some bars. Null if nothing can be heard in them. */
@@ -65,7 +66,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
   const { song, state } = useSession(session);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [themeMenu, setThemeMenu] = useState<{ x: number; y: number } | null>(null);
-  const themes = useTheme();
+  const themes = useTheme(props.themeStorage);
   const [hint, setHint] = useState<string | null>(null);
   // Not a kind of dialog, because it stays while dialogs open and close.
   const [isHarmonyOpen, setHarmonyOpen] = useState(false);
@@ -118,6 +119,7 @@ export function StudioApp(props: StudioAppProps): JSX.Element {
       if (savedSongs.mayReplace()) session.replaceSong(recovery.song, recovery.name ?? undefined);
     } : undefined,
     ...fileActions,
+    fileOnly: "open" in library,
     ...savedSongs.menuActions,
     addTrack,
     newInstrument,

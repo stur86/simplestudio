@@ -104,7 +104,12 @@ type OtherTools = {
 };
 
 /** Make the function that runs tools on one session. */
-export function createToolRunner(session: Session, renderAudio: RenderAudio, library: SongLibrary): RunTool {
+export function createToolRunner(session: Session, renderAudio: RenderAudio, library: SongLibrary | null): RunTool {
+  function browserLibrary(): SongLibrary {
+    if (!library) throw new ToolError("This tool needs the browser song library.");
+    return library;
+  }
+
   const { getSong, getState } = session;
 
   /** Do a change as one undo step, and tell the user. */
@@ -172,11 +177,11 @@ export function createToolRunner(session: Session, renderAudio: RenderAudio, lib
     },
     import_song: async (args) => ({ value: await importSong(session, library, args) }),
     measure_audio: async (args) => ({ value: await measureAudio(getSong(), args, renderAudio) }),
-    list_songs: async () => ({ value: await listSongs(session, library) }),
-    save_song: async (args) => ({ value: await saveSong(session, library, args) }),
-    open_song: async (args) => ({ value: await openSong(session, library, args) }),
-    delete_song: async (args) => ({ value: await deleteSong(session, library, args) }),
-    check_storage: async () => ({ value: await checkStorage(library) }),
+    list_songs: async () => ({ value: await listSongs(session, browserLibrary()) }),
+    save_song: async (args) => ({ value: await saveSong(session, browserLibrary(), args) }),
+    open_song: async (args) => ({ value: await openSong(session, browserLibrary(), args) }),
+    delete_song: async (args) => ({ value: await deleteSong(session, browserLibrary(), args) }),
+    check_storage: async () => ({ value: await checkStorage(browserLibrary()) }),
   };
 
   return async (name, args) => {
